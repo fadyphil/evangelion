@@ -1934,6 +1934,12 @@ abstract class AppLocalizations {
   /// **'Commit the question'**
   String get servantQuestionsCommitButton;
 
+  /// Written, not transcribed: the prototype draws no servant portal. The control that follows a commit, and it is a **separate** control rather than the commit button's own next state — the commit button's job is the commit, and a button that does two things teaches a reader that pressing it twice writes two questions.
+  ///
+  /// In en, this message translates to:
+  /// **'Next question'**
+  String get servantQuestionsNextButton;
+
   /// Written, not transcribed: the prototype draws no servant portal. The editor's control for one more answer option, which the commit schema types as an optional `options` map of lettered pairs.
   ///
   /// In en, this message translates to:
@@ -1969,6 +1975,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Say which answer is correct.'**
   String get servantQuestionsErrorEmptyCorrectAnswer;
+
+  /// Written, not transcribed: the prototype draws no servant portal. The editor's refusal for a correct answer that names a letter the options list does not contain. **The server does not check this**: `admin.routes.ts:45` types `correct_answer` as `z.string().min(1)`, so the refusal is the editor's own, and it is the one place where the form's own check is *stricter* than the server's — the server would store a question nobody can answer, and the editor says no rather than sending it.
+  ///
+  /// In en, this message translates to:
+  /// **'That letter is not one of the options.'**
+  String get servantQuestionsErrorInvalidCorrectAnswer;
 
   /// Written, not transcribed: the prototype draws no servant portal. The note under the editor's empty options list, and it says **why** the list is empty rather than leaving a reader to wonder whether the form had broken.
   ///

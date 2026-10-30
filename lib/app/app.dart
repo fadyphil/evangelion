@@ -494,9 +494,15 @@ class _EvangelionAppState extends State<EvangelionApp>
               /// the one the reader cannot reach: without the clamp, a step of 0 or 6
               /// would reach `evaScalerFor`'s `_` arm as 1.22× while the stepper's knob
               /// sat at a position no step owns.
-              builder: (BuildContext context, Widget? child) => EvaTypeScale(
-                step: settings.fontStep,
-                child: child ?? const SizedBox.shrink(),
+              // **The backdrop is above the router, not inside a page.** One
+              // ambient for the app's lifetime, so a route transition animates
+              // the content and never the aurora — the prototype's own shape
+              // (`eva/redesign.html:498`).
+              builder: (BuildContext context, Widget? child) => LumenBackdrop(
+                child: EvaTypeScale(
+                  step: settings.fontStep,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
 
               // The one place the router enters the widget tree. See the class doc for

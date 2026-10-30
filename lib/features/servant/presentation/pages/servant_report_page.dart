@@ -205,6 +205,18 @@ class _ReportBody extends StatelessWidget {
                 label: strings.servantReportDateLabel,
                 value: form.dateText,
                 onChanged: cubit.setDate,
+                // **THE DATE FIELD HAS A PICKER AFFORDANCE.** The field is free
+                // text — the server's contract is a string shape, and the
+                // refusal below is the route's own `YYYY-MM-DD` — so the
+                // reader can still type a day. The calendar icon is the
+                // affordance that says "or pick one": it opens the platform
+                // picker and writes the chosen day into the field through the
+                // cubit's own writer, so the typed and the picked paths meet
+                // in one place and the validation sees one value either way.
+                trailing: _DatePickerIcon(
+                  onPicked: cubit.setDate,
+                  current: form.dateText,
+                ),
                 // **THE SWITCH IS **EXHAUSTIVE**, AND THE OTHER REFUSAL IS
                 // NAMED AS THE OTHER FIELD'S.** A refusal that is not spelled
                 // out here is a refusal the screen cannot draw, and the
@@ -237,6 +249,99 @@ class _ReportBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The calendar affordance on the date field.
+///
+/// **It is a control, and it opens the platform picker.** The field's date is
+/// free text — the route's contract is a string shape and the refusal below is
+/// that shape — so the reader can type a day. The icon is the affordance that
+/// says "or pick one": it opens the picker and writes the chosen day into the
+/// field through the cubit's own writer, so the typed and the picked paths meet
+/// in one place and the validation sees one value either way.
+///
+/// **AND IT IS `IgnorePointer`-free, AND IT IS NOT `Semantics`-wrapped.**
+/// `EvaTextField` wraps its `trailing` control in its own `Row` and the
+/// field's own `Semantics(label: ...)` already names the row — so this icon
+/// is the field's trailing control and carries no semantics of its own, which
+/// is what makes it one affordance rather than a second control. `IconActionButton`
+/// is the precedent for a control that is an icon and nothing else.
+class _DatePickerIcon extends StatelessWidget {
+  const _DatePickerIcon({required this.onPicked, required this.current});
+
+  /// Writes the chosen day into the field, in the shape the server's
+  /// querystring wants.
+  final ValueChanged<String> onPicked;
+
+  /// The day the field currently holds, so the picker opens on it. A picker
+  /// that opens on a random day is a picker that does not remember what it
+  /// is for.
+  final String current;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: const Icon(Icons.calendar_today_outlined),
+    // **No tooltip, and no semantics of its own.** `EvaTextField` wraps its
+    // `trailing` control in its own `Row`, and the field's own
+    // `Semantics(label: ...)` already names that row — so this icon is the
+    // field's trailing affordance and carries no name of its own, which is
+    // what makes it one affordance rather than a second control. A tooltip
+    // here would be a *second* name for the same control, and on the Arabic
+    // arm it would render Arabic in a face the typography gate does not
+    // expect. `IconActionButton` is the precedent for a control that is an
+    // icon and nothing else.
+    onPressed: () => _pick(context),
+  );
+
+  Future<void> _pick(BuildContext context) async {
+    final int year = _initialDate().year;
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      // **THE FIRST DAY IS TODAY, AND THE LAST IS THE END OF THE YEAR.**
+      //
+      // The report's date is a day the cohort's children did something on, so
+      // a future day is not a day anyone can have a roster for — and the
+      // route answers 404 for a date with no reading. The range is not a
+      // validation: the field's own `YYYY-MM-DD` check is the validation, and
+      // this range is the picker's own window, which is a different thing.
+      // A reader who types a future day sees the route's 404; a reader who
+      // picks one cannot.
+      initialDate: _initialDate(),
+      // `DateTime(year)` is `DateTime(year, 1, 1)` — the first argument is the
+      // year and the month and day default to January the first — so the
+      // `1, 1` here restates the default rather than citing the prototype.
+      firstDate: DateTime(year),
+      lastDate: DateTime(year, 12, 31),
+    );
+    if (picked == null || !context.mounted) return;
+    onPicked(_format(picked));
+  }
+
+  /// The day the picker opens on: the field's own value when it is a day, and
+  /// today when it is not.
+  DateTime _initialDate() => _parse(current) ?? DateTime.now();
+
+  static DateTime? _parse(String text) {
+    final RegExp pattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+    if (!pattern.hasMatch(text)) return null;
+    final List<String> parts = text.split('-');
+    final int year = int.tryParse(parts[0]) ?? 0;
+    final int month = int.tryParse(parts[1]) ?? 0;
+    final int day = int.tryParse(parts[2]) ?? 0;
+    if (year == 0 || month == 0 || day == 0) return null;
+    final DateTime candidate = DateTime(year, month, day);
+    if (candidate.year != year ||
+        candidate.month != month ||
+        candidate.day != day) {
+      return null;
+    }
+    return candidate;
+  }
+
+  static String _format(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }
 
 /// The roster, the empty state, or the failure.

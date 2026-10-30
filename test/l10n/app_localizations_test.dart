@@ -461,7 +461,7 @@ void main() {
       // file is a failure rather than a smaller green.
       expect(
         keysOf(en).length,
-        266,
+        268,
         reason:
             'the ARB is the whole bilingual surface. A different number means a key '
             'was added or removed — update this number and say why in the same '
@@ -472,6 +472,15 @@ void main() {
             'the running app** — `/servant`\'s `RoleGuard` refuses a kid — and '
             'the key exists because a `kid` must be *named* rather than '
             'defaulted to a second reader\'s word.\n\n'
+            '**266 → 268 with the question editor\'s next two keys**, both added '
+            'in the same commit: `servantQuestionsNextButton` ("Next question"), '
+            'the control that follows a commit rather than the commit button '
+            'itself, and `servantQuestionsErrorInvalidCorrectAnswer`, the '
+            'refusal for a correct answer that names a letter the options list '
+            'does not contain. The server does not check that one — its '
+            '`correct_answer` schema is `z.string().min(1)` — so this is the '
+            'editor\'s own check, and it is the one place where the form is '
+            '*stricter* than the server.\n\n'
             '**253 → 265 with the portal\'s twelve new labels**, for the hub\'s '
             'redesign: the masthead now names the reader\'s standing '
             '(`servantHubRoleAdmin`, `servantHubRoleViewer`), each section '

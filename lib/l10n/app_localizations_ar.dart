@@ -815,6 +815,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get servantQuestionsCommitButton => 'اعتمد السؤال';
 
   @override
+  String get servantQuestionsNextButton => 'سؤال جديد';
+
+  @override
   String get servantQuestionsAddOption => 'أضف خيارًا';
 
   @override
@@ -832,6 +835,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get servantQuestionsErrorEmptyCorrectAnswer => 'حدّد الإجابة الصحيحة.';
+
+  @override
+  String get servantQuestionsErrorInvalidCorrectAnswer =>
+      'هذه الحرف ليست من الخيارات.';
 
   @override
   String get servantQuestionsEmptyOptions =>

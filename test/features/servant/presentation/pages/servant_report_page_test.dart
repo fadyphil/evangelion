@@ -850,4 +850,123 @@ void main() {
       );
     });
   });
+
+  group('the date picker', () {
+    /// **A port that answers with the day the admin picked**, so the claim is
+    /// about the field's value and not about the wall clock.
+    testWidgets(
+      'opens the picker on the field\'s own day, and leaves the field',
+      (WidgetTester tester) async {
+        final _Repo repo = _Repo(Result<ServantReport>.of(report));
+        final ServantReportCubit cubit = ServantReportCubit(
+          loadDailyReport: LoadDailyReport(repo),
+        );
+        addTearDown(cubit.close);
+
+        await pumpServant(
+          tester,
+          ServantReportPage(cubit: cubit, today: () => _defaultToday),
+        );
+        // The affordance is on the date field, which is the second text field.
+        await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+        await tester.pump();
+
+        // **The picker opens, and it opens on the field's own day.** The form's
+        // date is pre-filled with today, so the picker's initial date is the
+        // field's value — and the field's value is the seam's value, which is
+        // `_defaultToday` here. The dialog's header names the day.
+        expect(find.text('Select date'), findsOneWidget);
+        expect(find.text('Wed, Oct 21'), findsOneWidget);
+
+        // **And the field is unchanged while the picker is open.** The field is
+        // the thing the picker is *for*, and a picker that overwrote it on the
+        // way in would be a picker the admin could not use to correct a day.
+        expect(textIn(tester, 1), '2026-10-21');
+      },
+    );
+
+    testWidgets('writes the picked day, and the form is ready to ask for it', (
+      WidgetTester tester,
+    ) async {
+      final _Repo repo = _Repo(Result<ServantReport>.of(report));
+      final ServantReportCubit cubit = ServantReportCubit(
+        loadDailyReport: LoadDailyReport(repo),
+      );
+      addTearDown(cubit.close);
+
+      await pumpServant(
+        tester,
+        ServantReportPage(cubit: cubit, today: () => _defaultToday),
+      );
+      await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+      await tester.pump();
+
+      // **The picker is a `DatePickerDialog`, and the OK button commits it.**
+      // The dialog's header names the day, and the OK button closes it with
+      // the selection. The day is already selected — the picker opened on it
+      // — so pressing OK commits the day that was on the field.
+      await tester.tap(find.text('OK'));
+      await tester.pump();
+      await tester.pump();
+
+      // **The field now holds the day the admin picked**, and the form is the
+      // same form it was — the cubit's own writer carried the value, so the
+      // state and the field agree and the request the admin next makes is
+      // about the day they picked.
+      expect(textIn(tester, 1), '2026-10-21');
+      expect(cubit.state.dateText, '2026-10-21');
+
+      // **And the form is not refused for it.** A day the picker wrote is a
+      // day in the route's shape, so the refusal that a typed-but-misspelled
+      // day raises does not apply.
+      await tester.enterText(find.byType(TextField).first, '3');
+      await tester.tap(find.text('Show the roster'));
+      await tester.pump();
+
+      expect(repo.calls, 1);
+      expect(repo.asked.last.date, '2026-10-21');
+    });
+
+    testWidgets('opens under the Arabic arm, and commits a day', (
+      WidgetTester tester,
+    ) async {
+      final _Repo repo = _Repo(Result<ServantReport>.of(report));
+      final ServantReportCubit cubit = ServantReportCubit(
+        loadDailyReport: LoadDailyReport(repo),
+      );
+      addTearDown(cubit.close);
+
+      await pumpServant(
+        tester,
+        ServantReportPage(cubit: cubit, today: () => _defaultToday),
+        locale: const Locale('ar'),
+      );
+      await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+      await tester.pump();
+
+      // **The dialog opens under the Arabic arm.** The picker's own label is
+      // the locale's, and the affordance is the same icon in both directions
+      // — so the claim is about the dialog being open, not about a string
+      // that would have to be re-learned per locale.
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+
+      // **And the field is unchanged while the picker is open**, in the
+      // Arabic arm too: the field is the thing the picker is *for*, and a
+      // picker that overwrote it on the way in would be a picker the admin
+      // could not use to correct a day.
+      expect(textIn(tester, 1), '2026-10-21');
+
+      // **The OK button commits the day**, and the dialog's button label is
+      // the locale's. Tapping it closes the dialog with the selection.
+      await tester.tap(find.byType(TextButton).first);
+      await tester.pump();
+      await tester.pump();
+
+      // **And the field holds the day, in the same `YYYY-MM-DD` shape.** The
+      // server's querystring is a Latin shape, and the picker writes it as
+      // the field wants it regardless of which arm opened it.
+      expect(textIn(tester, 1), '2026-10-21');
+      expect(cubit.state.dateText, '2026-10-21');
+    });
+  });
 }

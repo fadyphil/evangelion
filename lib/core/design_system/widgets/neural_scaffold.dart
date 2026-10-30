@@ -57,6 +57,10 @@ const double curtainSideAlphaLight = 0.9;
 
 /// The screen root: canvas, ambient background, safe area, status-bar inversion.
 ///
+/// **The ambient is the app's when a [LumenBackdrop] is above the router** —
+/// see [LumenBackdropScope]. A standalone scaffold keeps a local one, so a
+/// widget test or a preview still renders a complete screen.
+///
 /// Six copies collapse to one (`04-widget-inventory.md` §3). Each prototype
 /// screen writes the same five-line root by hand:
 ///
@@ -307,11 +311,27 @@ class NeuralScaffold extends StatelessWidget {
   /// Forces a [LumenShaderTier] instead of resolving one. `null` resolves from
   /// the viewport and the reader's reduced-motion preference — see
   /// [LumenTiers].
+  ///
+  /// **Must be `null` under a [LumenBackdropScope]**, because the app's single
+  /// ambient is the only one that may resolve a tier. `build` asserts it rather
+  /// than ignoring it, so a screen that wants its own cannot ask silently.
   final LumenShaderTier? tier;
 
   @override
   Widget build(BuildContext context) {
     final EvaColors colors = context.colors;
+    // The app mounts one ambient above the router (`app.dart`'s
+    // `MaterialApp.builder`), so a screen under it contributes no background of
+    // its own: a transparent `Scaffold` and no local `LumenBackground`.
+    //
+    // A standalone scaffold — a widget test, a preview — has no scope above it
+    // and keeps both, which is what keeps every page harness unchanged.
+    final bool hasBackdrop = LumenBackdropScope.isPresent(context);
+    assert(
+      !hasBackdrop || tier == null,
+      'A NeuralScaffold under a LumenBackdrop may not pass tier:. The app owns '
+      'the ambient; mount a local LumenBackground outside the backdrop scope.',
+    );
     // Read once, beside [colors], for the scrim's light-mode ramp —
     // `eva/redesign.html:61-63` re-states `.scrim` under
     // `.screen[data-mode=light]`, so a per-brightness ramp is the prototype's own
@@ -327,7 +347,7 @@ class NeuralScaffold extends StatelessWidget {
       //
       // `minHeight: 844` is defect #9 and is gone: the Scaffold fills the
       // viewport the framework gives it.
-      backgroundColor: colors.canvas,
+      backgroundColor: hasBackdrop ? Colors.transparent : colors.canvas,
       // No `appBar`, no `floatingActionButton`, no `drawer`. A `Scaffold` inserts
       // a `DrawerController` and a `FloatingActionButtonTransition` whether or
       // not they are used, and this scaffold's six call sites use none of them.
@@ -387,18 +407,19 @@ class NeuralScaffold extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                // Behind everything, and full-bleed: the prototype's background
-                // container is `position: absolute; inset: 0`
-                // (the prototype's background wrapper) and the screens above it rely
-                // on that to be
-                // immersive. The [SafeArea] is applied to the *content*, not to the
-                // stack, so the canvas reaches under the status bar.
+                // The ambient, **when this scaffold owns it**. Behind everything
+                // and full-bleed: the prototype's background container is
+                // `position: absolute; inset: 0` (`eva/redesign.html:46`), and
+                // the screens above it rely on that to be immersive. The
+                // [SafeArea] is applied to the *content*, not to the stack, so
+                // the canvas reaches under the status bar.
                 //
-                // `LumenBackground` is the redesign's ambient: the aurora
-                // (`eva/redesign.html:46`, `.screen canvas`) when the reader's
-                // choices and the tier allow it, and the **flat canvas**
-                // otherwise. See its doc for the table.
-                LumenBackground(tier: tier),
+                // Under a [LumenBackdropScope] the ambient is the app's, mounted
+                // once above the router — the prototype's own shape, where one
+                // `<canvas id="amb">` is a **sibling** of the route sections
+                // (`eva/redesign.html:498`) and the transition at `:128`
+                // therefore animates the content and never the aurora.
+                if (!hasBackdrop) LumenBackground(tier: tier),
                 SafeArea(
                   // Bottom included: the sticky CTA's scrim has to clear the home
                   // indicator, or the button sits under it.

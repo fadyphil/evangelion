@@ -17,6 +17,22 @@ const RosterStudent student = RosterStudent(
   questionsProgress: '3/5',
 );
 
+/// A child whose name is longer than the row can hold. The roster is a list of
+/// children, and the server sends names as it sends them — a client that
+/// prettified one would be editing the server's data — so the name is drawn
+/// exactly and **truncated** rather than allowed to break the row.
+const RosterStudent longNameStudent = RosterStudent(
+  userId: '22222222-2222-2222-2222-222222222222',
+  fullName:
+      'Abdulrahman ibn Abd al-Rahman ibn Awf al-Zubaydi al-Qaysi al-Makki',
+  preferredLang: 'en',
+  totalPoints: 120,
+  currentStreak: 4,
+  pointsEarnedToday: 10,
+  completedToday: true,
+  questionsProgress: '3/5',
+);
+
 void main() {
   group('the roster row', () {
     testWidgets('shows the name, the points, the streak and the progress', (
@@ -28,6 +44,39 @@ void main() {
       expect(find.text('120'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
     });
+
+    testWidgets('truncates a long name rather than overflowing the row', (
+      WidgetTester tester,
+    ) async {
+      await pumpServant(tester, const RosterRow(student: longNameStudent));
+
+      // The name is drawn — it is the server's own token — but it does not
+      // break the row: the figures below it stay on one line.
+      expect(find.text(longNameStudent.fullName), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+
+      // And no overflow is reported: a row that overflows is a row that
+      // silently eats its own content, and the test proves the widget does
+      // not.
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'truncates a long name in the Arabic arm, and keeps the figures',
+      (WidgetTester tester) async {
+        await pumpServant(
+          tester,
+          const RosterRow(student: longNameStudent),
+          locale: const Locale('ar'),
+        );
+
+        expect(find.text(longNameStudent.fullName), findsOneWidget);
+        expect(find.text('١٢٠'), findsOneWidget);
+        expect(find.text('3/5'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets("shows the server's own progress token, verbatim", (
       WidgetTester tester,

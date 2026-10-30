@@ -57,17 +57,11 @@ app.*.map.json
 # Git worktrees (isolated phase workspaces)
 .worktrees/
 
-# Qoder's local session memory — a tool's scratch, like the entries above
-.qoder/
-
 # Local environment / secrets — never commit
 .env
 .env.*
 !.env.example
 
-# Design prototype (eva/) is a React reference; keep source, drop its toolchain output
-eva/node_modules/
-eva/dist/
-eva/.figma/design-context/
-eva/.plugins/
-eva/.opencode-skills/
+# stuff
+.kilo
+skills-lock.json

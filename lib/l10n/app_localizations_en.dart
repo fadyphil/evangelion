@@ -808,6 +808,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get servantQuestionsCommitButton => 'Commit the question';
 
   @override
+  String get servantQuestionsNextButton => 'Next question';
+
+  @override
   String get servantQuestionsAddOption => 'Add an option';
 
   @override
@@ -827,6 +830,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get servantQuestionsErrorEmptyCorrectAnswer =>
       'Say which answer is correct.';
+
+  @override
+  String get servantQuestionsErrorInvalidCorrectAnswer =>
+      'That letter is not one of the options.';
 
   @override
   String get servantQuestionsEmptyOptions =>

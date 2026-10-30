@@ -1058,6 +1058,10 @@
   "@servantQuestionsCommitButton": {
     "description": "Written, not transcribed: the prototype draws no servant portal. The editor's one committing action, and it names what it does — the question is stored, not merely drafted."
   },
+  "servantQuestionsNextButton": "Next question",
+  "@servantQuestionsNextButton": {
+    "description": "Written, not transcribed: the prototype draws no servant portal. The control that follows a commit, and it is a **separate** control rather than the commit button's own next state — the commit button's job is the commit, and a button that does two things teaches a reader that pressing it twice writes two questions."
+  },
   "servantQuestionsAddOption": "Add an option",
   "@servantQuestionsAddOption": {
     "description": "Written, not transcribed: the prototype draws no servant portal. The editor's control for one more answer option, which the commit schema types as an optional `options` map of lettered pairs."
@@ -1081,6 +1085,10 @@
   "servantQuestionsErrorEmptyCorrectAnswer": "Say which answer is correct.",
   "@servantQuestionsErrorEmptyCorrectAnswer": {
     "description": "Written, not transcribed: the prototype draws no servant portal. The editor's refusal for a question with no correct answer, and it is the commit schema's own rule — `admin.routes.ts:45` types `correct_answer` as `min(1)` — checked before the request."
+  },
+  "servantQuestionsErrorInvalidCorrectAnswer": "That letter is not one of the options.",
+  "@servantQuestionsErrorInvalidCorrectAnswer": {
+    "description": "Written, not transcribed: the prototype draws no servant portal. The editor's refusal for a correct answer that names a letter the options list does not contain. **The server does not check this**: `admin.routes.ts:45` types `correct_answer` as `z.string().min(1)`, so the refusal is the editor's own, and it is the one place where the form's own check is *stricter* than the server's — the server would store a question nobody can answer, and the editor says no rather than sending it."
   },
   "servantQuestionsEmptyOptions": "A short-answer question has no options.",
   "@servantQuestionsEmptyOptions": {
