@@ -276,3 +276,18 @@ abstract final class AppRoutes {
   /// spelling and because it is the only path without a leading slash.
   static const String fallback = '*';
 }
+
+/// The query parameter `/reading` appends to its `/quiz` hand-off.
+///
+/// **Top-level, and deliberately not a `static const String` on [AppRoutes]**:
+/// `tool/route_check.dart` enumerates that class's declarations as the route
+/// inventory, so a query key declared there would enter an inventory of paths.
+/// It is navigation vocabulary rather than a path, which is why it lives in this
+/// file and not in either feature: `features/reading` and `features/quiz` may
+/// not import one another, and `core/navigation` is where their shared paths
+/// already live.
+///
+/// The value is the corpus arm's `ReadingLanguage.code` — `en` or `ar` — and
+/// `/quiz` falls back to the app's locale when the parameter is absent, which
+/// is the path a deep link or a bare-mounted widget test takes.
+const String quizLanguageQuery = 'lang';

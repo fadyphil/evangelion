@@ -9,6 +9,7 @@ import 'package:evangelion/core/domain/entities/quiz_session.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/ritual_haptic.dart';
 import 'package:evangelion/core/domain/entities/submit_result.dart';
+import 'package:evangelion/core/navigation/app_routes.dart';
 import 'package:evangelion/features/quiz/domain/answer_haptic.dart';
 import 'package:evangelion/features/quiz/presentation/bloc/quiz_bloc.dart';
 import 'package:evangelion/features/quiz/presentation/quiz_l10n.dart';
@@ -372,9 +373,12 @@ class QuizPage extends StatelessWidget {
 /// `ReadingPage`'s doc gives the whole argument and it applies verbatim:
 /// `Localizations.localeOf` is an inherited-widget lookup and Flutter forbids those
 /// in `initState`; and `didChangeDependencies` is also the phase that fires on a
-/// **locale change**, which is the second trigger this screen has — Phase 9's
-/// language switch is a locale change and `/quiz` must then show the *other* arm's
-/// questions, not the same text under new chrome.
+/// **locale change**, which is the fallback trigger for a quiz opened without a
+/// hand-off — a language chosen in `/settings` while this route is on the stack.
+///
+/// **The arm `/reading` chose arrives in the route's query string** and wins over
+/// the locale: the dial is local to the reading flow, so the quiz must be told
+/// which arm to load rather than inferring it from chrome the reader never moved.
 class _QuizBody extends StatefulWidget {
   const _QuizBody({required this.onExit});
 
@@ -385,9 +389,19 @@ class _QuizBody extends StatefulWidget {
 }
 
 class _QuizBodyState extends State<_QuizBody> {
+  /// The arm `/reading` handed off in the route's query string, or `null`.
+  ///
+  /// **Read in [didChangeDependencies] and cached**, because the lookup is not a
+  /// dependency (`RouteDataScope` is an ordinary ancestor) and the arm is needed
+  /// from callbacks — retry, reflect-again — where an ancestor walk is not the
+  /// point. A bare-mounted widget test has no scope above it, and `null` there is
+  /// the honest answer: fall back to the locale.
+  ReadingLanguage? _handoff;
+
   /// The arm of the corpus this screen has asked for, or `null` before the first
   /// dispatch. A [ReadingLanguage] and not a `bool`, for `HomePage`'s reason.
   ReadingLanguage get _language =>
+      _handoff ??
       ReadingLanguage.forLocale(Localizations.localeOf(context).languageCode);
 
   ReadingLanguage? _requested;
@@ -395,7 +409,24 @@ class _QuizBodyState extends State<_QuizBody> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _handoff = _handoffFromRoute(context);
     if (_requested != _language) _load();
+  }
+
+  /// The arm the reading screen named in the route's query string, if any.
+  ///
+  /// **`findAncestorWidgetOfExactType` and not `RouteDataScope.of`**: `of`
+  /// asserts in debug when there is no scope, and `QuizPage` is pumped bare by
+  /// its own suites. The lookup is deliberately non-dependent — this widget
+  /// rebuilds for the bloc, not for the route — so caching the answer in
+  /// [didChangeDependencies] is the whole of it.
+  static ReadingLanguage? _handoffFromRoute(BuildContext context) {
+    final String? code = context
+        .findAncestorWidgetOfExactType<RouteDataScope>()
+        ?.routeData
+        .queryParams
+        .optString(quizLanguageQuery);
+    return code == null ? null : ReadingLanguage.fromCode(code);
   }
 
   /// Dispatches `QuizStarted` for the language on screen.

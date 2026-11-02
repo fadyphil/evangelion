@@ -76,14 +76,15 @@ class ReadingPage extends StatelessWidget {
 ///
 /// `Localizations.localeOf` is an inherited-widget lookup and Flutter forbids
 /// those in `initState`. The fix is the phase the framework names for a lookup,
-/// and it is also the phase that fires **on a locale change** — the second trigger
-/// this screen needs, because the pill's `EN`/`ع` control changes the locale and
-/// `/reading` must then show the other arm's passage, not the same text under new
-/// chrome.
+/// and it is also the phase that fires **on a locale change** — the trigger that
+/// makes a language chosen in `/settings` reach this screen. The pill's `EN`/`ع`
+/// dial is **local to this screen** and does not move the app's locale, so it
+/// dispatches its own load rather than waiting for this phase.
 ///
-/// Guarded on [_requested] being a [ReadingLanguage] and not a `bool`: a `bool`
-/// cannot say **which** arm was asked for, so a locale change would re-issue no
-/// request and leave English chrome over Arabic scripture.
+/// Guarded on the **locale** and not on the arm: the dial may have moved the
+/// passage to the other arm while the locale stayed put, and a rebuild of this
+/// screen must not drag the passage back to the locale's arm. Only an actual
+/// locale change re-seeds it.
 class _ReadingBody extends StatefulWidget {
   const _ReadingBody();
 
@@ -92,14 +93,13 @@ class _ReadingBody extends StatefulWidget {
 }
 
 class _ReadingBodyState extends State<_ReadingBody> {
-  /// The arm of the corpus on screen, or `null` before the first dispatch.
+  /// The locale this screen last followed into its arm.
   ///
-  /// A **getter**, because it reads an inherited widget — caching it in
-  /// `initState` is the mistake [didChangeDependencies]'s doc describes.
-  ReadingLanguage get _language =>
-      ReadingLanguage.forLocale(Localizations.localeOf(context).languageCode);
-
-  ReadingLanguage? _requested;
+  /// **A field and not a getter**, because [didChangeDependencies] has to tell
+  /// "the locale moved" from "this screen rebuilt": the dial can move the
+  /// passage to the other arm while the locale stays put, and re-reading the
+  /// locale on every dependency change would drag the passage back.
+  Locale? _locale;
 
   /// The arm **on screen** — the dial's truth, and the page's own.
   ///
@@ -107,16 +107,13 @@ class _ReadingBodyState extends State<_ReadingBody> {
   ///
   /// Because the reader can change it **without changing the locale**:
   /// `eva/redesign.html:554`'s dial is on the screen's own face, and
-  /// `:1477-1480`'s `data-l` buttons set the arm in place. In production the dial
-  /// *also* writes `UserSettings.language`, and `app.dart` rebuilds the locale —
-  /// so the two agree. In a widget test that mounts the page over a bare
-  /// `MaterialApp.router`, nothing rebuilds the locale on a settings write, and a
-  /// getter would snap the dial's selection back to the locale's arm while the
-  /// passage below it was the other one — a screen that contradicts itself, which
-  /// is the failure this field exists to make unreachable.
+  /// `:1477-1480`'s `data-l` buttons set the arm in place. The dial is local to
+  /// this screen by design — choosing Arabic scripture here does not repaint the
+  /// app's chrome or move the quiz's surrounding copy — so the locale cannot be
+  /// its owner.
   ///
-  /// [_load] keeps it in step with the locale, so a settings change still wins:
-  /// the dial is a local override, the locale is the owner.
+  /// [didChangeDependencies] seeds it **only when the locale actually changes**,
+  /// which is how a language chosen in `/settings` still reaches this screen.
   ///
   /// **And a [ValueNotifier] and not a field**, because the page's own `build`
   /// must not run when the dial moves: the `build` also carries the scaffold
@@ -312,32 +309,32 @@ class _ReadingBodyState extends State<_ReadingBody> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _scene = NeuralMotionScope.of(context).lumenScene;
-    if (_requested != _language) _load();
+    final Locale locale = Localizations.localeOf(context);
+    if (locale != _locale) {
+      _locale = locale;
+      _load(ReadingLanguage.forLocale(locale.languageCode));
+    }
   }
 
-  /// Dispatches `load` for the language on screen.
-  void _load() {
-    final ReadingLanguage language = _language;
-    _requested = language;
+  /// Dispatches `load` for [language] and moves the dial onto it.
+  void _load(ReadingLanguage language) {
     _arm.value = language;
     context.read<ReadingCubit>().load(language);
   }
 
-  /// The dial's write: the arm changes here, immediately, and the setting follows.
+  /// The dial's write: the arm changes here, immediately, and **nowhere else**.
   ///
-  /// **`setState` before the write**, so the dial's thumb moves on the frame the
-  /// reader taps it rather than on the frame the store answers — the prototype's
-  /// own order (`:1477-1480` sets `lang`, then re-renders synchronously), and the
-  /// difference between a control that feels connected and one that waits for a
-  /// disk.
+  /// `eva/redesign.html:1477-1480`'s `data-l` buttons set `lang` and re-render
+  /// in place, and [_arm] is this client's `lang`: the notifier moves the thumb
+  /// on the frame the reader taps it rather than on the frame a store answers.
+  ///
+  /// **And the app's locale is deliberately untouched.** `UserSettings.language`
+  /// is the *app's* language — the chrome, the strings, the direction — and this
+  /// dial chooses the *corpus* arm. Writing the setting here switched the whole
+  /// app and made a reading control into an app-wide one; the arm stays on this
+  /// screen and travels to `/quiz` in the route's query string.
   void _onLanguageChanged(ReadingLanguage chosen) {
-    // **The arm is a notifier, and the request is a plain field** — the
-    // request is read in [didChangeDependencies] and in [_load] and never in a
-    // build, so it has no business being in a `setState` at all.
-    _requested = chosen;
-    _arm.value = chosen;
-    unawaited(SettingsScope.handleOf(context).setLanguage(chosen));
-    context.read<ReadingCubit>().load(chosen);
+    _load(chosen);
   }
 
   @override
@@ -757,12 +754,18 @@ class _ReadingBodyState extends State<_ReadingBody> {
                     if (passage != null && passage.questionCount > 0)
                       ReadingQuizCta(
                         caption: strings.quizCaption(passage.questionCount),
-                        // **The CTA navigates and nothing else**: Phase 6 replaced
-                        // this with the route's own builder, and `:1404`'s
-                        // `el('qcta').onclick = () => openQuiz()` has its analogue
-                        // in the client that has built `/quiz` against the redesign.
-                        onPressed: () =>
-                            unawaited(context.router.pushPath(AppRoutes.quiz)),
+                        // **The CTA navigates and carries the arm with it**: Phase 6
+                        // replaced this with the route's own builder, and
+                        // `:1404`'s `el('qcta').onclick = () => openQuiz()` has its
+                        // analogue in the client that has built `/quiz` against the
+                        // redesign. The dial is local to this flow, so the quiz is
+                        // told which arm to load rather than inferring it from the
+                        // app's chrome.
+                        onPressed: () => unawaited(
+                          context.router.pushPath(
+                            '${AppRoutes.quiz}?$quizLanguageQuery=${_arm.value.code}',
+                          ),
+                        ),
                       ),
                     // **The dial's arm is a notifier**, and the pill is wrapped in
                     // it: the dial is the one control whose change must move a
@@ -780,16 +783,13 @@ class _ReadingBodyState extends State<_ReadingBody> {
                             fontStep: _fontStep,
                             onFontStepChanged: _onFontStepChanged,
                             language: arm,
-                            // **The dial writes the LANGUAGE SETTING, and the app's
-                            // own rebuild does the rest.** `eva/redesign.html:1477-1480`'s
+                            // **The dial is local to the reading flow.** `eva/redesign.html:1477-1480`'s
                             // `data-l` buttons set `lang` and re-render in place; this
-                            // client's equivalent of "the language" is
-                            // `UserSettings.language`, and `app.dart` rebuilds
-                            // `MaterialApp` with the locale it names — which is the
-                            // trigger [didChangeDependencies] exists for, and the reason
-                            // `_load` guards on which arm was *asked for* rather than on
-                            // a bool. Writing the setting is also what makes the choice
-                            // survive a restart, which a local `setState` would not.
+                            // client's dial moves [_arm] and re-issues the screen's own
+                            // load, leaving the app's locale — and therefore the chrome,
+                            // the strings and the direction — where the reader put it in
+                            // `/settings`. The chosen arm travels to `/quiz` in the
+                            // route's query string.
                             onLanguageChanged: _onLanguageChanged,
 
                             // **`onListen` is deliberately not passed**, and that is
@@ -909,7 +909,7 @@ class _ReadingBodyState extends State<_ReadingBody> {
           // precedent, and `reading_page_test.dart`'s failure rows: the mapper
           // writes "Could not read today's reading: `verses` is absent …" and
           // inventing a sentence here would hide the field that is actually wrong.
-          onRetry: () => context.read<ReadingCubit>().retry(_language),
+          onRetry: () => context.read<ReadingCubit>().retry(_arm.value),
           retryLabel: strings.readingRetry,
           // The label is the string table's, and on the Arabic arm it is Arabic
           // text in a button whose only family knob this is.
