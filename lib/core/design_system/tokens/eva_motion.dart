@@ -89,6 +89,26 @@ abstract final class EvaMotion {
   /// `2000ms` — one full there-and-back cycle of a `GoldFlecks` fleck.
   static const Duration fleck = Duration(seconds: 2);
 
+  /// `1600ms` — one shimmer sweep across a loading skeleton.
+  ///
+  /// **Not a prototype value**: the redesign draws no loading state, because
+  /// every screen in it renders a hardcoded payload (`04-widget-inventory.md` §6
+  /// records the same absence for `EmptyState` and `ErrorView`). So this is a
+  /// number this client chose, and the shape of the choice is worth stating.
+  ///
+  /// The sweep is the only animation in the app that runs **because nothing has
+  /// arrived yet** rather than because something happened, which makes it the one
+  /// animation a reader is forced to watch rather than shown. [fleck]'s 2s is too
+  /// slow to read as "the page is working" — a card-wide gradient that takes two
+  /// seconds to cross looks stalled — and [base]'s 200ms is far too fast to see at
+  /// all. 1600ms is one calm pass with a visible gradient at every frame, faster
+  /// than the flecks (which are ambient and meant to be half-noticed) and slower
+  /// than anything that reports a press.
+  ///
+  /// `skeletonizer`'s own default is 2000ms, so this is a deliberate departure and
+  /// not an inherited value; `EvaSkeleton` passes it explicitly.
+  static const Duration skeletonShimmer = Duration(milliseconds: 1600);
+
   // --- The redesign's bottom dock --------------------------------------------
   //
   // The prototype's dock (`eva/redesign.html:208-234`) declares four timings of
