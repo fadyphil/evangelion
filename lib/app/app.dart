@@ -115,9 +115,18 @@ class _EvangelionAppState extends State<EvangelionApp>
           key: const Key('eva-settings-scope'),
           handle: _handle,
 
-          child: LumenPreferencesScope(
-            key: const Key('eva-lumen-preferences-scope'),
-            preferences: LumenPreferences.fromSettings(settings),
+          // ## THE **LIGHT WORKSHOP** NEEDS ITS OWN BRIDGE
+          //
+          // `build` re-runs only for the four settings `materialChanged` watches,
+          // so the ten light-workshop fields and `vespersAutoDim` would never
+          // reach `LumenPreferencesScope`: `/settings` moved the store and the
+          // aurora kept the value from the last material change. The bridge is a
+          // dependent of `SettingsScope`, so it rebuilds on every `announce` and
+          // republishes the preferences; the scope's structural comparison then
+          // decides whether the aurora actually changes. Its `child` is the same
+          // `MaterialApp.router` instance, so a hue change does not rebuild the
+          // app around it.
+          child: _LumenPreferencesBridge(
             child: MaterialApp.router(
               debugShowCheckedModeBanner: false,
               title: 'Evangelion',
@@ -154,4 +163,45 @@ class _EvangelionAppState extends State<EvangelionApp>
       ),
     );
   }
+}
+
+/// Republishes the reader's **light-workshop** preferences without rebuilding
+/// the app around them.
+///
+/// ## WHY IT EXISTS
+///
+/// [_EvangelionAppState.build] re-runs only when one of the four settings
+/// `materialChanged` names changes — theme, language, font step, reduced motion.
+/// The aurora's ten fields (`shaderEnabled`, the curtain's shape, reach, glow,
+/// touch glow, hue, melt, ray combing, white cores, dot veil) and
+/// `vespersAutoDim` are not on that list, so `/settings` wrote them to the store
+/// and `LumenPreferencesScope` kept the value from the last material change: the
+/// controls were live in the store and inert on the screen.
+///
+/// ## WHY A DEPENDENT LOOKUP IS THE FIX
+///
+/// `SettingsScope.of` registers with `_SettingsInherited`, whose bridge fires on
+/// every [SettingsHandle.announce] — including the ten writes above. So this
+/// widget rebuilds whenever any setting changes, reads the record through the
+/// handle's call-through, and hands the scope a fresh [LumenPreferences].
+/// `LumenPreferencesScope.updateShouldNotify` compares the record structurally,
+/// so a write that did not touch the aurora still notifies no aurora widget.
+///
+/// **The [child] is the same instance `app.dart` built**, so this widget's
+/// rebuild stops at the scope: Flutter's element update short-circuits an
+/// identical child, and a hue change does not rebuild `MaterialApp`.
+class _LumenPreferencesBridge extends StatelessWidget {
+  const _LumenPreferencesBridge({required this.child});
+
+  /// The app below the scope, handed through unchanged.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LumenPreferencesScope(
+    key: const Key('eva-lumen-preferences-scope'),
+    preferences: LumenPreferences.fromSettings(
+      SettingsScope.of(context).settings,
+    ),
+    child: child,
+  );
 }
