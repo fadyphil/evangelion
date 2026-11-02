@@ -1,6 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
@@ -103,33 +101,6 @@ void main() {
         cssPx(cssRule(prototype, '.dock'), 'backdrop-filter'),
         LumenDock.blurSigma,
       );
-    });
-
-    test('the orb, and the ripple\'s period', () {
-      final Map<String, String> orb = cssRule(prototype, '.orbmini');
-      expect(cssPx(orb, 'width'), LumenOrb.diameter);
-      expect(cssPx(orb, 'height'), LumenOrb.diameter);
-      // `:230` — `animation:ripple 2.6s var(--e-out) infinite`.
-      //
-      // **The period is read by its own pattern, not by `cssPx`.** The
-      // declaration carries three numbers (`2.6`, and the `0`, `0` and `.2` of
-      // the `var(--e-out)` it resolves to), and a pixel-length parser reading
-      // it would answer "2" — the integer half of "2.6" — without a word of
-      // complaint. The pattern names the `ripple` keyword, so it cannot read
-      // the wrong thing.
-      final Map<String, String> after = cssRule(prototype, '.orbmini::after');
-      final RegExpMatch? ripple = RegExp(r'ripple\s+([\d.]+)s')
-          .firstMatch(after['animation']!);
-      expect(ripple, isNotNull, reason: 'the `animation` declaration is gone');
-      expect(
-        double.parse(ripple!.group(1)!),
-        LumenOrb.ripplePeriodSeconds,
-        reason:
-            'the period the widget spends is the period the prototype states',
-      );
-      expect(LumenOrb.ripplePeriodSeconds, 2.6);
-      // And the motion token it is derived from.
-      expect(EvaMotion.dockRipple.inMilliseconds, 2600);
     });
 
     test('the two backgrounds, and the alpha each one uses', () {
@@ -472,95 +443,9 @@ void main() {
       },
     );
   });
-
-  group('the orb', () {
-    testWidgets('is 30 by 30', (WidgetTester tester) async {
-      // **In a loose parent**, for the reason the dock's own fixture records:
-      // a tight parent keeps its own size, and the orb's 30 is a request.
-      await pumpPrimitive(tester, const Center(child: LumenOrb()));
-      expect(tester.getSize(find.byType(LumenOrb)).width, LumenOrb.diameter);
-      expect(tester.getSize(find.byType(LumenOrb)).height, LumenOrb.diameter);
-    });
-
-    testWidgets('paints the ember gradient', (WidgetTester tester) async {
-      await pumpPrimitive(
-        tester,
-        Center(
-          child: RepaintBoundary(key: _orbKey, child: const LumenOrb()),
-        ),
-      );
-
-      // ## THE TOKENS THE GRADIENT IS BUILT FROM
-      //
-      // Read off the **rendered** decoration, so the claim is about what the
-      // widget built rather than about what it was told to build.
-      final DecoratedBox body = tester
-          .widgetList<DecoratedBox>(
-            find.descendant(
-              of: find.byType(LumenOrb),
-              matching: find.byType(DecoratedBox),
-            ),
-          )
-          .first;
-      final BoxDecoration decoration = body.decoration as BoxDecoration;
-      final RadialGradient gradient = decoration.gradient! as RadialGradient;
-      final EvaColors colors = _colorsOf(tester, find.byType(LumenOrb));
-      expect(gradient.colors, <Color>[
-        colors.emberSheen,
-        colors.ember,
-        colors.emberDeep,
-      ]);
-      expect(gradient.stops, <double>[0, 0.5, 0.9]);
-
-      // ## AND THE PIXELS
-      //
-      // Three samples across the gradient, read off the painted layer: the
-      // sheen at the gradient's centre, the gold past the halfway stop, and
-      // the deep gold near the rim.
-      final Uint8List pixels = await _pixelsOf(tester, find.byKey(_orbKey));
-      final int side = LumenOrb.diameter.toInt();
-      final Color sheen = _pixelAt(pixels, side, 10, 10);
-      final Color gold = _pixelAt(pixels, side, 20, 22);
-      final Color deep = _pixelAt(pixels, side, 23, 26);
-
-      // A gradient and not a flat fill.
-      expect(sheen, isNot(gold));
-      expect(gold, isNot(deep));
-      // The gold and the deep gold are the **ember ramp**: more red than
-      // green, more green than blue. A grey orb or a blue one fails here.
-      expect(gold.r, greaterThan(gold.g));
-      expect(gold.g, greaterThan(gold.b));
-      expect(deep.r, greaterThan(deep.g));
-      expect(deep.g, greaterThan(deep.b));
-      // And the ramp runs *down* towards the deep stop.
-      expect(
-        deep.computeLuminance(),
-        lessThan(gold.computeLuminance()),
-        reason: '`:229`\'s `#a97a1e` stop is darker than the gold',
-      );
-      // The centre is the **sheen** and not the gold: a neutral, translucent
-      // highlight over the dock rather than a saturated fill.
-      expect(
-        _saturation(sheen),
-        lessThan(_saturation(gold)),
-        reason: 'the highlight is white at 28% and the gold is not',
-      );
-    });
-
-    test('the ripple phase is the prototype\'s period', () {
-      expect(LumenOrb.ripplePeriodSeconds, 2.6);
-      // Half a period is half a cycle, and a whole period is back at the
-      // start — the same restart the CSS animation makes.
-      expect(LumenOrb.ripplePhase(0), 0);
-      expect(LumenOrb.ripplePhase(1.3), closeTo(0.5, 1e-9));
-      expect(LumenOrb.ripplePhase(2.6), closeTo(0.0, 1e-9));
-      expect(LumenOrb.ripplePhase(3.9), closeTo(0.5, 1e-9));
-    });
-  });
 }
 
 /// The key of the orb's own repaint boundary, for the pixel probe.
-final Key _orbKey = UniqueKey();
 
 /// The five slots, in the prototype's order (`eva/redesign.html:703-707`).
 ///
@@ -571,7 +456,6 @@ final Key _orbKey = UniqueKey();
 const List<LumenDockItem> _prototypeSlots = <LumenDockItem>[
   LumenDockItem(label: 'Home', glyph: Icon(Icons.home)),
   LumenDockItem(label: 'Read', glyph: Icon(Icons.menu_book)),
-  LumenDockItem(label: 'Today', glyph: LumenOrb()),
   LumenDockItem(label: 'Communion', glyph: Icon(Icons.emoji_events)),
   LumenDockItem(label: 'Journey', glyph: Icon(Icons.person)),
 ];
@@ -667,54 +551,3 @@ List<Rect> _beams(WidgetTester tester) => <Rect>{
     if (box.size.width == LumenDock.beamWidth)
       box.localToGlobal(Offset.zero) & box.size,
 }.toList();
-
-/// The RGBA bytes of the layer under [finder].
-///
-/// **The same instrument as `design_system_harness.dart`'s
-/// `backgroundPixels`, pointed at a different target.** `toImageSync` and not
-/// `toImage`, because `toImage` waits for the next frame and the test body
-/// runs inside a fake-async zone where that frame never arrives; and
-/// `runAsync` around `toByteData`, because that half crosses into the engine.
-Future<Uint8List> _pixelsOf(WidgetTester tester, Finder finder) async {
-  final RenderRepaintBoundary boundary = tester
-      .renderObject<RenderRepaintBoundary>(finder);
-  final Uint8List? bytes = await tester.runAsync<Uint8List>(() async {
-    final ui.Image image = boundary.toImageSync();
-    final ByteData? data = await image.toByteData();
-    image.dispose();
-    if (data == null) {
-      throw StateError('the orb\'s layer produced no pixels');
-    }
-    return data.buffer.asUint8List();
-  });
-  if (bytes == null) {
-    throw StateError('runAsync returned no pixels');
-  }
-  return bytes;
-}
-
-/// The pixel at ([x], [y]) of a [side]-wide RGBA buffer.
-Color _pixelAt(Uint8List pixels, int side, int x, int y) {
-  final int offset = (y * side + x) * 4;
-  return Color.fromARGB(
-    pixels[offset + 3],
-    pixels[offset],
-    pixels[offset + 1],
-    pixels[offset + 2],
-  );
-}
-
-/// How saturated a colour is — the spread between its channels over its
-/// largest one.
-///
-/// **On the 0..1 scale**, because `Color.r` and its siblings are doubles in
-/// this SDK and an `int` list would not hold them.
-double _saturation(Color color) {
-  final List<double> channels = <double>[color.r, color.g, color.b];
-  final double largest = channels.reduce((double a, double b) => a > b ? a : b);
-  final double smallest = channels.reduce(
-    (double a, double b) => a < b ? a : b,
-  );
-  if (largest == 0) return 0;
-  return (largest - smallest) / largest;
-}

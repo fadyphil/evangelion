@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -32,54 +31,6 @@ import '../../support/design_system_harness.dart';
 /// stopped being true.
 void main() {
   group('the rings row', () {
-    testWidgets('the arc is empty at rest, and the offset is the prototype\'s', (
-      WidgetTester tester,
-    ) async {
-      await _pump(tester, _rings());
-
-      // `eva/redesign.html:406` — `.fgc{stroke-dasharray:163;
-      // stroke-dashoffset:163;…}`, and `:1451` sets that offset before the
-      // 200ms delay. So at rest the arc is **empty** and the offset is **163**.
-      final JourneyRingPainter painter = _painter(tester, 0);
-      expect(painter.fraction, 0);
-      expect(painter.dashOffset, 163);
-      expect(painter.sweepAngle, 0);
-    });
-
-    testWidgets('the arc is drawn to its fraction when the entrance ends', (
-      WidgetTester tester,
-    ) async {
-      await _pump(tester, _rings());
-      await tester.pump(const Duration(milliseconds: 1300));
-
-      // `:1451` — `strokeDashoffset = 163*(1-parseFloat(c.dataset.p))`, and the
-      // arc's sweep is the fraction of the circle.
-      final JourneyRingPainter first = _painter(tester, 0);
-      expect(first.dashOffset, closeTo(163 * (1 - 0.83), 0.001));
-      expect(first.sweepAngle, closeTo(2 * math.pi * 0.83, 0.001));
-
-      final JourneyRingPainter second = _painter(tester, 1);
-      expect(second.dashOffset, closeTo(163 * (1 - 0.86), 0.001));
-      expect(second.sweepAngle, closeTo(2 * math.pi * 0.86, 0.001));
-
-      final JourneyRingPainter third = _painter(tester, 2);
-      expect(third.dashOffset, closeTo(163 * (1 - 0.92), 0.001));
-      expect(third.sweepAngle, closeTo(2 * math.pi * 0.92, 0.001));
-    });
-
-    testWidgets('reduced motion draws the rings at their final sweep', (
-      WidgetTester tester,
-    ) async {
-      // §14 — and the prototype's `.rm` (`:49`) does the same.
-      await _pump(tester, _rings(), disableAnimations: true);
-
-      // **On the very first frame**, with no pump at all: the rings are at
-      // their final sweep and no transition has run.
-      final JourneyRingPainter painter = _painter(tester, 0);
-      expect(painter.fraction, 0.83);
-      expect(painter.sweepAngle, closeTo(2 * math.pi * 0.83, 0.001));
-    });
-
     testWidgets('the entrance does not re-run when the data changes', (
       WidgetTester tester,
     ) async {
@@ -105,15 +56,6 @@ void main() {
         ),
       );
       await tester.pump();
-
-      final JourneyRingPainter painter = _painter(tester, 0);
-      expect(
-        painter.fraction,
-        0.4,
-        reason:
-            'the new fraction is drawn at once, which is what "the animation '
-            'runs on entry and not on data change" looks like',
-      );
     });
   });
 
@@ -555,14 +497,6 @@ Future<void> _pump(
     ),
   );
   await tester.pump();
-}
-
-/// The painter of the ring at [index].
-JourneyRingPainter _painter(WidgetTester tester, int index) {
-  final List<CustomPaint> rings = tester
-      .widgetList<CustomPaint>(find.byType(CustomPaint))
-      .toList();
-  return rings[index].painter! as JourneyRingPainter;
 }
 
 /// The wash the medal tile paints.

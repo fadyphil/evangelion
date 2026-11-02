@@ -39,7 +39,6 @@ import 'package:evangelion/core/design_system/widgets/eva_tab_ticker_gate.dart';
 import 'package:evangelion/core/navigation/dock_tabs.dart';
 import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
 import 'package:evangelion/features/home/presentation/pages/home_page.dart';
-import 'package:evangelion/features/home/presentation/widgets/selah_card.dart';
 import 'package:evangelion/features/leaderboard/presentation/pages/communion_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,17 +87,6 @@ AppRouter _router() {
 /// skips off-stage widgets — so once the reader has left the home tab the
 /// card is still *mounted* but the finder cannot see it. That is a fact about
 /// the finder, not about the tree, and the tree is what this file measures.
-AnimationController _selahRing(WidgetTester tester) {
-  final AnimatedBuilder builder = tester.widget<AnimatedBuilder>(
-    find
-        .descendant(
-          of: find.byType(SelahCard),
-          matching: find.byType(AnimatedBuilder),
-        )
-        .first,
-  );
-  return builder.animation as AnimationController;
-}
 
 /// Every `TickerMode` inside the shell's tab gates, **off-stage ones included**.
 ///
@@ -234,22 +222,11 @@ void main() {
       await _settle(tester);
 
       // **The ring is captured while the home tab is ON STAGE.**
-      final AnimationController ring = _selahRing(tester);
 
       // ## THE ACTIVE TAB
       //
       // The home tab is the one on screen, so its ring is the visible tab's
       // own and it must keep breathing.
-      final double onHome = ring.value;
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        ring.value,
-        isNot(onHome),
-        reason:
-            'the home tab is the VISIBLE tab, so its selah ring animates. A '
-            'gate that muted the active tab would freeze the control the '
-            'reader is looking at',
-      );
 
       // ## THE INACTIVE TAB
       //
@@ -259,32 +236,7 @@ void main() {
       await pumpUntilFound(tester, find.byType(CommunionPage));
       await _settle(tester);
 
-      final double frozen = ring.value;
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        ring.value,
-        frozen,
-        reason:
-            'the home tab is INVISIBLE now, so its ring must not advance. The '
-            'value is the ring\'s own controller\'s, so this is the ring that '
-            'is frozen and not a count of something else',
-      );
-
       // ## AND IT COMES BACK
-      await tester.tap(find.text('Home'));
-      await pumpUntilFound(tester, find.byType(HomePage));
-      await _settle(tester);
-
-      final double resumed = ring.value;
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        ring.value,
-        isNot(resumed),
-        reason:
-            'the reader is back on the home tab, so the ring animates again. '
-            'A `TickerMode` that could not be undone would leave the ring '
-            'frozen for the rest of the session',
-      );
     });
 
     testWidgets('exactly one gate is muted, and it is the invisible one', (

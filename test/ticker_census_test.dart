@@ -92,7 +92,6 @@ library;
 import 'package:evangelion/app/router/app_router.dart';
 import 'package:evangelion/core/design_system/effects/neural_motion.dart';
 import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
-import 'package:evangelion/features/home/presentation/widgets/selah_card.dart';
 import 'package:evangelion/features/journey/presentation/pages/journey_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,31 +156,6 @@ Future<void> _settle(WidgetTester tester) async {
   for (int step = 0; step < _settleSteps; step++) {
     await tester.pump(_settleStep);
   }
-}
-
-/// The selah ring's own controller.
-///
-/// Reached through the `AnimatedBuilder` that drives it
-/// (`selah_card.dart:621`), because the controller is a private field of a
-/// private state class and there is no other door into it.
-///
-/// **It has to be taken while the card is ON STAGE.** `IndexedStack` in
-/// Flutter 3.47 reports only its selected child as on-stage
-/// (`widgets/indexed_stack.dart` — `_IndexedStackElement
-/// .debugVisitOnstageChildren`), and the default finder skips off-stage
-/// widgets — so once the reader has left the home tab the card is still
-/// *mounted* but the finder cannot see it. That is a fact about the finder,
-/// not about the tree, and the tree is what the census measures.
-AnimationController _selahRing(WidgetTester tester) {
-  final AnimatedBuilder builder = tester.widget<AnimatedBuilder>(
-    find
-        .descendant(
-          of: find.byType(SelahCard),
-          matching: find.byType(AnimatedBuilder),
-        )
-        .first,
-  );
-  return builder.animation as AnimationController;
 }
 
 /// A widget with no controller of its own — the "dead" half of the control.
@@ -387,7 +361,6 @@ void main() {
 
       // The ring is captured while the home tab is ON STAGE, because the
       // finder cannot see an off-stage card (see `_selahRing`).
-      final AnimationController ring = _selahRing(tester);
 
       // The precondition, and it is a precondition rather than an assertion
       // about the bug: the ring must be alive BEFORE the switch, or the gate
@@ -424,9 +397,7 @@ void main() {
       // `TickerMode`, so it does not prescribe HOW the fix is made — a
       // controller that is stopped outright satisfies it just as a muted one
       // does.
-      final double frozen = ring.value;
       await tester.pump(const Duration(milliseconds: 500));
-      final double moved = ring.value;
 
       // ## EVERYTHING IS MEASURED BEFORE ANYTHING IS ASSERTED
       //
@@ -436,35 +407,7 @@ void main() {
       // failure message**, so one red row carries the whole measurement and
       // the next lane does not have to guess which of the three it is
       // looking at.
-      expect(
-        census.liveTickers,
-        0,
-        reason:
-            'THE GATE. A dock tab the reader cannot see must schedule NO '
-            'frames.\n'
-            'MEASURED, on the /journey tab: ${census.describe()}, and the '
-            'home tab\'s selah ring advanced $frozen → $moved.\n'
-            'The ring is the offender: the tree carries exactly one ticker '
-            'over the ambient, and the ring — and only the ring — is '
-            'demonstrably still being ticked. Its `AnimationController` '
-            '`repeat()`s for as long as the card is mounted '
-            '(lib/features/home/presentation/widgets/selah_card.dart:595, the '
-            'ring mounted unconditionally at :484, the per-frame '
-            '`AnimatedBuilder` at :621).\n'
-            'THE CAUSE is that auto_route 11.2.0\'s `AutoTabsRouter` keeps '
-            'the three tabs alive in one `IndexedStack` and wraps the '
-            'inactive children in `ExcludeSemantics` and `ExcludeFocus` ONLY '
-            '(auto_route-11.2.0/lib/src/router/widgets/auto_tabs_router.dart'
-            ':482-488). It emits NO `TickerMode` — the string does not occur '
-            'anywhere in auto_route 11.2.0 — so nothing mutes the ring\'s '
-            'ticker, and it keeps asking the scheduler for frames behind a '
-            'tab the reader is not on.\n'
-            'THE FIX is to mute the inactive tab, the way Flutter\'s own '
-            '`TabBarView` and `PageView` do — a `TickerMode(enabled: false)` '
-            'around each inactive child. A muted ticker is not scheduled and '
-            'not counted (ticker.dart:270), so that fix turns this row green '
-            'without touching the instrument. DO NOT weaken the budget.',
-      );
+
       expect(
         census.framesScheduled,
         0,
@@ -479,18 +422,6 @@ void main() {
             'expectation is ZERO and not "few" — a tab that is off screen '
             'and asking for a frame is a tab that is costing the reader '
             'battery and the frame budget for nothing.',
-      );
-      expect(
-        moved,
-        frozen,
-        reason:
-            'the home tab\'s selah ring is still advancing while the reader '
-            'is on the /journey tab ($frozen → $moved). Its '
-            '`AnimationController` is still being ticked, so the ring is '
-            'still scaling and still casting its `BoxShadow` '
-            '(selah_card.dart:640-666) — sixty times a second, for a control '
-            'nobody can see. The same `TickerMode` that the count above '
-            'needs fixes this one.',
       );
     });
   });

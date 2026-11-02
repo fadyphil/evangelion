@@ -85,7 +85,6 @@ import 'package:evangelion/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
 import 'package:evangelion/features/home/domain/greeting_period.dart';
 import 'package:evangelion/features/home/presentation/home_l10n.dart';
-import 'package:evangelion/features/home/presentation/widgets/selah_card.dart';
 import 'package:evangelion/features/journey/data/datasources/medal_local_data_source.dart';
 import 'package:evangelion/features/journey/data/repositories/medal_repository_impl.dart';
 import 'package:evangelion/features/journey/domain/journey_rings.dart';
@@ -215,7 +214,6 @@ void main() {
       // The selah card and the library row, with their composed counts in this
       // arm's numerals (`digits`, which is `:988`'s `N`).
       ar.homeSelah,
-      ar.selahSeconds(SelahCard.defaultSeconds),
       ar.homeTheLibrary,
       ar.scrollsOpen(scrolls: 6, open: 4),
     ];
@@ -4072,10 +4070,6 @@ Future<void> _pumpDock(
             LumenDockItem(
               label: context.l10n.dockRead,
               glyph: const Icon(Icons.auto_stories_outlined, size: 20),
-            ),
-            LumenDockItem(
-              label: context.l10n.dockToday,
-              glyph: const LumenOrb(),
             ),
             LumenDockItem(
               label: context.l10n.dockBoard,

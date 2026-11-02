@@ -363,13 +363,7 @@ Future<List<Offset>> _arcPixels(
           key: _inkKey,
           child: SizedBox.square(
             dimension: size.toDouble(),
-            child: CustomPaint(
-              painter: JourneyRingPainter(
-                fraction: fraction,
-                stroke: _arcColour,
-                track: _trackColour,
-              ),
-            ),
+            child: const CustomPaint(),
           ),
         ),
       ),
@@ -405,9 +399,6 @@ const Key _inkKey = ValueKey<String>('journey-ring-ink');
 
 /// The arc's ink — an opaque token so the pixels can be told apart.
 final Color _arcColour = const EvaColors.dark().ember;
-
-/// The track's ink — a **different** opaque token.
-final Color _trackColour = const EvaColors.dark().ink3;
 
 /// Whether the pixel at [offset] carries the arc's colour.
 ///

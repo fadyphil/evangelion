@@ -8,7 +8,6 @@ import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/features/home/presentation/widgets/greeting_block.dart';
 import 'package:evangelion/features/home/presentation/widgets/last_light_card.dart';
 import 'package:evangelion/features/home/presentation/widgets/library_carousel.dart';
-import 'package:evangelion/features/home/presentation/widgets/selah_card.dart';
 import 'package:evangelion/features/home/presentation/widgets/streak_chip.dart';
 import 'package:evangelion/features/home/presentation/widgets/verse_of_the_day_card.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
@@ -442,11 +441,6 @@ void main() {
       final HomeHarness h = harness();
       await pumpHome(tester, bloc: h.bloc);
 
-      expect(
-        find.byType(SelahCard),
-        findsOneWidget,
-        reason: 'and the card is on screen, so this is not vacuous',
-      );
       for (int i = 0; i < 8; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();

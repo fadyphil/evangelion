@@ -50,7 +50,6 @@ import 'package:evangelion/features/home/presentation/pages/home_page.dart';
 import 'package:evangelion/features/home/presentation/widgets/greeting_block.dart';
 import 'package:evangelion/features/home/presentation/widgets/last_light_card.dart';
 import 'package:evangelion/features/home/presentation/widgets/library_carousel.dart';
-import 'package:evangelion/features/home/presentation/widgets/selah_card.dart';
 import 'package:evangelion/features/home/presentation/widgets/streak_chip.dart';
 import 'package:evangelion/features/home/presentation/widgets/verse_of_the_day_card.dart';
 import 'package:flutter/material.dart';
@@ -222,10 +221,6 @@ void main() {
   final Map<String, String> streakSl = rule('.streak .sl');
   final Map<String, String> flame = rule('.flame');
   final Map<String, String> selah = rule('.selah');
-  final Map<String, String> selahDt = rule('.selah .dt');
-  final Map<String, String> selahDs = rule('.selah .ds');
-  final Map<String, String> selahDsRtl = rule('[dir=rtl] .selah .ds');
-  final Map<String, String> breathing = rule('.breathing');
   final Map<String, String> carLabel = rule('.car-label');
   final Map<String, String> carousel = rule('.carousel');
   final Map<String, String> bcard = rule('.bcard');
@@ -472,111 +467,7 @@ void main() {
         actual: LastLightCard.hintGap,
       ),
       // --- `.selah`, `:261-266` ------------------------------------------------
-      (
-        label: "the selah card's radius is `.selah`'s border-radius",
-        selector: '.selah',
-        id: null,
-        property: 'border-radius',
-        expected: px(selah, 'border-radius'),
-        actual: SelahCard.radius,
-      ),
-      (
-        label: "the selah card's vertical padding is `.selah`'s padding-top",
-        selector: '.selah',
-        id: null,
-        property: 'padding',
-        expected: pxAll(selah, 'padding')[0],
-        actual: SelahCard.padding.top,
-      ),
-      (
-        label: "the selah card's horizontal padding is `.selah`'s padding **right**",
-        selector: '.selah',
-        id: null,
-        property: 'padding',
-        expected: pxAll(selah, 'padding')[1],
-        actual: SelahCard.padding.left,
-      ),
-      (
-        label: "the selah card's gap is `.selah`'s gap",
-        selector: '.selah',
-        id: null,
-        property: 'gap',
-        expected: px(selah, 'gap'),
-        actual: SelahCard.gap,
-      ),
-      (
-        label: "titleSize is `.selah .dt`'s font-size",
-        selector: '.selah .dt',
-        id: null,
-        property: 'font-size',
-        expected: px(selahDt, 'font-size'),
-        actual: SelahCard.titleSize,
-      ),
-      (
-        label: "subtitleGap is `.selah .ds`'s margin-top",
-        selector: '.selah .ds',
-        id: null,
-        property: 'margin-top',
-        expected: px(selahDs, 'margin-top'),
-        actual: SelahCard.subtitleGap,
-      ),
-      (
-        label: "subtitleSize is `.selah .ds`'s font-size",
-        selector: '.selah .ds',
-        id: null,
-        property: 'font-size',
-        expected: px(selahDs, 'font-size'),
-        actual: SelahCard.subtitleSize,
-      ),
-      (
-        label: "subtitleTracking is `.selah .ds`'s letter-spacing",
-        selector: '.selah .ds',
-        id: null,
-        property: 'letter-spacing',
-        expected: _em(selahDs, 'letter-spacing'),
-        actual: SelahCard.subtitleTracking,
-      ),
-      (
-        label: "subtitleSizeArabic is `[dir=rtl] .selah .ds`'s font-size",
-        selector: '[dir=rtl] .selah .ds',
-        id: null,
-        property: 'font-size',
-        expected: px(selahDsRtl, 'font-size'),
-        actual: SelahCard.subtitleSizeArabic,
-      ),
-      // --- `.breathing`, `:267-269` --------------------------------------------
-      (
-        label: "the circle's diameter is `.breathing`'s width",
-        selector: '.breathing',
-        id: null,
-        property: 'width',
-        expected: px(breathing, 'width'),
-        actual: SelahCard.diameter,
-      ),
-      (
-        label: 'and its height is the same number',
-        selector: '.breathing',
-        id: null,
-        property: 'height',
-        expected: px(breathing, 'height'),
-        actual: SelahCard.diameter,
-      ),
-      (
-        label: "rimWidth is `.breathing`'s border width",
-        selector: '.breathing',
-        id: null,
-        property: 'border',
-        expected: px(breathing, 'border'),
-        actual: SelahCard.rimWidth,
-      ),
-      (
-        label: "glyphSize is `.breathing`'s font-size",
-        selector: '.breathing',
-        id: null,
-        property: 'font-size',
-        expected: px(breathing, 'font-size'),
-        actual: SelahCard.glyphSize,
-      ),
+
       // --- `.car-label` and `.carousel`, `:272-273` ---------------------------
       (
         label: "labelGap is `.car-label`'s margin-top",
@@ -976,7 +867,6 @@ void main() {
       expect(tester.getTopLeft(find.text('GOOD MORNING')).dx, 20.0);
       expect(tester.getTopLeft(find.byType(VerseOfTheDayCard)).dx, 28.0);
       expect(tester.getTopLeft(find.byType(LastLightCard)).dx, 28.0);
-      expect(tester.getTopLeft(find.byType(SelahCard)).dx, 28.0);
     });
 
     testWidgets('the greeting\'s top padding is 54', (
@@ -1052,56 +942,6 @@ void main() {
       );
       final Rect verse = tester.getRect(find.textContaining('Nicodemus'));
       expect(verse.top - eyebrow.bottom, 10.0);
-    });
-
-    testWidgets('the circle is 44 square', (WidgetTester tester) async {
-      final HomeHarness h = harness();
-      await pumpHome(tester, bloc: h.bloc, size: kGeometrySurface);
-
-      // **The `Container`, not the glyph**: reading the circle's size off the
-      // glyph asserted that a circle is a glyph. The circle is the 44px box, and
-      // the star inside it is PAINTED (`FourPointedStar`, shared with
-      // `/reading`'s `:544` bookmark button), not typed — U+2726 is in no bundled
-      // family, which `arabic_typography_test.dart` measured before this row was
-      // written — so the finder is on the widget, not on a `CustomPaint`.
-      //
-      // **And the star's own size is read off the rendered box**, where the
-      // selector below used to read `w.size == const Size.square(11.0)` off the
-      // painter's *declaration*. A predicate that matches a widget's field is a
-      // claim about the constructor argument; `getSize` is a claim about what the
-      // engine laid out, and only the second one can catch a box that stops
-      // being the one the prototype names.
-      final Finder star = find
-          .descendant(
-            of: find.byType(SelahCard),
-            matching: find.byType(FourPointedStar),
-          )
-          .first;
-      expect(star, findsOneWidget);
-      expect(tester.getSize(star), const Size.square(SelahCard.glyphSize));
-      // ## THE **LAYOUT** SIZE, AND NOT THE PAINTED ONE
-      //
-      // `getSize` reads the render object's `size` — the box the engine laid
-      // out — and `getRect` reads `localToGlobal`, which **includes the paint
-      // transform**.
-      //
-      // The difference is the ring: `eva/redesign.html:270`'s `breatheRing`
-      // scales the circle between `.92` and `1.06`, and Phase 7 gave the client
-      // that animation. The prototype's circle is the same: `:267` gives it
-      // `width:44px;height:44px` — the **layout** box — and the keyframes
-      // scale the painting of it.
-      //
-      // So the layout box is 44 and the painted box breathes, and asserting
-      // the painted one would be asserting one frame of an animation.
-      final Finder circle = find
-          .ancestor(of: star, matching: find.byType(Container))
-          .first;
-      expect(tester.getSize(circle), const Size(44, 44));
-      expect(
-        tester.getRect(star).height,
-        lessThan(44),
-        reason: 'the glyph is smaller than the button that draws it',
-      );
     });
 
     testWidgets('a book card is 168 by 132 with a 16 inset', (

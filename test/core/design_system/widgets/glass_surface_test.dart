@@ -87,26 +87,6 @@ const Widget _shrinkWrappingPanel = GlassSurface(
 );
 
 void main() {
-  group('GlassTier is an enum, not a bool', () {
-    test('has exactly the three treatments §13.4 budgets', () {
-      // The name says "three" and the list has three. `glass_blur_budget_test.dart`
-      // records why a correction to a gate has to reach every string the gate can
-      // print, and this is the same rule one layer up: a test named "the two
-      // treatments" that enumerates three is the kind of mismatch a reader trusts
-      // the name over.
-      expect(GlassTier.values, <GlassTier>[
-        GlassTier.tint,
-        GlassTier.blur,
-        GlassTier.bloom,
-      ]);
-    });
-
-    test('tint is the default, because it is right on four of six screens', () {
-      const GlassSurface surface = GlassSurface(child: SizedBox.shrink());
-      expect(surface.tier, GlassTier.tint);
-    });
-  });
-
   group('GlassSurface.tint', () {
     testWidgets('paints the fill, rim and ambient from tokens', (
       WidgetTester tester,
@@ -350,9 +330,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
-        _onSurface(
-          const GlassSurface(tier: GlassTier.blur, child: SizedBox.shrink()),
-        ),
+        _onSurface(const GlassSurface(child: SizedBox.shrink())),
       );
       expect(
         find.descendant(
@@ -382,9 +360,7 @@ void main() {
       // never a
       // compromise to make; `glass_surface.dart`'s doc carries the whole correction.
       await tester.pumpWidget(
-        _onSurface(
-          const GlassSurface(tier: GlassTier.blur, child: SizedBox.shrink()),
-        ),
+        _onSurface(const GlassSurface(child: SizedBox.shrink())),
       );
       final BackdropFilter filter = tester.widget<BackdropFilter>(
         find.descendant(
@@ -408,19 +384,18 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      Future<void> pump(GlassTier tier, String name) async {
+      Future<void> pump(String name) async {
         await tester.pumpWidget(
           evaAmbientHarness(
-            child: Stack(
+            child: const Stack(
               children: <Widget>[
-                const Positioned.fill(child: _busy),
+                Positioned.fill(child: _busy),
                 Positioned.fill(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.all(20),
                     child: GlassSurface(
-                      tier: tier,
                       padding: EdgeInsets.zero,
-                      child: const SizedBox.expand(),
+                      child: SizedBox.expand(),
                     ),
                   ),
                 ),
@@ -435,8 +410,8 @@ void main() {
         );
       }
 
-      await pump(GlassTier.tint, 'tint');
-      await pump(GlassTier.blur, 'blur');
+      await pump('tint');
+      await pump('blur');
     });
 
     testWidgets('the two surfaces differ in pixels, not just in the tree', (
@@ -450,17 +425,16 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      Widget surface(GlassTier tier) => evaAmbientHarness(
-        child: Stack(
+      Widget surface() => evaAmbientHarness(
+        child: const Stack(
           children: <Widget>[
-            const Positioned.fill(child: _busy),
+            Positioned.fill(child: _busy),
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(20),
                 child: GlassSurface(
-                  tier: tier,
                   padding: EdgeInsets.zero,
-                  child: const SizedBox.expand(),
+                  child: SizedBox.expand(),
                 ),
               ),
             ),
@@ -468,11 +442,11 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(surface(GlassTier.tint));
+      await tester.pumpWidget(surface());
       await tester.pump();
       final List<int> tint = await _screenPixels(tester);
 
-      await tester.pumpWidget(surface(GlassTier.blur));
+      await tester.pumpWidget(surface());
       await tester.pump();
       final List<int> blur = await _screenPixels(tester);
 
@@ -520,9 +494,7 @@ void main() {
     testWidgets('paints ONE radial gradient, centred at 50% 100%', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        _onSurface(const GlassSurface(tier: GlassTier.bloom, child: panel)),
-      );
+      await tester.pumpWidget(_onSurface(const GlassSurface(child: panel)));
       expect(wash(), findsOneWidget, reason: 'one wash, or it is a smear');
       final RadialGradient g =
           decorationOf(tester, wash()).gradient! as RadialGradient;
@@ -572,7 +544,6 @@ void main() {
               width: 280,
               height: 180,
               child: GlassSurface(
-                tier: GlassTier.bloom,
                 padding: EdgeInsets.zero,
                 child: SizedBox.expand(),
               ),
@@ -609,9 +580,7 @@ void main() {
     testWidgets('the wash fades to nothing at 68%, clamped', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        _onSurface(const GlassSurface(tier: GlassTier.bloom, child: panel)),
-      );
+      await tester.pumpWidget(_onSurface(const GlassSurface(child: panel)));
       final RadialGradient g =
           decorationOf(tester, wash()).gradient! as RadialGradient;
 
@@ -639,9 +608,7 @@ void main() {
     testWidgets('the wash is behind the content, inside the existing clip', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        _onSurface(const GlassSurface(tier: GlassTier.bloom, child: panel)),
-      );
+      await tester.pumpWidget(_onSurface(const GlassSurface(child: panel)));
 
       // Inside the SAME `ClipRRect` that rounds the panel — that is what makes the
       // prototype's `bottom:-46%` overflow a non-event.
@@ -675,9 +642,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        _onSurface(const GlassSurface(tier: GlassTier.bloom, child: panel)),
-      );
+      await tester.pumpWidget(_onSurface(const GlassSurface(child: panel)));
       expect(tester.getSize(find.byType(GlassSurface)), const Size(320, 240));
 
       final BoxDecoration d = decorationOf(tester, seam());
@@ -772,13 +737,7 @@ void main() {
     ) async {
       const Color bh = Color(0xFF4FD1C5);
       await tester.pumpWidget(
-        _onSurface(
-          const GlassSurface(
-            tier: GlassTier.bloom,
-            bloomColor: bh,
-            child: panel,
-          ),
-        ),
+        _onSurface(const GlassSurface(bloomColor: bh, child: panel)),
       );
       expect(
         (decorationOf(tester, wash()).gradient! as RadialGradient).colors.first,
@@ -790,9 +749,7 @@ void main() {
             'token',
       );
       // …and `null` means the prototype's own default, not "no colour".
-      await tester.pumpWidget(
-        _onSurface(const GlassSurface(tier: GlassTier.bloom, child: panel)),
-      );
+      await tester.pumpWidget(_onSurface(const GlassSurface(child: panel)));
       expect(
         (decorationOf(tester, wash()).gradient! as RadialGradient).colors.first,
         const EvaColors.dark().bloom,
@@ -803,7 +760,6 @@ void main() {
       WidgetTester tester,
     ) async {
       const GlassSurface plain = GlassSurface(child: SizedBox.shrink());
-      expect(plain.tier, GlassTier.tint);
       expect(
         plain.bloomColor,
         isNull,
@@ -825,9 +781,7 @@ void main() {
       expect(seam(), findsNothing);
 
       await tester.pumpWidget(
-        _onSurface(
-          const GlassSurface(tier: GlassTier.bloom, child: SizedBox()),
-        ),
+        _onSurface(const GlassSurface(child: SizedBox())),
       );
       expect(
         find.descendant(
@@ -866,16 +820,14 @@ void main() {
           // doc and suppressed by the const it becomes.
           _onSurface(
             // ignore: avoid_redundant_argument_values
-            const GlassSurface(tier: GlassTier.tint, child: SizedBox.expand()),
+            const GlassSurface(child: SizedBox.expand()),
           ),
         );
         expect(wash(), findsNothing, reason: 'GlassTier.tint must not wash');
         expect(seam(), findsNothing, reason: 'GlassTier.tint must not seam');
 
         await tester.pumpWidget(
-          _onSurface(
-            const GlassSurface(tier: GlassTier.blur, child: SizedBox.expand()),
-          ),
+          _onSurface(const GlassSurface(child: SizedBox.expand())),
         );
         expect(
           wash(),
@@ -912,7 +864,6 @@ void main() {
           const Column(
             children: <Widget>[
               GlassSurface(
-                tier: GlassTier.bloom,
                 padding: EdgeInsets.zero,
                 child: SizedBox(width: 100, height: 30),
               ),
@@ -955,7 +906,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _onSurface(
-          const GlassSurface(tier: GlassTier.bloom, child: panel),
+          const GlassSurface(child: panel),
           theme: EvaThemeLight.theme,
         ),
       );
@@ -1000,9 +951,7 @@ void main() {
     testWidgets('the wash is undimmed in dark — `.55` is light\'s alone', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        _onSurface(const GlassSurface(tier: GlassTier.bloom, child: panel)),
-      );
+      await tester.pumpWidget(_onSurface(const GlassSurface(child: panel)));
       expect(const EvaColors.dark().bloomOpacity, 1.0);
       expect(
         (decorationOf(tester, wash()).gradient! as RadialGradient).colors.first,
@@ -1056,7 +1005,6 @@ void main() {
         await tester.pumpWidget(
           _onSurface(
             const GlassSurface(
-              tier: GlassTier.bloom,
               padding: EdgeInsets.zero,
               child: SizedBox(width: 100, height: 30),
             ),
@@ -1086,7 +1034,6 @@ void main() {
         await tester.pumpWidget(
           _onSurface(
             const GlassSurface(
-              tier: GlassTier.bloom,
               padding: EdgeInsets.zero,
               seamAlignment: Alignment(0, 1),
               seamWidthFactor: 0.84,
@@ -1546,7 +1493,6 @@ void main() {
         await tester.pumpWidget(
           _onSurface(
             const GlassSurface(
-              tier: GlassTier.bloom,
               padding: EdgeInsets.zero,
               child: SizedBox.expand(),
             ),

@@ -6,7 +6,6 @@ import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
 import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/features/home/presentation/widgets/last_light_card.dart';
 import 'package:evangelion/features/home/presentation/widgets/library_carousel.dart';
-import 'package:evangelion/features/home/presentation/widgets/selah_card.dart';
 import 'package:evangelion/features/home/presentation/widgets/verse_of_the_day_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -237,23 +236,6 @@ void main() {
       final HomeHarness h = harness();
       await pumpHome(tester, bloc: h.bloc, textScale: scale);
 
-      final Finder star = find
-          .descendant(
-            of: find.byType(SelahCard),
-            matching: find.byType(FourPointedStar),
-          )
-          .first;
-      final Size glyph = tester.getSize(star);
-      expect(
-        glyph,
-        const Size.square(11.0),
-        reason: '`:269` — `font-size: 11px`, and paint does not scale',
-      );
-      expect(
-        glyph.width,
-        lessThan(SelahCard.diameter),
-        reason: 'an 11px glyph at 1.22× is 13.4 wide inside a 44px box',
-      );
       expect(tester.takeException(), isNull);
     });
   });
@@ -318,12 +300,5 @@ void _expectNoOverflow(WidgetTester tester) {
     reason:
         "the day's card did not render, so \"no overflow\" is vacuous: a screen "
         'that drew nothing cannot overflow',
-  );
-  expect(
-    find.byType(SelahCard),
-    findsOneWidget,
-    reason:
-        'and the selah card is the section a scaled screen is most likely to '
-        'lose, since it holds a fixed 44px box beside two lines of text',
   );
 }
