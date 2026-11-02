@@ -136,6 +136,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeCategoryApocalypse => 'رؤيا';
 
   @override
+  String get homeStreakLoading => 'جارٍ تحميل سلسلة أيامك.';
+
+  @override
+  String get homeVerseLoading => 'جارٍ تحميل آية اليوم.';
+
+  @override
+  String get homeLastLightLoading => 'جارٍ تحميل آخر نور.';
+
+  @override
+  String get homeLibraryLoading => 'جارٍ تحميل المكتبة.';
+
+  @override
+  String get homeLibraryEmptyTitle => 'لا دروج بعد';
+
+  @override
+  String get homeLibraryEmptyMessage =>
+      'المكتبة لا تحمل شيئًا مفتوحًا لهذه المجموعة بعد.';
+
+  @override
   String get leaderboardTitle => 'الشركة';
 
   @override
@@ -327,6 +346,34 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get readingRetry => 'حاول مرة أخرى';
+
+  @override
+  String get readingLoading => 'جارٍ تحميل قراءة اليوم.';
+
+  @override
+  String get readingEmptyTitle => 'لا نص';
+
+  @override
+  String get readingEmptyMessage => 'وصلت قراءة اليوم بلا آيات.';
+
+  @override
+  String get quizLoading => 'جارٍ تحميل أسئلة اليوم.';
+
+  @override
+  String get leaderboardLoading => 'جارٍ تحميل لوحة المجموعة.';
+
+  @override
+  String get journeyLoading => 'جارٍ تحميل رحلتك.';
+
+  @override
+  String get journeyMedalsEmptyTitle => 'لا أوسمة بعد';
+
+  @override
+  String get journeyMedalsEmptyMessage =>
+      'تصل الأوسمة مع مواصلة المجموعة القراءة. لم يصل شيء بعد.';
+
+  @override
+  String get servantReportLoading => 'جارٍ تحميل الكشف.';
 
   @override
   String get resultReflectAgain => 'تأمل مرة أخرى';

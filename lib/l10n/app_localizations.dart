@@ -402,6 +402,44 @@ abstract class AppLocalizations {
   /// **'apocalypse'**
   String get homeCategoryApocalypse;
 
+  /// What a screen reader is told while the greeting's streak pill holds a skeleton instead of a number. **Written, not transcribed**: `redesign.html` draws no loading state, because every one of its screens renders a hardcoded payload — the same absence `04-widget-inventory.md` §6 records for `EmptyState` and `ErrorView`. A skeleton is silent by construction (bones carry no semantics), so without this sentence a reader who cannot see the shimmer would be told nothing and then told a number, which is a change with no announcement. Present tense and a full stop because it is spoken, not painted; the pill's visible unit stays `homeDays`.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your streak.'**
+  String get homeStreakLoading;
+
+  /// The announcement for the verse card's skeleton. **Written, not transcribed**, for `homeStreakLoading`'s reason: the prototype has no loading state to transcribe. It names the card by its own painted eyebrow (`homeVerseOfTheDay`) so the two say the same thing, and it is a whole sentence because a screen reader reads it aloud rather than a `.mono` run uppercasing it.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the verse of the day.'**
+  String get homeVerseLoading;
+
+  /// The announcement for the last-light card's skeleton. **Written, not transcribed**, for `homeStreakLoading`'s reason.
+  ///
+  /// **It exists because the card's empty state is real and must not stand in for the wait.** `LoadLastLight` documents `null` on the success arm as the prototype's own "no light received yet" (`redesign.html:1192-1197`), so the card has a genuine empty state *and* a loading state, and the widget used to render the empty copy for both — telling a reader the cohort had no light while the request was still open.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your last light.'**
+  String get homeLastLightLoading;
+
+  /// The announcement for the carousel's skeleton. **Written, not transcribed**, for `homeStreakLoading`'s reason. The strip's `N scrolls · M open` counter is held back while this is on screen: a count that reads `0 scrolls` during the wait is a claim about the catalogue, and the catalogue has not answered.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the library.'**
+  String get homeLibraryLoading;
+
+  /// The carousel's empty state, shown when the catalogue answered with no books. **Written, not transcribed**: the shipped catalogue is a literal and is never empty (`LibraryCatalogueRepository.books()`), so the prototype had nothing to draw and no reason to. The arm exists because the adapter is a port — a future network catalogue can answer with an empty list, and without this the reader would see a header reading `0 scrolls` over a blank strip.
+  ///
+  /// In en, this message translates to:
+  /// **'No scrolls yet'**
+  String get homeLibraryEmptyTitle;
+
+  /// The explanation under `homeLibraryEmptyTitle`. **Written, not transcribed**, for that key's reason. It says *for this cohort* and not *for you*, because the catalogue is the cohort's and not the reader's — the sealed books in it are the same inventory every reader in the group sees.
+  ///
+  /// In en, this message translates to:
+  /// **'The library has nothing open for this cohort yet.'**
+  String get homeLibraryEmptyMessage;
+
   /// App bar / section title for `/communion`. The cohort's board over a chosen window.
   ///
   /// `eva/redesign.html:615` — `<span class="ttl" data-i18n="boardT">The Communion</span>` — and `:939`'s `commG` row, the redesign's own word for it.
@@ -792,6 +830,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get readingRetry;
+
+  /// The announcement for `/reading`'s skeleton. **Written, not transcribed**: the prototype's reader draws the passage immediately (`redesign.html:171-180`), so it has no wait to name. The screen used to answer the wait with a centred `CircularProgressIndicator`, which said only "wait"; the skeleton says what is coming and holds the box the verses land in.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading today\'s reading.'**
+  String get readingLoading;
+
+  /// `/reading`'s empty state, for an answer that carries no verses. **Written, not transcribed**, for `readingLoading`'s reason. The arm is defensive rather than observed: `ReadingCubit` emits `ready` with the `ScriptureText` the route answered, and `ScriptureText`'s own mapper rejects a body with no `verses` — so the reachable shape of "nothing to read" is the failure the mapper writes. It is here because the alternative is an empty scrollable, which looks like a rendering fault.
+  ///
+  /// In en, this message translates to:
+  /// **'No passage'**
+  String get readingEmptyTitle;
+
+  /// The explanation under `readingEmptyTitle`. **Written, not transcribed**, for that key's reason. It says what arrived rather than blaming the reader or the server: the client asked, the route answered, and the answer held no verses.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s reading arrived with no verses in it.'**
+  String get readingEmptyMessage;
+
+  /// The announcement for `/quiz`'s skeleton. **Written, not transcribed**, for `readingLoading`'s reason. **The screen used to render `SizedBox.shrink()` here** — a blank page with no word to a reader and no pixel to a sighted one — so this key and the bones it names are the whole of that state.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading today\'s questions.'**
+  String get quizLoading;
+
+  /// The announcement for `/communion`'s skeleton. **Written, not transcribed**, for `readingLoading`'s reason. It says *the cohort's board* rather than *the leaderboard* because the screen is named The Communion (`leaderboardTitle`) and the word "leaderboard" is the feature's internal name for it, not the reader's.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the cohort\'s board.'**
+  String get leaderboardLoading;
+
+  /// The announcement for `/journey`'s skeleton. **Written, not transcribed**, for `readingLoading`'s reason. It is the screen's own word — the route and `journeyTitle` both call it the journey — and the possessive is right because three of the five reads behind it are the reader's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your journey.'**
+  String get journeyLoading;
+
+  /// The medals strip's empty state. **Written, not transcribed**: `redesign.html:599-603` draws four medals unconditionally, because the prototype has no medal port behind it. The real answer is `MedalShelf`, which is empty until the first achievement lands — and the strip rendered that as a 120px blank band under a `medals` heading, which reads as a broken row rather than as "none yet".
+  ///
+  /// In en, this message translates to:
+  /// **'No medals yet'**
+  String get journeyMedalsEmptyTitle;
+
+  /// The explanation beside `journeyMedalsEmptyTitle`. **Written, not transcribed**, for that key's reason. It says *as the cohort keeps reading* rather than *as you keep reading*, because the shelf is the reader's and the achievements behind it are earned in the group's daily readings — the app has no solo path to a medal.
+  ///
+  /// In en, this message translates to:
+  /// **'Medals arrive as the cohort keeps reading. None has landed yet.'**
+  String get journeyMedalsEmptyMessage;
+
+  /// The announcement for the report screen's roster skeleton. **Written, not transcribed**: the prototype draws no servant portal at all, so there is no loading state to transcribe. The roster's skeleton is `EvaSkeleton.content`, which shades a **placeholder** `ServantReport` — three invented children with invented names — and this sentence plus the exclusion around the bones is what keeps those names out of a screen reader's reading of the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the roster.'**
+  String get servantReportLoading;
 
   /// The primary button. The superseded React prototype's primary read `Reflect again`, and the value is that label verbatim. The redesign has no such label: its two result CTAs are `read again` and `retry quiz` — one I18N row, `redesign.html:963` — drawn as the `.rcta` at `:724` and the `.rghost` at `:725`. The client keeps the prototype's words, and `result_sheet.dart` records the action mapping.
   ///

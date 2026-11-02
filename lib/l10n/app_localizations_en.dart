@@ -136,6 +136,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeCategoryApocalypse => 'apocalypse';
 
   @override
+  String get homeStreakLoading => 'Loading your streak.';
+
+  @override
+  String get homeVerseLoading => 'Loading the verse of the day.';
+
+  @override
+  String get homeLastLightLoading => 'Loading your last light.';
+
+  @override
+  String get homeLibraryLoading => 'Loading the library.';
+
+  @override
+  String get homeLibraryEmptyTitle => 'No scrolls yet';
+
+  @override
+  String get homeLibraryEmptyMessage =>
+      'The library has nothing open for this cohort yet.';
+
+  @override
   String get leaderboardTitle => 'The Communion';
 
   @override
@@ -321,6 +340,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readingRetry => 'Try again';
+
+  @override
+  String get readingLoading => 'Loading today\'s reading.';
+
+  @override
+  String get readingEmptyTitle => 'No passage';
+
+  @override
+  String get readingEmptyMessage =>
+      'Today\'s reading arrived with no verses in it.';
+
+  @override
+  String get quizLoading => 'Loading today\'s questions.';
+
+  @override
+  String get leaderboardLoading => 'Loading the cohort\'s board.';
+
+  @override
+  String get journeyLoading => 'Loading your journey.';
+
+  @override
+  String get journeyMedalsEmptyTitle => 'No medals yet';
+
+  @override
+  String get journeyMedalsEmptyMessage =>
+      'Medals arrive as the cohort keeps reading. None has landed yet.';
+
+  @override
+  String get servantReportLoading => 'Loading the roster.';
 
   @override
   String get resultReflectAgain => 'Reflect again';
