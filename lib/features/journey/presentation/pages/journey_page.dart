@@ -412,12 +412,124 @@ class _JourneyBodyState extends State<_JourneyBody> implements AutoRouteAware {
           ? EvaTypography.arabicFamily
           : EvaTypography.uiFamily,
     ),
-    JourneyStatus.loading => const Padding(
-      padding: EdgeInsets.all(EvaSpacing.xxl),
-      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-    ),
+    JourneyStatus.loading => _skeleton(context.l10n),
     JourneyStatus.ready => _ready(context, state),
   };
+
+  /// The wait, drawn as the journey that is coming.
+  ///
+  /// **This arm used to be a spinner**, and the page's own doc calls the re-read
+  /// a visible cost. The skeleton does not remove the cost, but it stops the
+  /// screen from collapsing to a ring: the orb, the reader's name, the role
+  /// line, the streak's numeral, the three rings, the sky line, the medals
+  /// shelf and the account rows all hold the boxes their answers will fill, at
+  /// the constants those widgets publish.
+  Widget _skeleton(AppLocalizations strings) => EvaSkeleton(
+    label: strings.journeyLoading,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // `JourneyOrb` — 74px, with its 10/12 padding.
+        const Padding(
+          padding: EdgeInsets.only(
+            top: JourneyOrb.gapAbove,
+            bottom: JourneyOrb.gapBelow,
+          ),
+          child: Center(child: EvaBoneCircle(size: JourneyOrb.size)),
+        ),
+        // `JourneyReaderName`'s 22px face, then `JourneyRoleLine`'s 10.5px
+        // caption and its 4/14 padding.
+        const Center(child: EvaBoneLine(width: 152, height: 18)),
+        const SizedBox(height: JourneyRoleLine.gapAbove),
+        const Center(child: EvaBoneLine(width: 112, height: 9)),
+        const SizedBox(height: JourneyRoleLine.gapBelow),
+        // `JourneyHeroNumber` — a 64px serif numeral over its mono caption.
+        const Padding(
+          padding: EdgeInsets.only(
+            top: JourneyHeroNumber.gapAbove,
+            bottom: JourneyHeroNumber.gapBelow,
+          ),
+          child: Center(
+            child: EvaBoneLine(
+              width: 72,
+              height: JourneyHeroNumber.size * 0.72,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Center(child: EvaBoneLine(width: 126, height: 9)),
+        // `JourneyRingsRow` — three 64px rings, their value and their label,
+        // with its own 20/8 box and 26px gap.
+        Padding(
+          padding: const EdgeInsets.only(
+            top: JourneyRingsRow.gapAbove,
+            bottom: JourneyRingsRow.gapBelow,
+          ),
+          child: Row(
+            children: <Widget>[
+              for (int ring = 0; ring < _skeletonRings; ring++) ...<Widget>[
+                if (ring > 0) const SizedBox(width: JourneyRingsRow.gap),
+                const Expanded(child: _RingBone()),
+              ],
+            ],
+          ),
+        ),
+        // `JourneySkyLine` — `padding-top: 4px`.
+        const Padding(
+          padding: EdgeInsets.only(top: JourneySkyLine.gapAbove),
+          child: Center(child: EvaBoneLine(width: 148, height: 9)),
+        ),
+        // `JourneyMedalsLabel` — `margin: 24px 18px 10px`.
+        const Padding(
+          padding: EdgeInsets.fromLTRB(18, 24, 18, 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              EvaBoneLine(width: 64, height: 9),
+              EvaBoneLine(width: 34, height: 9),
+            ],
+          ),
+        ),
+        // The shelf's own box and medal size, with two medals on it.
+        SizedBox(
+          height: JourneyMedalsStrip.stripHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              JourneyMedalsStrip.paddingHorizontal,
+              JourneyMedalsStrip.paddingTop,
+              JourneyMedalsStrip.paddingHorizontal,
+              JourneyMedalsStrip.paddingBottom,
+            ),
+            itemCount: _skeletonMedals,
+            separatorBuilder: (BuildContext context, int _) =>
+                const SizedBox(width: JourneyMedalsStrip.gap),
+            itemBuilder: (BuildContext context, int _) => const EvaBoneBlock(
+              width: JourneyMedalsStrip.medalSize,
+              height: JourneyMedalsStrip.medalSize,
+            ),
+          ),
+        ),
+        // `JourneyAccountLabel` — `margin: 20px 18px 10px`.
+        const Padding(
+          padding: EdgeInsets.fromLTRB(18, 20, 18, 10),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: EvaBoneLine(width: 72, height: 9),
+          ),
+        ),
+        for (int row = 0; row < _skeletonAccountRows; row++)
+          const _AccountRowBone(),
+      ],
+    ),
+  );
+
+  static const int _skeletonRings = 3;
+
+  static const int _skeletonMedals = 2;
+
+  static const int _skeletonAccountRows = 4;
 
   /// The column, when every read has answered.
   Widget _ready(BuildContext context, JourneyState state) {
@@ -492,19 +604,48 @@ class _JourneyBodyState extends State<_JourneyBody> implements AutoRouteAware {
           constellations: state.constellations,
         ),
         JourneyMedalsLabel(earned: shelf.earned.length, total: shelf.total),
-        JourneyMedalsStrip(
-          tiles: <JourneyMedalTile>[
-            for (final Medal medal in shelf.earned)
-              JourneyMedalTile(
-                // The name is an **ARB key**, and the emblem and the wash are the
-                // domain enum's own fields — so the medal's identity has one
-                // home and the copy has another, and neither is a second table.
-                label: medal.label(strings),
-                emblem: medal.emblem,
-                bloom: medal.bloom,
+        // **An empty shelf is an answer, and it gets a sentence.** The strip
+        // used to render a 120px band of nothing, which reads as a rendering
+        // fault rather than as "no medals yet" — and the reader cannot tell
+        // whether the cohort is new or the app is broken.
+        if (shelf.earned.isEmpty)
+          // **The strip's height is a floor, not a cap.** At 1.22× on a 320px
+          // screen the two-line explanation is taller than the 120px band the
+          // medals would occupy, and a `SizedBox` would overflow it — measured
+          // at 110px before this became a `ConstrainedBox`.
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: JourneyMedalsStrip.stripHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: JourneyMedalsStrip.paddingHorizontal,
               ),
-          ],
-        ),
+              child: Center(
+                child: StateView(
+                  tone: StateViewTone.quiet,
+                  icon: Icons.workspace_premium_outlined,
+                  title: strings.journeyMedalsEmptyTitle,
+                  message: strings.journeyMedalsEmptyMessage,
+                  compact: true,
+                ),
+              ),
+            ),
+          )
+        else
+          JourneyMedalsStrip(
+            tiles: <JourneyMedalTile>[
+              for (final Medal medal in shelf.earned)
+                JourneyMedalTile(
+                  // The name is an **ARB key**, and the emblem and the wash are the
+                  // domain enum's own fields — so the medal's identity has one
+                  // home and the copy has another, and neither is a second table.
+                  label: medal.label(strings),
+                  emblem: medal.emblem,
+                  bloom: medal.bloom,
+                ),
+            ],
+          ),
         const JourneyAccountLabel(),
         JourneyAccountRows(
           // **The board is a tab** — see [JourneyAppBar]'s `onOpenBoard` in the
@@ -515,4 +656,48 @@ class _JourneyBodyState extends State<_JourneyBody> implements AutoRouteAware {
       ],
     );
   }
+}
+
+/// One of the loading rings: a 64px circle, its value and its label.
+///
+/// The 16px gap is [JourneyRingsRow.labelGap]'s, and the two text bones are
+/// drawn as fractions because the real value is a percentage or a count whose
+/// width the server decides.
+class _RingBone extends StatelessWidget {
+  const _RingBone();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      EvaBoneCircle(size: JourneyRingsRow.ringSize),
+      SizedBox(height: JourneyRingsRow.labelGap),
+      FractionallySizedBox(widthFactor: 0.5, child: EvaBoneLine(height: 10)),
+      SizedBox(height: 4),
+      FractionallySizedBox(widthFactor: 0.9, child: EvaBoneLine(height: 8)),
+    ],
+  );
+}
+
+/// One line of the loading account list, at `SettingsTile`'s own box.
+class _AccountRowBone extends StatelessWidget {
+  const _AccountRowBone();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 15, horizontal: 4),
+    child: Row(
+      children: <Widget>[
+        Expanded(
+          child: FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 0.42,
+            child: EvaBoneLine(height: 12),
+          ),
+        ),
+        SizedBox(width: 12),
+        EvaBoneLine(width: 6, height: 10),
+      ],
+    ),
+  );
 }
