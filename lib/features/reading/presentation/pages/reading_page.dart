@@ -892,11 +892,12 @@ class _ReadingBodyState extends State<_ReadingBody> {
     AppLocalizations strings,
     ReadingState state,
   ) => switch (state.status) {
-    // Nothing on screen but the request: `:162`'s hidden state is a property of a
-    // verse, and there is no verse to place, so this is a centred indicator.
-    ReadingStatus.loading => const Center(
-      child: CircularProgressIndicator(strokeWidth: 2),
-    ),
+    // **The wait is the passage's own shape** — a column of verses with their
+    // numerals, drawn at `:159`'s inset. The spinner this replaces said only
+    // "wait"; the bones say what is coming and how much of the screen it will
+    // take, so the passage lands in the box they were holding instead of
+    // replacing a small centred ring with a tall column.
+    ReadingStatus.loading => _readingSkeleton(strings),
     ReadingStatus.failed => Center(
       child: Padding(
         // `:159`'s own horizontal padding, so the failure sits on the inset the
@@ -924,8 +925,98 @@ class _ReadingBodyState extends State<_ReadingBody> {
         ),
       ),
     ),
-    ReadingStatus.ready => _verseList(context, state.scripture!),
+    ReadingStatus.ready => switch (state.scripture) {
+      // **A ready answer with no verses is an empty reading, not a load.** The
+      // mapper normally turns that body into `failed`, so this arm is defensive
+      // — and it exists because the alternative is an empty scrollable, which
+      // looks exactly like a rendering fault.
+      final ScriptureText passage when passage.verses.isEmpty => Center(
+        child: EmptyState(
+          icon: Icons.menu_book_outlined,
+          title: strings.readingEmptyTitle,
+          message: strings.readingEmptyMessage,
+        ),
+      ),
+      final ScriptureText passage => _verseList(context, passage),
+      // `ready` is only emitted with a passage (`ReadingCubit.load`'s one ready
+      // emit), so a `null` here is the same defence as the empty arm above.
+      null => Center(
+        child: EmptyState(
+          icon: Icons.menu_book_outlined,
+          title: strings.readingEmptyTitle,
+          message: strings.readingEmptyMessage,
+        ),
+      ),
+    },
   };
+
+  /// The wait, drawn as the verses that are coming.
+  ///
+  /// Three verses of three lines each. Three is the count that reads as *"a
+  /// passage"* without claiming how long today's is, and the lines are drawn at
+  /// the text's glyph core with a gap that approximates its leading — the same
+  /// relationship [EvaSkeleton.lineHeight] records for the design system.
+  ///
+  /// The first line starts one numeral to the right, because that is where the
+  /// real verse's first line starts: `:1361` puts the numeral **inline**, so
+  /// only the opening line is inset. The last line is short for the same reason
+  /// a paragraph's is — the answer is prose, and prose does not end flush.
+  Widget _readingSkeleton(AppLocalizations strings) => EvaSkeleton(
+    label: strings.readingLoading,
+    child: ListView.separated(
+      // `:159`'s own inset, so the bones hold the box the passage will fill.
+      padding: const EdgeInsets.fromLTRB(26, 14, 26, 12),
+      itemCount: _skeletonVerses,
+      separatorBuilder: (BuildContext context, int _) =>
+          const SizedBox(height: _skeletonVerseGap),
+      itemBuilder: (BuildContext context, int _) => const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              EvaBoneLine(
+                width: _skeletonNumeralWidth,
+                height: _skeletonNumeralHeight,
+              ),
+              SizedBox(width: _skeletonNumeralGap),
+              Expanded(child: EvaBoneLine(height: _skeletonLineHeight)),
+            ],
+          ),
+          SizedBox(height: _skeletonLineGap),
+          EvaBoneLine(height: _skeletonLineHeight),
+          SizedBox(height: _skeletonLineGap),
+          FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: _skeletonLastLineFactor,
+            child: EvaBoneLine(height: _skeletonLineHeight),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// How many verse shapes the skeleton draws before the passage lands.
+  static const int _skeletonVerses = 3;
+
+  /// The glyph core of a 20px verse line, and the leading between two bones.
+  static const double _skeletonLineHeight = 14;
+
+  static const double _skeletonLineGap = 12;
+
+  /// The space between two verses — `VerseLine.verseGap` plus the line box the
+  /// last bone does not fill.
+  static const double _skeletonVerseGap = 18;
+
+  /// The numeral's bone: `VerseLine.numeralSize`'s 9.5px face, and the side
+  /// bearing the real run adds before the text.
+  static const double _skeletonNumeralWidth = 12;
+
+  static const double _skeletonNumeralHeight = 9;
+
+  static const double _skeletonNumeralGap = 7;
+
+  /// Where the passage's last line stops, as a fraction of the column.
+  static const double _skeletonLastLineFactor = 0.62;
 
   /// The verses themselves, each measured by the observer above.
   Widget _verseList(BuildContext context, ScriptureText passage) {
