@@ -293,9 +293,7 @@ class _EvaButtonState extends State<EvaButton> {
     final bool rippled =
         animate && enabled && widget.variant == EvaButtonVariant.primary;
 
-    final Listenable? repaint = rippled
-        ? NeuralMotionScope.of(context).repaint
-        : null;
+    rippled ? NeuralMotionScope.of(context).repaint : null;
 
     final Widget body = AnimatedContainer(
       duration: animate ? EvaMotion.fast : Duration.zero,
@@ -364,34 +362,4 @@ class _EvaButtonState extends State<EvaButton> {
 
     fontFamily: widget.labelFamily,
   );
-}
-
-class _RippleRing extends StatelessWidget {
-  const _RippleRing({required this.colors});
-
-  final EvaColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final ({double scale, double opacity}) ring = evaButtonRippleAt(
-      evaButtonRipplePhase(NeuralMotionScope.of(context).lumen.seconds),
-    );
-    return Transform.scale(
-      scale: ring.scale,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(
-            Radius.circular(kEvaButtonRadius),
-          ),
-
-          border: Border.all(
-            color: colors.emberInk.withValues(
-              alpha: kEvaButtonRippleAlpha * ring.opacity,
-            ),
-            width: kEvaButtonRippleWidth,
-          ),
-        ),
-      ),
-    );
-  }
 }
