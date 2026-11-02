@@ -474,13 +474,7 @@ class _QuizBodyState extends State<_QuizBody> {
     required AppLocalizations strings,
     required QuizState state,
   }) => switch (state.status) {
-    QuizStatus.loading => const NeuralScaffold(
-      // `scrollable` is left at its `false` default, which is what the
-      // prototype's flexed `.qbody` asks for: the prototype's own scrollable, and
-      // the reason `/reading` and this screen agree.
-      padding: EdgeInsets.zero,
-      child: SizedBox.shrink(),
-    ),
+    QuizStatus.loading => _skeleton(strings),
     QuizStatus.failed => _FailedOrEmpty(
       strings: strings,
       // The failure's own **message**, for `ReadingPage`'s reason: the mapper
@@ -492,6 +486,185 @@ class _QuizBodyState extends State<_QuizBody> {
     QuizStatus.ready ||
     QuizStatus.submitting => _quiz(context, strings: strings, state: state),
   };
+
+  /// The wait, drawn as the question that is coming.
+  ///
+  /// **This arm used to be `SizedBox.shrink()`** — a blank screen, with no word
+  /// to a screen reader and no pixel to a sighted reader. The skeleton is
+  /// [_quiz]'s own structure minus the data: the header's three positions
+  /// (`:563-566`), the bead row (`:328`), a centred prompt at
+  /// [QuizPage.promptMaxWidth], four option blocks and the CTA's pill.
+  ///
+  /// The body is a `SliverFillRemaining(hasScrollBody: false)` for the same
+  /// reason the real one is: at 320×568 the fourth option is one scroll away
+  /// rather than clipped, and the skeleton must not introduce an overflow the
+  /// loaded screen does not have.
+  Widget _skeleton(AppLocalizations strings) => NeuralScaffold(
+    padding: EdgeInsets.zero,
+    child: EvaSkeleton(
+      label: strings.quizLoading,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const Padding(
+            padding: QuizHeader.appbarPadding,
+            child: SizedBox(
+              height: QuizHeader.chevTapSize,
+              child: Stack(
+                alignment: AlignmentDirectional.center,
+                children: <Widget>[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: EvaBoneLine(
+                      width: _skeletonChevronWidth,
+                      height: _skeletonChevronHeight,
+                    ),
+                  ),
+                  EvaBoneLine(
+                    width: _skeletonCrumbWidth,
+                    height: _skeletonCrumbHeight,
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: EvaBoneLine(
+                      width: _skeletonScoreWidth,
+                      height: _skeletonScoreHeight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // `:328` — `padding: 8px 0 4px`, and the current bead is the wide
+          // lozenge while the others are dots.
+          Padding(
+            padding: QuizHeader.dotsPadding,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                for (int bead = 0; bead < _skeletonBeads; bead++) ...<Widget>[
+                  if (bead > 0) const SizedBox(width: _skeletonBeadGap),
+                  EvaBoneLine(
+                    width: bead == 0
+                        ? _skeletonBeadWidth * _skeletonCurrentBeadFactor
+                        : _skeletonBeadWidth,
+                    height: _skeletonBeadHeight,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: CustomScrollView(
+              slivers: <Widget>[
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: QuizPage.bodySidePadding,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: QuizPage.promptMaxWidth,
+                            ),
+                            child: const Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                EvaBoneLine(height: _skeletonPromptHeight),
+                                SizedBox(height: _skeletonPromptGap),
+                                EvaBoneLine(height: _skeletonPromptHeight),
+                                SizedBox(height: _skeletonPromptGap),
+                                FractionallySizedBox(
+                                  alignment: AlignmentDirectional.center,
+                                  widthFactor: _skeletonPromptLastLineFactor,
+                                  child: EvaBoneLine(
+                                    height: _skeletonPromptHeight,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: QuizPage.promptBottomGap),
+                        for (
+                          int option = 0;
+                          option < _skeletonOptions;
+                          option++
+                        )
+                          const Padding(
+                            padding: EdgeInsets.only(
+                              bottom: QuizPage.optionGap,
+                            ),
+                            child: EvaBoneBlock(height: _skeletonOptionHeight),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // `:363` — the CTA's own `6px 26px 30px` box around a pill.
+          const Padding(
+            padding: QuizPage.ctaMargin,
+            child: EvaBoneBlock(
+              height: _skeletonCtaHeight,
+              radius: QuizPage.ctaRadius,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// The chevron's glyph core at `QuizHeader.chevFontSize`'s 16px.
+  static const double _skeletonChevronWidth = 9;
+
+  static const double _skeletonChevronHeight = 14;
+
+  /// The crumb is `max-width: 52%` and one line; the bone is the average of a
+  /// short reference and a long one.
+  static const double _skeletonCrumbWidth = 128;
+
+  static const double _skeletonCrumbHeight = 12;
+
+  /// `✦ N` at `QuizHeader.scoreFontSize`'s 10.5px.
+  static const double _skeletonScoreWidth = 34;
+
+  static const double _skeletonScoreHeight = 10;
+
+  /// The bead row: five questions is the prototype's own session length, and an
+  /// 8px dot with the current 26px lozenge is `:328-332`'s pair.
+  static const int _skeletonBeads = 5;
+
+  static const double _skeletonBeadWidth = 8;
+
+  static const double _skeletonBeadHeight = 8;
+
+  static const double _skeletonBeadGap = 8;
+
+  static const double _skeletonCurrentBeadFactor = 3.25;
+
+  /// The prompt's glyph core at 25px, and the leading 1.4 adds between lines.
+  static const double _skeletonPromptHeight = 18;
+
+  static const double _skeletonPromptGap = 14;
+
+  static const double _skeletonPromptLastLineFactor = 0.62;
+
+  /// The four option blocks (`:339-347`) at `QuizOptionCard`'s radius — a
+  /// one-line card is 16 + 21 + 16, and two lines is the same shape taller.
+  static const int _skeletonOptions = 4;
+
+  static const double _skeletonOptionHeight = 60;
+
+  /// `QuizPage.ctaPadding`'s 14 + a 11px line + 14.
+  static const double _skeletonCtaHeight = 44;
 
   /// The question flow. Nothing else is on this screen.
   Widget _quiz(
