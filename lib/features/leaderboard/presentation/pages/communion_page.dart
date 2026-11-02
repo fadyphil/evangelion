@@ -321,14 +321,15 @@ class _CommunionBodyState extends State<_CommunionBody> {
           ? EvaTypography.arabicFamily
           : EvaTypography.uiFamily,
     ),
-    LeaderboardStatus.loading => const Padding(
-      padding: EdgeInsets.all(32),
-      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-    ),
+    LeaderboardStatus.loading => _loadingBoard(context.l10n),
     LeaderboardStatus.ready => switch (state.board) {
-      null => const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      // **A ready answer with no board is an empty board, not a wait.** The
+      // `null` arm used to draw the same spinner as `loading`, which told a
+      // reader the request was still open after it had answered.
+      null => EmptyState(
+        icon: Icons.workspace_premium_outlined,
+        title: context.l10n.leaderboardEmptyTitle,
+        message: context.l10n.leaderboardEmptyBody,
       ),
       final LeaderboardBoard board => _boardContent(
         context,
@@ -338,6 +339,48 @@ class _CommunionBodyState extends State<_CommunionBody> {
       ),
     },
   };
+
+  /// The wait, drawn as the board that is coming.
+  ///
+  /// The podium's three columns (2nd, 1st, 3rd, and their 84/112 bars), the
+  /// reader's own card, and four rows at [LeaderboardRowTile]'s own geometry —
+  /// the rank, the 30px mark, the name and its sub-line, and the score. Four is
+  /// the count that reads as a board rather than as a claim about the cohort;
+  /// the real count is the server's and is unknown while this is on screen.
+  Widget _loadingBoard(AppLocalizations strings) => EvaSkeleton(
+    label: strings.leaderboardLoading,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // `CommunionPodium`'s own box: `padding: 16px top, 8px bottom`.
+        const Padding(
+          padding: EdgeInsets.only(top: 16, bottom: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(child: _PodiumBone(orbSize: 40, barHeight: 84)),
+              SizedBox(width: 8),
+              Expanded(child: _PodiumBone(orbSize: 46, barHeight: 112)),
+              SizedBox(width: 8),
+              Expanded(child: _PodiumBone(orbSize: 40, barHeight: 84)),
+            ],
+          ),
+        ),
+        const EvaBoneBlock(height: _skeletonYouCardHeight),
+        const SizedBox(height: EvaSpacing.sm),
+        for (int row = 0; row < _skeletonRows; row++) ...<Widget>[
+          if (row > 0) const EvaBoneLine(height: 1, radius: 0),
+          const _BoardRowBone(),
+        ],
+      ],
+    ),
+  );
+
+  /// The reader's own card: a 34px orb inside 12px of vertical padding, and the
+  /// two lines beside it.
+  static const double _skeletonYouCardHeight = 74;
+
+  static const int _skeletonRows = 4;
 
   Widget _boardContent(
     BuildContext context,
@@ -454,4 +497,87 @@ class _CommunionBodyState extends State<_CommunionBody> {
         : row.fullName;
     _showCheerToast(context.l10n.leaderboardCheerSent(name));
   }
+}
+
+/// One column of the loading podium — orb, name, value and bar.
+///
+/// The numbers are [CommunionPodium]'s own: the 6px between the orb and the
+/// name, the 84/112 bars, and the 2nd/1st/3rd widths. The text is two bones
+/// rather than the real strings, because a podium bone has no reader.
+class _PodiumBone extends StatelessWidget {
+  const _PodiumBone({required this.orbSize, required this.barHeight});
+
+  final double orbSize;
+  final double barHeight;
+
+  static const double orbGap = 6;
+
+  static const double valueGap = 4;
+
+  static const double barGap = 8;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      Center(child: EvaBoneCircle(size: orbSize)),
+      const SizedBox(height: orbGap),
+      const FractionallySizedBox(
+        alignment: AlignmentDirectional.center,
+        widthFactor: 0.82,
+        child: EvaBoneLine(height: 10),
+      ),
+      const SizedBox(height: valueGap),
+      const FractionallySizedBox(
+        alignment: AlignmentDirectional.center,
+        widthFactor: 0.46,
+        child: EvaBoneLine(height: 9),
+      ),
+      const SizedBox(height: barGap),
+      EvaBoneBlock(height: barHeight),
+    ],
+  );
+}
+
+/// One row of the loading board, at [LeaderboardRowTile]'s own box.
+///
+/// The 8px vertical padding, the 24px rank column, the 30px mark and the two
+/// name lines are the real row's; only the content is missing.
+class _BoardRowBone extends StatelessWidget {
+  const _BoardRowBone();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+    child: const Row(
+      children: <Widget>[
+        EvaBoneLine(width: LeaderboardRowTile.rankWidth * 0.58, height: 10),
+        SizedBox(width: EvaSpacing.sm),
+        EvaBoneCircle(size: LeaderboardRowTile.markSize),
+        SizedBox(width: EvaSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 0.62,
+                child: EvaBoneLine(height: 10),
+              ),
+              SizedBox(height: 5),
+              FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 0.38,
+                child: EvaBoneLine(height: 8),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(width: EvaSpacing.md),
+        EvaBoneLine(width: 18, height: 12),
+      ],
+    ),
+  );
 }
