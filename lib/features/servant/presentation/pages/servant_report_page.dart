@@ -4,6 +4,7 @@ import 'package:evangelion/core/common/failure.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/servant/domain/entities/servant_report.dart';
 import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
+import 'package:evangelion/features/servant/presentation/widgets/roster_body.dart';
 import 'package:evangelion/features/servant/presentation/widgets/roster_row.dart';
 import 'package:evangelion/features/servant/presentation/widgets/servant_app_bar.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
@@ -378,6 +379,19 @@ class _RosterArea extends StatelessWidget {
           Directionality.of(context),
           EvaTypography.uiFamily,
         ),
+      );
+    }
+
+    // **The wait is the roster's own shape.** The two stat tiles and the rows
+    // are built from `RosterBody.skeletonReport` and shaded by `Skeletonizer`,
+    // so the loading state and the loaded one are the same widget and cannot
+    // drift apart. `idle` still renders nothing: the form has asked for no
+    // roster yet, and a roster-shaped placeholder under a blank form would claim
+    // one is coming.
+    if (state.status == ServantReportStatus.loading) {
+      return EvaSkeleton.content(
+        label: strings.servantReportLoading,
+        child: const RosterBody(report: RosterBody.skeletonReport),
       );
     }
 
