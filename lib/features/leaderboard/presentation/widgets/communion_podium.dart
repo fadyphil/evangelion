@@ -2,16 +2,13 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/leaderboard_board.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 const int _kPodiumGrowthMs = 600;
-
 const int _kPodiumFirstDelayMs = 120;
-
 const int _kPodiumDelayStepMs = 80;
-
 const int _kPodiumLastDelayMs = _kPodiumFirstDelayMs + 2 * _kPodiumDelayStepMs;
-
 const int _kPodiumEntranceMs = _kPodiumLastDelayMs + _kPodiumGrowthMs;
 
 class CommunionPodium extends StatefulWidget {
@@ -24,11 +21,8 @@ class CommunionPodium extends StatefulWidget {
   });
 
   final List<LeaderboardRow> topRows;
-
   final LeaderboardMetric metric;
-
   final bool isVeiled;
-
   final int? readerStandingRank;
 
   @override
@@ -38,7 +32,6 @@ class CommunionPodium extends StatefulWidget {
 class _CommunionPodiumState extends State<CommunionPodium>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-
   late final List<Animation<double>> _growths;
 
   @override
@@ -46,7 +39,7 @@ class _CommunionPodiumState extends State<CommunionPodium>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: _kPodiumEntranceMs),
+      duration: const Duration(milliseconds: 700),
     );
     _growths = <Animation<double>>[
       for (int column = 0; column < 3; column++) _growthFor(column),
@@ -61,7 +54,6 @@ class _CommunionPodiumState extends State<CommunionPodium>
         curve: Interval(
           delayMs / _kPodiumEntranceMs,
           (delayMs + _kPodiumGrowthMs) / _kPodiumEntranceMs,
-
           curve: EvaMotion.achievementCurve,
         ),
       ),
@@ -206,7 +198,13 @@ class _PodiumColumn extends StatelessWidget {
 
     final double monogramSize = 0.42 * orbSize;
 
-    final Widget bar = _buildBar(colors, direction, valueText);
+    final Widget bar = _Bar(
+      isFirst: isFirst,
+      barHeight: barHeight,
+      colors: colors,
+      direction: direction,
+      valueText: valueText,
+    );
 
     final Widget animatedBar = reduceMotion
         ? bar
@@ -293,12 +291,25 @@ class _PodiumColumn extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _buildBar(
-    EvaColors colors,
-    TextDirection direction,
-    String valueText,
-  ) {
+class _Bar extends StatelessWidget {
+  const new({
+    required this.isFirst,
+    required this.barHeight,
+    required this.colors,
+    required this.direction,
+    required this.valueText,
+  });
+
+  final bool isFirst;
+  final double barHeight;
+  final EvaColors colors;
+  final TextDirection direction;
+  final String valueText;
+
+  @override
+  Widget build(BuildContext context) {
     const BorderRadius barRadius = BorderRadius.only(
       topLeft: Radius.circular(16),
       topRight: Radius.circular(16),
@@ -317,6 +328,49 @@ class _PodiumColumn extends StatelessWidget {
       decoration: const BoxDecoration(borderRadius: barRadius),
       child: Stack(
         children: <Widget>[
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: barRadius,
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  return BarChart(
+                    BarChartData(
+                      minY: 0,
+                      maxY: barHeight,
+                      alignment: BarChartAlignment.center,
+                      barGroups: <BarChartGroupData>[
+                        BarChartGroupData(
+                          x: 0,
+                          barRods: <BarChartRodData>[
+                            BarChartRodData(
+                              toY: barHeight,
+                              width: constraints.maxWidth,
+                              // The surface is transparent — the design's
+                              // glass is the scaffold behind it — so the rod
+                              // is the rim and nothing else.
+                              color: Colors.transparent,
+                              borderRadius: barRadius,
+                              // **2, not 1.** fl_chart strokes the rod's path
+                              // centred on its edge and this `ClipRRect` clips
+                              // the outer half, so 1px would render as a
+                              // half-pixel rim. 2px leaves the 1px the design
+                              // asks for inside the bar.
+                              borderSide: BorderSide(color: rim, width: 2),
+                            ),
+                          ],
+                        ),
+                      ],
+                      titlesData: const FlTitlesData(show: false),
+                      gridData: const FlGridData(show: false),
+                      borderData: FlBorderData(show: false),
+                      barTouchData: const BarTouchData(enabled: false),
+                    ),
+                    duration: Duration.zero,
+                  );
+                },
+              ),
+            ),
+          ),
           Positioned.fill(
             child: ClipRRect(
               borderRadius: barRadius,
