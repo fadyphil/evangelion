@@ -1,5 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/home/domain/library_book.dart';
+import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
 import 'package:evangelion/features/home/presentation/home_l10n.dart';
 import 'package:evangelion/features/home/presentation/widgets/card_washes.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
@@ -8,7 +9,11 @@ import 'package:flutter/material.dart';
 
 class LibraryCarousel extends StatelessWidget {
   const LibraryCarousel({
+    required this.status,
     required this.books,
+    required this.loadingLabel,
+    required this.emptyTitle,
+    required this.emptyMessage,
     required this.unavailableReason,
     required this.failureMessage,
     required this.retryLabel,
@@ -16,7 +21,23 @@ class LibraryCarousel extends StatelessWidget {
     super.key,
   });
 
+  /// Where the catalogue read is in its own lifecycle.
+  ///
+  /// The list is non-null on the cubit's success arm, so `books.isEmpty` is an
+  /// **answer** and not a wait — but while the request is open the list is also
+  /// empty, and the strip rendered that as the header's `0 scrolls` over a blank
+  /// band. The status is what tells "nothing yet" from "nothing at all".
+  final HomeSectionStatus status;
+
   final List<LibraryBook> books;
+
+  /// What a screen reader is told while the strip is a skeleton.
+  final String loadingLabel;
+
+  /// The empty state, shown when the catalogue answered with no books.
+  final String emptyTitle;
+
+  final String emptyMessage;
 
   final String unavailableReason;
 
@@ -71,6 +92,14 @@ class LibraryCarousel extends StatelessWidget {
 
   static const double sealedCardOpacity = 0.8;
 
+  /// How many card bones the loading strip draws.
+  ///
+  /// Three, because the real catalogue is unknown at that moment and three is the
+  /// count that reads as *"a strip of cards"* without claiming how many the cohort
+  /// has. It is also the number of cards a phone shows edge-to-edge, so the strip
+  /// does not look emptier than it will be.
+  static const int skeletonCards = 3;
+
   static String captionFor(AppLocalizations strings, LibraryBook book) {
     final String category = book.category.label(strings);
     final int? count = book.verseCount;
@@ -109,24 +138,30 @@ class LibraryCarousel extends StatelessWidget {
               ),
 
               const SizedBox(width: labelSeparation),
-              Flexible(
-                child: Text(
-                  monoCapsText(
-                    strings.scrollsOpen(
-                      scrolls: books.length,
-                      open: _openCount,
+              // **Held back until the catalogue has answered.** `0 scrolls · 0
+              // open` is a claim about the cohort's shelf, and during the wait
+              // there is no shelf to count — that sentence over a blank strip was
+              // this section's whole loading state. The label on the left stays:
+              // it names the section rather than counting it.
+              if (status == HomeSectionStatus.ready)
+                Flexible(
+                  child: Text(
+                    monoCapsText(
+                      strings.scrollsOpen(
+                        scrolls: books.length,
+                        open: _openCount,
+                      ),
+                      direction,
                     ),
-                    direction,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
 
-                  textAlign: direction == TextDirection.rtl
-                      ? TextAlign.right
-                      : TextAlign.left,
-                  style: _monoStyle(colors, direction),
+                    textAlign: direction == TextDirection.rtl
+                        ? TextAlign.right
+                        : TextAlign.left,
+                    style: _monoStyle(colors, direction),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -136,6 +171,49 @@ class LibraryCarousel extends StatelessWidget {
             retryLabel: retryLabel,
             retryFamily: strings.retryLabelFamily,
             onRetry: onRetry,
+          )
+        else if (status == HomeSectionStatus.loading)
+          // **The strip's own geometry, with the cards missing.** The bones are
+          // [cardWidth] × [cardHeight] with [cardRadius] — the card's numbers, not
+          // estimates — so the strip does not resize when the catalogue lands.
+          SizedBox(
+            height: cardHeight,
+            child: EvaSkeleton(
+              label: loadingLabel,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: LibraryCarousel.stripGutter,
+                ),
+                itemCount: skeletonCards,
+                separatorBuilder: (BuildContext context, int index) =>
+                    const SizedBox(width: cardGap),
+                itemBuilder: (BuildContext context, int index) =>
+                    const EvaBoneBlock(
+                      width: cardWidth,
+                      height: cardHeight,
+                      radius: cardRadius,
+                    ),
+              ),
+            ),
+          )
+        else if (books.isEmpty)
+          // **An answered shelf with nothing on it.** Compact rather than the
+          // screen-scale [EmptyState], because this is one band of `/` and not a
+          // page: the section keeps its heading, its place in the scroll and its
+          // height, and says why the strip is not there.
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: LibraryCarousel.stripGutter,
+            ),
+            child: StateView(
+              compact: true,
+              tone: StateViewTone.quiet,
+              icon: Icons.menu_book_outlined,
+              title: emptyTitle,
+              message: emptyMessage,
+            ),
           )
         else
           SizedBox(

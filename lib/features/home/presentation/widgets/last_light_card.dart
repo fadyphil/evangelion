@@ -1,5 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
+import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
 import 'package:evangelion/features/home/presentation/home_l10n.dart';
 import 'package:evangelion/features/home/presentation/widgets/card_washes.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 
 class LastLightCard extends StatelessWidget {
   const LastLightCard({
+    required this.status,
     required this.entry,
     required this.failureMessage,
     required this.retryLabel,
@@ -15,6 +17,19 @@ class LastLightCard extends StatelessWidget {
     required this.onOpen,
     super.key,
   });
+
+  /// Where `GET /streak`'s history is in its own lifecycle.
+  ///
+  /// **This card has a real empty state and a real loading state, and the two
+  /// used to be one arm.** `LoadLastLight` documents `null` on the success arm as
+  /// the prototype's own *"no light received yet"* (`redesign.html:1192-1197`) —
+  /// the cohort has no scheduled reading on file — so `entry == null` is an
+  /// **answer**. While the request is open the entry is also null, and the card
+  /// told a reader the cohort had no light before the cohort had answered. The
+  /// status is what tells the two apart, and it is the cubit's enum rather than a
+  /// bool because a bool beside a nullable field makes "loading and empty at once"
+  /// expressible.
+  final HomeSectionStatus status;
 
   final StreakHistoryEntry? entry;
 
@@ -66,14 +81,41 @@ class LastLightCard extends StatelessWidget {
       onTap: last == null ? null : onOpen,
 
       semanticLabel: last == null ? null : '',
-      child: switch ((failure, last)) {
-        (final String message, _) => ErrorView(
+      child: switch ((failure, status, last)) {
+        (final String message, _, _) => ErrorView(
           message: message,
           retryLabel: retryLabel,
           retryFamily: strings.retryLabelFamily,
           onRetry: onRetry,
         ),
-        (null, null) => Column(
+        // **The wait, drawn as the line the answer will land on.** The eyebrow
+        // keeps its place and the body is one full line plus a short second one,
+        // which is the shape of `homeNoLight` and of `homeResumeHint` alike — so
+        // neither answer has to move the card when it arrives.
+        (null, HomeSectionStatus.loading, _) => EvaSkeleton(
+          label: strings.homeLastLightLoading,
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: EvaBoneLine(
+                  width: eyebrowBoneWidth,
+                  height: eyebrowBoneHeight,
+                ),
+              ),
+              SizedBox(height: verseOfTheDayGap),
+              EvaBoneLine(height: bodyBoneHeight),
+              SizedBox(height: bodyBoneGap),
+              FractionallySizedBox(
+                widthFactor: 0.58,
+                alignment: AlignmentDirectional.centerStart,
+                child: EvaBoneLine(height: bodyBoneHeight),
+              ),
+            ],
+          ),
+        ),
+        (null, _, null) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             _eyebrow(
@@ -101,7 +143,7 @@ class LastLightCard extends StatelessWidget {
             ),
           ],
         ),
-        (null, final StreakHistoryEntry value) => Column(
+        (null, _, final StreakHistoryEntry value) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             _eyebrow(
@@ -129,6 +171,21 @@ class LastLightCard extends StatelessWidget {
   }
 
   static const double verseOfTheDayGap = 10;
+
+  /// The eyebrow bone: the eyebrow is `monoCaps` 9.5px with tracking, so its
+  /// glyph core is 9 tall. Wider than the verse card's because this eyebrow
+  /// carries the reference after a middle dot.
+  static const double eyebrowBoneWidth = 168;
+
+  static const double eyebrowBoneHeight = 9;
+
+  /// The body bone's height and the gap between its two lines.
+  ///
+  /// [emptySize] is 17 (20 on the Arabic arm) with a 1.6 line height — a 27px
+  /// line box — and the bone is the text's own core at 14.
+  static const double bodyBoneHeight = 14;
+
+  static const double bodyBoneGap = 8;
 
   Widget _eyebrow(
     BuildContext context,

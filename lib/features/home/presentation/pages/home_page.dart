@@ -230,8 +230,10 @@ class _HomeBodyState extends State<_HomeBody> implements AutoRouteAware {
                   period: period,
                   name: state.readerName,
                   chip: StreakChip(
+                    status: state.streakStatus,
                     days: state.streak?.currentStreak,
                     semanticLabel: strings.homeStreakLabel,
+                    loadingLabel: strings.homeStreakLoading,
                     daysLabel: strings.homeDays,
                     failureMessage: state.streakFailure?.message,
                     onRetry: () => bloc.add(HomeRetried(language)),
@@ -265,6 +267,7 @@ class _HomeBodyState extends State<_HomeBody> implements AutoRouteAware {
                       horizontal: HomePage.kCardGutter,
                     ),
                     child: LastLightCard(
+                      status: state.lastLightStatus,
                       entry: state.lastLight,
                       failureMessage: state.lastLightFailure?.message,
                       retryLabel: strings.homeRetry,
@@ -277,7 +280,11 @@ class _HomeBodyState extends State<_HomeBody> implements AutoRouteAware {
                   const SizedBox(height: HomePage.kLabelGap),
 
                   LibraryCarousel(
+                    status: state.catalogueStatus,
                     books: state.catalogue ?? const <LibraryBook>[],
+                    loadingLabel: strings.homeLibraryLoading,
+                    emptyTitle: strings.homeLibraryEmptyTitle,
+                    emptyMessage: strings.homeLibraryEmptyMessage,
                     unavailableReason: strings.homeUnavailableSuffix,
                     failureMessage: state.catalogueFailure?.message,
                     retryLabel: strings.homeRetry,
