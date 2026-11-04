@@ -19,6 +19,8 @@ import 'package:evangelion/features/quiz/presentation/widgets/result_sheet.dart'
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// `/quiz` — the question flow. `eva/redesign.html:562-574`, minus the old
@@ -203,6 +205,14 @@ class QuizPage extends StatelessWidget {
   /// old `EvaButton` had its own, and 45% is what `LoginPage`'s four inert
   /// controls use (recorded decision 18).
   static const double ctaDisabledOpacity = 0.45;
+
+  /// The CTA's press scale.
+  ///
+  /// `EvaButton` answers a press with `0.98` (`eva_button.dart`'s own
+  /// `AnimatedScale`), and this pill replaced `EvaButton` without carrying the
+  /// press state across. The number is the design system's, not a new one: the
+  /// two controls sit on the same screens and must answer a finger the same way.
+  static const double ctaPressedScale = 0.98;
 
   /// The prompt's [TextStyle] for the arm [language].
   ///
@@ -870,10 +880,13 @@ class _QuizBodyState extends State<_QuizBody> {
         // Nothing to do, and the button is disabled — see the class doc.
         return;
       case QuizCta.check:
+        HapticFeedback.mediumImpact();
         bloc.add(const QuizAnswerChecked());
       case QuizCta.next:
+        HapticFeedback.lightImpact();
         bloc.add(const QuizAdvanced());
       case QuizCta.seeResults:
+        HapticFeedback.lightImpact();
         // `eva/redesign.html:1432` — the last graded question's one click opens
         // the results. **The result is a MODAL over this quiz**, not a route
         // (Phase 6.2), and the response is still a **required** input: there is
@@ -1054,7 +1067,43 @@ class _CtaState extends State<_Cta> {
   /// `.qnext:hover`'s fill (`eva/redesign.html:368`), and why this widget is
   /// stateful: the hover fill is an instant background swap — there is no
   /// controller behind it and none is wanted for a 12%-alpha wash.
-  bool _hovered = false;
+  ///
+  /// ## `ValueNotifier` AND NOT `setState`
+  ///
+  /// `test/setstate_budget_test.dart` makes §13 rule 1 executable: a new
+  /// `setState` is red unless it is reviewed into that gate's allowlist. Both
+  /// booleans here change on pointer movement and are read by one subtree, so
+  /// the budget's own endorsed shape — a notifier whose consumer is the thing
+  /// that changed — is the one this uses. The row this file carried in that
+  /// allowlist is deleted with the sites, because a stale row is an amnesty
+  /// nobody re-read.
+  final ValueNotifier<bool> _hovered = ValueNotifier<bool>(false);
+
+  /// Whether the pointer is down on the pill right now.
+  ///
+  /// `EvaButton` answers a press with `AnimatedScale(0.98)` and this pill
+  /// replaced `EvaButton` without carrying its press state across, so the
+  /// screen's primary action was the one control with no visible press. A
+  /// `Listener` rather than a `GestureDetector`: `EvaInk` owns the tap, and a
+  /// second detector would compete in the gesture arena for it.
+  final ValueNotifier<bool> _pressed = ValueNotifier<bool>(false);
+
+  /// The one thing [ListenableBuilder] below listens to.
+  ///
+  /// Built once rather than in `build`: `Listenable.merge` allocates a new
+  /// merged listenable on every call, so building it each frame would
+  /// resubscribe for no change.
+  late final Listenable _feedback = Listenable.merge(<Listenable>[
+    _hovered,
+    _pressed,
+  ]);
+
+  @override
+  void dispose() {
+    _hovered.dispose();
+    _pressed.dispose();
+    super.dispose();
+  }
 
   /// The button's visible label — [QuizCta] plus the two facts that split `none`.
   ///
@@ -1092,6 +1141,9 @@ class _CtaState extends State<_Cta> {
     final bool enabled = widget.cta != QuizCta.none;
     final Color ink = context.colors.emberInk;
     final TextStyle style = ctaStyle(context);
+    // §14: the end state of the press scale is the resting scale, so reduced
+    // motion keeps the feedback and removes the travel between the two.
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     final Widget label = hasStar
         ? Row(
@@ -1122,7 +1174,7 @@ class _CtaState extends State<_Cta> {
     // pill's disabled face is the recorded 45%, and this is the announced half —
     // **the label is the whole of it**, so there is no second thing that can
     // disagree about the state.
-    return Semantics(
+    final Widget button = Semantics(
       button: true,
       enabled: enabled,
       label: labelText,
@@ -1133,38 +1185,62 @@ class _CtaState extends State<_Cta> {
       // the screen had no activatable node at all.
       onTap: enabled ? widget.onPressed : null,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: enabled ? 1 : QuizPage.ctaDisabledOpacity,
-        child: Padding(
-          padding: QuizPage.ctaMargin,
-          child: MouseRegion(
-            cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-            onEnter: enabled ? (_) => setState(() => _hovered = true) : null,
-            onExit: enabled ? (_) => setState(() => _hovered = false) : null,
-            child: ExcludeSemantics(
-              child: EvaFocusRing(
-                enabled: enabled,
-                radius: QuizPage.ctaRadius,
-                child: EvaInk(
-                  // §14's disabled row: the action is genuinely absent, not
-                  // present-and-flagged.
-                  onPressed: enabled ? widget.onPressed : null,
-                  borderRadius: BorderRadius.circular(QuizPage.ctaRadius),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      // `eva/redesign.html:363` — `background: transparent`,
-                      // with `:368`'s hover wash on top.
-                      color: _hovered
-                          ? ink.withValues(alpha: QuizPage.ctaHoverFillAlpha)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(QuizPage.ctaRadius),
-                      border: Border.all(
-                        color: ink.withValues(alpha: QuizPage.ctaBorderAlpha),
+      child: Listener(
+        // The press state is tracked **around** the ink, not inside it: the
+        // pill provides the scale and the ink provides the ripple, which is the
+        // same division `EvaButton` draws.
+        onPointerDown: enabled ? (_) => _pressed.value = true : null,
+        onPointerUp: enabled ? (_) => _pressed.value = false : null,
+        onPointerCancel: enabled ? (_) => _pressed.value = false : null,
+        child: ListenableBuilder(
+          listenable: _feedback,
+          builder: (BuildContext context, Widget? child) => AnimatedScale(
+            scale: _pressed.value ? QuizPage.ctaPressedScale : 1.0,
+            duration: still ? Duration.zero : EvaMotion.fast,
+            curve: EvaMotion.interactiveCurve,
+            child: Opacity(
+              opacity: enabled ? 1 : QuizPage.ctaDisabledOpacity,
+              child: Padding(
+                padding: QuizPage.ctaMargin,
+                child: MouseRegion(
+                  cursor: enabled
+                      ? SystemMouseCursors.click
+                      : MouseCursor.defer,
+                  onEnter: enabled ? (_) => _hovered.value = true : null,
+                  onExit: enabled ? (_) => _hovered.value = false : null,
+                  child: ExcludeSemantics(
+                    child: EvaFocusRing(
+                      enabled: enabled,
+                      radius: QuizPage.ctaRadius,
+                      child: EvaInk(
+                        // §14's disabled row: the action is genuinely absent, not
+                        // present-and-flagged.
+                        onPressed: enabled ? widget.onPressed : null,
+                        borderRadius: BorderRadius.circular(QuizPage.ctaRadius),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            // `eva/redesign.html:363` — `background: transparent`,
+                            // with `:368`'s hover wash on top.
+                            color: _hovered.value
+                                ? ink.withValues(
+                                    alpha: QuizPage.ctaHoverFillAlpha,
+                                  )
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(
+                              QuizPage.ctaRadius,
+                            ),
+                            border: Border.all(
+                              color: ink.withValues(
+                                alpha: QuizPage.ctaBorderAlpha,
+                              ),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: QuizPage.ctaPadding,
+                            child: Center(child: label),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Padding(
-                      padding: QuizPage.ctaPadding,
-                      child: Center(child: label),
                     ),
                   ),
                 ),
@@ -1173,6 +1249,10 @@ class _CtaState extends State<_Cta> {
           ),
         ),
       ),
+    );
+    return EvaAnimate(
+      effects: <Effect<dynamic>>[MotionMoment.routine.fadeIn()],
+      child: button,
     );
   }
 

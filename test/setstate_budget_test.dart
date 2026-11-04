@@ -119,16 +119,18 @@ void main() {
         isNotEmpty,
         reason:
             'the allowlist is empty, which would mean the gate forbids every '
-            '`setState` in the tree — and there are **sixteen** that are '
+            '`setState` in the tree — and there are **fourteen** that are '
             'legitimate, because their `build` output *is* the state.',
       );
       expect(
         _allowlist.values.fold<int>(0, (int s, List<String> v) => s + v.length),
-        16,
+        14,
         reason:
-            'sixteen sites are reviewed and allowed. If this number moved, the '
-            'allowlist above and the tree have drifted apart, and one of them '
-            'is wrong.',
+            'fourteen sites are reviewed and allowed. The count was sixteen '
+            'until the quiz CTA\'s two hover `setState` calls became one '
+            '`ValueNotifier` pair — this file\'s own rule, applied. If this '
+            'number moves again without a row being added or removed, the '
+            'allowlist and the tree have drifted apart and one of them is wrong.',
       );
     });
   });
@@ -311,11 +313,11 @@ const Map<String, List<String>> _allowlist = <String, List<String>>{
     'setState((){',
   ],
 
-  // ## THE **QUIZ'S CTA** — the button's own hover wash.
+  // ## THE QUIZ CTA'S HOVER WASH USED TO BE HERE, AND IS NOT
   //
-  // **Desktop-only**, for the same reason the buttons' is.
-  'lib/features/quiz/presentation/pages/quiz_page.dart': <String>[
-    'onEnter:enabled?(_)=>setState(()=>_hovered=true):null,',
-    'onExit:enabled?(_)=>setState(()=>_hovered=false):null,',
-  ],
+  // Its two `setState` calls became one `ValueNotifier` pair, because this
+  // gate's own rule says a `setState` belongs in a leaf or in a notifier whose
+  // consumer is the one thing that changed — and the pill's press scale was a
+  // new site. **The row is deleted rather than widened**: a stale row is an
+  // amnesty nobody re-read.
 };
