@@ -1,9 +1,8 @@
+import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
-import 'app_localizations.dart';
-
 class AppLocalizationsAr extends AppLocalizations {
-  AppLocalizationsAr([String locale = 'ar']) : super(locale);
+  AppLocalizationsAr([super.locale = 'ar']);
 
   @override
   String get authEmailLabel => 'البريد الإلكتروني';
@@ -182,7 +181,7 @@ class AppLocalizationsAr extends AppLocalizations {
     String rank,
     String isReader,
   ) {
-    String _temp0 = intl.Intl.pluralLogic(
+    final String temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$digits نقطة',
@@ -192,7 +191,7 @@ class AppLocalizationsAr extends AppLocalizations {
       one: 'نقطة واحدة',
       zero: 'لا نقاط',
     );
-    String _temp1 = intl.Intl.pluralLogic(
+    final String temp1 = intl.Intl.pluralLogic(
       streakCount,
       locale: localeName,
       other: '$streakDigits شعلة',
@@ -202,11 +201,11 @@ class AppLocalizationsAr extends AppLocalizations {
       one: 'شعلة واحدة',
       zero: 'لا شعلات',
     );
-    String _temp2 = intl.Intl.selectLogic(isReader, {
+    final String temp2 = intl.Intl.selectLogic(isReader, {
       'true': '، هذا أنت',
       'other': '',
     });
-    return '$_temp0، $_temp1، $initials، المركز $rank$_temp2';
+    return '$temp0، $temp1، $initials، المركز $rank$temp2';
   }
 
   @override
@@ -400,7 +399,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String resultTotalCaption(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
+    final String temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'نقطة',
@@ -410,7 +409,7 @@ class AppLocalizationsAr extends AppLocalizations {
       one: 'نقطة',
       zero: 'نقاط',
     );
-    return '$_temp0';
+    return temp0;
   }
 
   @override

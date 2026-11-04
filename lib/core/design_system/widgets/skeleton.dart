@@ -80,8 +80,7 @@ class EvaBoneLine extends StatelessWidget {
 
 class EvaBoneBlock extends StatelessWidget {
   const EvaBoneBlock({
-    this.width,
-    required this.height,
+    required this.height, this.width,
     this.radius = EvaRadii.card,
     super.key,
   });

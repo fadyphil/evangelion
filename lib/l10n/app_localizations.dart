@@ -1,12 +1,11 @@
 import 'dart:async';
 
+import 'package:evangelion/l10n/app_localizations_ar.dart';
+import 'package:evangelion/l10n/app_localizations_en.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
-
-import 'app_localizations_ar.dart';
-import 'app_localizations_en.dart';
 
 abstract class AppLocalizations {
   AppLocalizations(String locale)

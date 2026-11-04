@@ -115,12 +115,11 @@ class _NeuralMotionScopeState extends State<NeuralMotionScope>
 
   bool get _enabled =>
       widget.animationsEnabled ??
-      WidgetsBinding
+      !WidgetsBinding
               .instance
               .platformDispatcher
               .accessibilityFeatures
-              .disableAnimations ==
-          false;
+              .disableAnimations;
 
   EvaNeuralMotion _buildMotion() {
     final AnimationController float = AnimationController(

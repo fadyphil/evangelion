@@ -123,7 +123,7 @@ class _IconActionButtonState extends State<IconActionButton> {
 
               borderRadius: BorderRadius.circular(EvaRadii.button),
               child: AnimatedScale(
-                scale: (widget.pilled || true) && _pressed
+                scale: (true) && _pressed
                     ? IconActionButton.pressedScale
                     : 1,
                 duration: animate ? EvaMotion.base : Duration.zero,

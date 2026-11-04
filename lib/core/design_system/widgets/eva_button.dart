@@ -158,14 +158,13 @@ double evaButtonRipplePhase(double elapsedSeconds) =>
 class EvaButton extends StatefulWidget {
   const EvaButton({
     required this.label,
-    this.onPressed,
+    required this.labelFamily, this.onPressed,
     this.variant = EvaButtonVariant.primary,
     this.icon,
     this.trailingChevron = false,
     this.expanded = true,
     this.height = kEvaButtonHeight,
     this.semanticLabel,
-    required this.labelFamily,
     super.key,
   });
 

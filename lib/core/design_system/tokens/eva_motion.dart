@@ -184,9 +184,9 @@ abstract final class EvaMotion {
 }
 
 final class EvaShake extends Curve {
-  static const Duration duration = Duration(milliseconds: 450);
 
   const EvaShake();
+  static const Duration duration = Duration(milliseconds: 450);
 
   @override
   double transform(double t) {

@@ -92,11 +92,11 @@ FailureKind kindForStatus(int status) {
 }
 
 final class DecodedError {
+
+  const DecodedError({required this.message, required this.details});
   final String? message;
 
   final Map<String, Object?>? details;
-
-  const DecodedError({required this.message, required this.details});
 }
 
 const String _timeoutMessage = 'The request timed out.';

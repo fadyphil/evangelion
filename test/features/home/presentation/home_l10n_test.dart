@@ -106,7 +106,7 @@ void main() {
         final Map<String, dynamic> table = _arb(arm);
         for (final String key in sources) {
           expect(
-            table[key]!,
+            table[key],
             isA<String>().having(
               (String value) => value.contains('{'),
               'contains a placeholder',

@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/widgets.dart' show AnimationController;
 
 abstract class LumenClock extends ChangeNotifier {
+
+  factory LumenClock.fixed(double seconds) = FixedLumenClock;
   LumenClock();
 
   double get seconds;
-
-  factory LumenClock.fixed(double seconds) = FixedLumenClock;
 }
 
 final class FixedLumenClock extends LumenClock {

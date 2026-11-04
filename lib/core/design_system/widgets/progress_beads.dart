@@ -176,7 +176,7 @@ class _Bead extends StatelessWidget {
         opacity: progressBeadPulseOpacityAt(
           NeuralMotionScope.of(context).lumen.seconds,
         ),
-        child: inner!,
+        child: inner,
       ),
       child: face,
     );

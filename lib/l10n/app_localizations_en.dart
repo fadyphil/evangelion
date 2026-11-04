@@ -1,9 +1,8 @@
+import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
-import 'app_localizations.dart';
-
 class AppLocalizationsEn extends AppLocalizations {
-  AppLocalizationsEn([String locale = 'en']) : super(locale);
+  AppLocalizationsEn([super.locale = 'en']);
 
   @override
   String get authEmailLabel => 'Email';
@@ -182,25 +181,25 @@ class AppLocalizationsEn extends AppLocalizations {
     String rank,
     String isReader,
   ) {
-    String _temp0 = intl.Intl.pluralLogic(
+    final String temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$digits points',
       one: '1 point',
       zero: 'no points',
     );
-    String _temp1 = intl.Intl.pluralLogic(
+    final String temp1 = intl.Intl.pluralLogic(
       streakCount,
       locale: localeName,
       other: '$streakDigits streaks',
       one: '1 streak',
       zero: 'no streaks',
     );
-    String _temp2 = intl.Intl.selectLogic(isReader, {
+    final String temp2 = intl.Intl.selectLogic(isReader, {
       'true': ', that is you',
       'other': '',
     });
-    return '$_temp0, $_temp1, $initials, rank $rank$_temp2';
+    return '$temp0, $temp1, $initials, rank $rank$temp2';
   }
 
   @override
@@ -397,13 +396,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String resultTotalCaption(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
+    final String temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'points',
       one: 'point',
     );
-    return '$_temp0';
+    return temp0;
   }
 
   @override
