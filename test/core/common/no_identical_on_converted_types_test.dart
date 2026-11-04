@@ -532,6 +532,25 @@ String _relative(String path) =>
 /// Keyed `path#test name`. `converted` is the flag the fourth assertion checks
 /// against the code; `reason` is what the migration's audit concluded.
 const Map<String, _Reviewed> _reviewed = <String, _Reviewed>{
+  // ## THE PERFORMANCE MONITOR'S SINGLETON
+  //
+  // `PerformanceMonitor.instance` is a **hand-written** singleton in
+  // `core/common/performance_monitor.dart`, not a generated value type. The
+  // assertion is that the app-wide monitor is one object: a second instance
+  // would hold a second span stack, and the report printed at bootstrap would
+  // silently omit whatever the other one measured.
+  'test/core/common/performance_monitor_test.dart#PerformanceMonitor.instance is the shared app-wide monitor':
+      _Reviewed(
+        sites: 1,
+        converted: false,
+        reason:
+            '`PerformanceMonitor` is hand-written, so no `==` override could stand '
+            'in for identity and the flag is `false`. The claim is that `instance` '
+            'is **one** monitor for the process — two would report two disjoint '
+            'stacks, and the bootstrap report would be missing whatever the other '
+            'measured. `identical(...)` is the only matcher that sees that '
+            'difference, which is why the site is audited rather than removed.',
+      ),
   // ## THE SERVANT PORTAL'S TASK 1, TWO ROWS
   //
   // The role seam and the session store. Both are identity claims about the
