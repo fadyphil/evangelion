@@ -21,20 +21,12 @@ class LibraryCarousel extends StatelessWidget {
     super.key,
   });
 
-  /// Where the catalogue read is in its own lifecycle.
-  ///
-  /// The list is non-null on the cubit's success arm, so `books.isEmpty` is an
-  /// **answer** and not a wait — but while the request is open the list is also
-  /// empty, and the strip rendered that as the header's `0 scrolls` over a blank
-  /// band. The status is what tells "nothing yet" from "nothing at all".
   final HomeSectionStatus status;
 
   final List<LibraryBook> books;
 
-  /// What a screen reader is told while the strip is a skeleton.
   final String loadingLabel;
 
-  /// The empty state, shown when the catalogue answered with no books.
   final String emptyTitle;
 
   final String emptyMessage;
@@ -92,12 +84,6 @@ class LibraryCarousel extends StatelessWidget {
 
   static const double sealedCardOpacity = 0.8;
 
-  /// How many card bones the loading strip draws.
-  ///
-  /// Three, because the real catalogue is unknown at that moment and three is the
-  /// count that reads as *"a strip of cards"* without claiming how many the cohort
-  /// has. It is also the number of cards a phone shows edge-to-edge, so the strip
-  /// does not look emptier than it will be.
   static const int skeletonCards = 3;
 
   static String captionFor(AppLocalizations strings, LibraryBook book) {
@@ -138,11 +124,7 @@ class LibraryCarousel extends StatelessWidget {
               ),
 
               const SizedBox(width: labelSeparation),
-              // **Held back until the catalogue has answered.** `0 scrolls · 0
-              // open` is a claim about the cohort's shelf, and during the wait
-              // there is no shelf to count — that sentence over a blank strip was
-              // this section's whole loading state. The label on the left stays:
-              // it names the section rather than counting it.
+
               if (status == HomeSectionStatus.ready)
                 Flexible(
                   child: Text(
@@ -173,9 +155,6 @@ class LibraryCarousel extends StatelessWidget {
             onRetry: onRetry,
           )
         else if (status == HomeSectionStatus.loading)
-          // **The strip's own geometry, with the cards missing.** The bones are
-          // [cardWidth] × [cardHeight] with [cardRadius] — the card's numbers, not
-          // estimates — so the strip does not resize when the catalogue lands.
           SizedBox(
             height: cardHeight,
             child: EvaSkeleton(
@@ -199,10 +178,6 @@ class LibraryCarousel extends StatelessWidget {
             ),
           )
         else if (books.isEmpty)
-          // **An answered shelf with nothing on it.** Compact rather than the
-          // screen-scale [EmptyState], because this is one band of `/` and not a
-          // page: the section keeps its heading, its place in the scroll and its
-          // height, and says why the strip is not there.
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: LibraryCarousel.stripGutter,

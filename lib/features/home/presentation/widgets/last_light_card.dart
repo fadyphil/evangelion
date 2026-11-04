@@ -18,17 +18,6 @@ class LastLightCard extends StatelessWidget {
     super.key,
   });
 
-  /// Where `GET /streak`'s history is in its own lifecycle.
-  ///
-  /// **This card has a real empty state and a real loading state, and the two
-  /// used to be one arm.** `LoadLastLight` documents `null` on the success arm as
-  /// the prototype's own *"no light received yet"* (`redesign.html:1192-1197`) —
-  /// the cohort has no scheduled reading on file — so `entry == null` is an
-  /// **answer**. While the request is open the entry is also null, and the card
-  /// told a reader the cohort had no light before the cohort had answered. The
-  /// status is what tells the two apart, and it is the cubit's enum rather than a
-  /// bool because a bool beside a nullable field makes "loading and empty at once"
-  /// expressible.
   final HomeSectionStatus status;
 
   final StreakHistoryEntry? entry;
@@ -88,10 +77,7 @@ class LastLightCard extends StatelessWidget {
           retryFamily: strings.retryLabelFamily,
           onRetry: onRetry,
         ),
-        // **The wait, drawn as the line the answer will land on.** The eyebrow
-        // keeps its place and the body is one full line plus a short second one,
-        // which is the shape of `homeNoLight` and of `homeResumeHint` alike — so
-        // neither answer has to move the card when it arrives.
+
         (null, HomeSectionStatus.loading, _) => EvaSkeleton(
           label: strings.homeLastLightLoading,
           child: const Column(
@@ -172,17 +158,10 @@ class LastLightCard extends StatelessWidget {
 
   static const double verseOfTheDayGap = 10;
 
-  /// The eyebrow bone: the eyebrow is `monoCaps` 9.5px with tracking, so its
-  /// glyph core is 9 tall. Wider than the verse card's because this eyebrow
-  /// carries the reference after a middle dot.
   static const double eyebrowBoneWidth = 168;
 
   static const double eyebrowBoneHeight = 9;
 
-  /// The body bone's height and the gap between its two lines.
-  ///
-  /// [emptySize] is 17 (20 on the Arabic arm) with a 1.6 line height — a 27px
-  /// line box — and the bone is the text's own core at 14.
   static const double bodyBoneHeight = 14;
 
   static const double bodyBoneGap = 8;

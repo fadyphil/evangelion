@@ -6,31 +6,11 @@ import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
-/// The roster's two totals and its rows — the subtree the ready state renders
-/// and the loading state renders **as the same shape**.
-///
-/// The skeleton is not a separate spinner next to the content; it is this
-/// subtree built from [skeletonReport] and painted as bone, so the wait
-/// shows the answer's own silhouette — the two stat tiles the server totals
-/// fill, and three rows of children that are the shape of the ones coming.
-/// One widget serves both states because a loading state that is drawn from
-/// different code than the content it stands in for stops matching it the
-/// first time only one of the two is edited.
 class RosterBody extends StatelessWidget {
   const RosterBody({required this.report, super.key});
 
   final ServantReport report;
 
-  /// The bone report the loading state renders.
-  ///
-  /// The text in it is never painted — [Skeletonizer] replaces every text
-  /// element with a bone sized to it — so the strings are placeholders chosen
-  /// for their *widths*: a name the length of a child's name, `12` points, a
-  /// `3/5` progress, so the bones land where the real figures will.
-  ///
-  /// Three rows, because the cohort's real answer is unknown at this moment
-  /// and three is the count that reads as "some children" rather than as a
-  /// claim about how many.
   static const ServantReport skeletonReport = ServantReport(
     groupId: 1,
     reportDate: '2026-10-28',

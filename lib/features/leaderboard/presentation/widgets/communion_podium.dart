@@ -345,16 +345,10 @@ class _Bar extends StatelessWidget {
                             BarChartRodData(
                               toY: barHeight,
                               width: constraints.maxWidth,
-                              // The surface is transparent — the design's
-                              // glass is the scaffold behind it — so the rod
-                              // is the rim and nothing else.
+
                               color: Colors.transparent,
                               borderRadius: barRadius,
-                              // **2, not 1.** fl_chart strokes the rod's path
-                              // centred on its edge and this `ClipRRect` clips
-                              // the outer half, so 1px would render as a
-                              // half-pixel rim. 2px leaves the 1px the design
-                              // asks for inside the bar.
+
                               borderSide: BorderSide(color: rim, width: 2),
                             ),
                           ],

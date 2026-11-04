@@ -3,62 +3,11 @@ import 'package:evangelion/core/common/result.dart';
 import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
 import 'package:fpdart/fpdart.dart';
 
-/// Turns one `GET /api/v1/streak` body into its `history[]`.
-///
-/// ## THE SIBLING OF `StreakSummaryMapper`, AND WHY IT IS NOT THAT CLASS
-///
-/// §3's SRP row is "one reason to change per file", and the two responses have two:
-/// `/streak/summary` changes when the **summary's** nine scalars change, and
-/// `/streak` changes when a **row** gains a key — `points_earned` did, and
-/// `streak.service.ts:130-142` is where it appeared. One mapper with two methods
-/// would have both reasons to change and no way to change one without opening the
-/// other. It is also a second endpoint constant (`/api/v1/streak`, not
-/// `/api/v1/streak/summary`) and a second set of type guards, so the file is about
-/// twice the size of what one class would be.
-///
-/// ## IT DROPS NINE KEYS, AND SAYS WHY FOR EACH GROUP
-///
-/// The body also carries `user_id`, `group_id`, `today_date` and the six summary
-/// scalars the sibling mapper owns. **The scalars are not re-projected here** —
-/// `streak.routes.ts:163-172` builds `/streak/summary` by picking fields off this
-/// very call, so a second projection would be two entities for one fact and two
-/// places for the two requests to disagree. `user_id` / `group_id` are the request
-/// headers this client already sends, for `StreakSummaryMapper`'s reason. And
-/// `today_date` is a date with no time and no zone, which
-/// `StreakHistoryEntry.scheduledDate` records as a reason to keep dates as the
-/// server's strings.
-///
-/// ## EVERY KEY IS REQUIRED, AND ONE ROW FAILS THE WHOLE ARRAY
-///
-/// The sibling mapper's rule, applied to a row: a missing key is a
-/// `FailureKind.serialization` and not a default, because a default is a claim
-/// about a payload this client has not seen. **A row's failure fails the array**
-/// rather than skipping the row, for the reason the port's doc gives — `history[0]`
-/// is the one row `/` renders, so a list that silently dropped malformed rows
-/// would move the card to a different day without saying so.
-///
-/// ## `reference` IS AN OBJECT AND BOTH ARMS ARE KEPT
-///
-/// `streak.routes.ts:40-45` types it `{ ar, en }`, and `streak.service.ts:120-124`
-/// builds each with a colon after the chapter in Arabic (`٢٣: ١-٦`) and none in
-/// English (`23:1-6`). The spacing difference is the server's and is carried
-/// verbatim, for `TodayReading.reference`'s reason.
 final class StreakHistoryMapper {
-  /// Creates a mapper. Stateless and `const`.
   const StreakHistoryMapper();
 
-  /// The endpoint, including the `/api/v1` prefix.
-  ///
-  /// Beside `StreakSummaryMapper.summaryEndpoint` and not in `AppConfig`, for
-  /// `dio_client.dart`'s reason: the base URL is the host, and a deployment
-  /// behind a path-prefixed proxy has to stay reachable.
   static const String historyEndpoint = '/api/v1/streak';
 
-  /// Maps [body] to the endpoint's `history[]`, in the server's order.
-  ///
-  /// Never throws, and every [Failure.message] names the key, the row it was in
-  /// and what was expected — so the message a reader sees is a statement about the
-  /// response rather than a Dart type error.
   Result<List<StreakHistoryEntry>> map(Object? body) {
     if (body is! Map<Object?, Object?>) {
       return Result<List<StreakHistoryEntry>>.left(_notAnObject(body));
@@ -84,12 +33,6 @@ final class StreakHistoryMapper {
     );
   }
 
-  /// The value `_row`'s `getOrElse` fallback would return, and which the gate in
-  /// `_row` proves it cannot return.
-  ///
-  /// Named so that the list loop's fallback is one identifier rather than an
-  /// inline literal: an inline one would be a `StreakHistoryEntry` built from
-  /// nothing, which is the exact shape a reader scanning this file would copy.
   static const StreakHistoryEntry _unreachable = StreakHistoryEntry(
     readingId: '',
     scheduledDate: '',
@@ -105,10 +48,6 @@ final class StreakHistoryMapper {
     isCompleted: false,
   );
 
-  /// One `history[]` element.
-  ///
-  /// Wire order, so the message on a row with several problems names the key a
-  /// reader meets first in the JSON.
   Result<StreakHistoryEntry> _row(Object? raw, int index) {
     if (raw is! Map<Object?, Object?>) {
       return Result<StreakHistoryEntry>.left(
@@ -158,12 +97,6 @@ final class StreakHistoryMapper {
       return Result<StreakHistoryEntry>.left(failure);
     }
 
-    // `getOrElse` rather than `!`, and with the same fallbacks the sibling mapper
-    // uses: the gate above has proved there is no failure arm, so **the fallback
-    // cannot be reached** and §4 forbids a `!` that is not provably non-null. The
-    // values in it are therefore never read, and they are the zero values rather
-    // than sentinels so that a future refactor which removes the gate fails on the
-    // empty row rather than on a plausible-looking one.
     return Result<StreakHistoryEntry>.of(
       StreakHistoryEntry(
         readingId: readingId.getOrElse((_) => ''),
@@ -182,7 +115,6 @@ final class StreakHistoryMapper {
     );
   }
 
-  /// One arm of the row's `reference` object.
   Result<String> _referenceArm(
     Map<Object?, Object?> row,
     String arm,
@@ -215,9 +147,6 @@ final class StreakHistoryMapper {
         : Result<String>.left(_bad('history[$index].$key', value, 'a String'));
   }
 
-  /// An `int`, and not a `num`, for `streak_summary_mapper.dart`'s reason: JSON
-  /// `6.0` decodes to a `double` and every field read here is a count, so
-  /// accepting it would truncate a number the server sent, silently.
   Result<int> _int(Map<Object?, Object?> row, String key, int index) {
     final Object? value = row[key];
     return value is int

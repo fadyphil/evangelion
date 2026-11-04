@@ -45,20 +45,10 @@ class VerseOfTheDayCard extends StatelessWidget {
 
   static const double verseHeightArabic = 1.9;
 
-  /// The eyebrow bone's height, and a width that holds *verse of the day*.
-  ///
-  /// The eyebrow is `monoCaps` at 9.5px with tracking, so its live box is about
-  /// 12 tall. The bone is the glyph core rather than the line box, the same
-  /// convention [EvaSkeleton.lineHeight] records.
   static const double eyebrowBoneWidth = 132;
 
   static const double eyebrowBoneHeight = 9;
 
-  /// The verse bone's height, and the gap between the two lines of it.
-  ///
-  /// [verseSize] is 19 with a [verseHeight] of 1.6 — a 30px line box — and the
-  /// bone is the text's own core at 15, which is what makes the silhouette read
-  /// as a line of scripture rather than as a loading bar.
   static const double verseBoneHeight = 15;
 
   static const double verseBoneGap = 9;
@@ -85,14 +75,6 @@ class VerseOfTheDayCard extends StatelessWidget {
           onRetry: onRetry,
         ),
 
-        // **The wait, and it is the card's own shape.**
-        //
-        // This arm used to render an eyebrow and a `Text('')` — an empty card
-        // that was indistinguishable from a card with no verse in it. The card
-        // has exactly three states and its two nullable inputs already name all
-        // three: a failure, an answer, and *neither yet*. So the arm that drew
-        // nothing is the loading arm, and it draws the eyebrow and two lines of
-        // verse at the sizes the answer will occupy.
         (null, null) => EvaSkeleton(
           label: strings.homeVerseLoading,
           child: const Column(

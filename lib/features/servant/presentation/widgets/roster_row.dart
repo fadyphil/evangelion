@@ -4,35 +4,11 @@ import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
-/// One child on the cohort's roster.
-///
-/// ## THE PROGRESS STRING IS **VERBATIM**
-///
-/// [RosterStudent.questionsProgress] is the server's own `3/5` — a **string**,
-/// not two numbers (`admin.routes.ts:412` writes `` `${answeredQ}/${totalQ}` ``).
-/// It is drawn exactly as it arrived, and the two numbers beside it are drawn
-/// through [AppLocalizationsArm.digits] so the Arabic arm shows Arabic-Indic
-/// numerals.
-///
-/// **The asymmetry is deliberate and it is the server's.** The points and the
-/// streak are counts this client owns the rendering of; the progress is the
-/// server's own token, and a client that re-parsed it would own a second
-/// formatting rule the server would have to be kept in step with. The
-/// entity's own doc gives the same argument from the domain's side.
-///
-/// ## AND THE NAME IS **THE SERVER'S** TOO
-///
-/// [RosterStudent.fullName] is drawn as it arrived. The roster is a list of
-/// children, and a client that prettified a child's name would be editing the
-/// server's data.
 class RosterRow extends StatelessWidget {
-  /// A row for [student].
   const RosterRow({required this.student, super.key});
 
-  /// The child the row is about.
   final RosterStudent student;
 
-  /// The gap between the name and the three figures.
   static const double nameGap = EvaSpacing.xs;
 
   @override
@@ -74,7 +50,7 @@ class RosterRow extends StatelessWidget {
               Expanded(
                 child: _Figure(
                   label: strings.servantReportProgress,
-                  // **The server's own token**, and not a re-formatting of it.
+
                   value: student.questionsProgress,
                 ),
               ),
@@ -86,21 +62,11 @@ class RosterRow extends StatelessWidget {
   }
 }
 
-/// One number and its caption.
-///
-/// ## WHY IT IS **NOT** A `StatTile`
-///
-/// Because `StatTile` is a panel — a `GlassSurface` with a radius and its own
-/// padding — and a roster row with three of them would be three panels per
-/// child, which is a different screen. The two share the **type** (a caption
-/// over a figure) and not the surface, and this is the smaller of the two.
 class _Figure extends StatelessWidget {
   const _Figure({required this.label, required this.value});
 
-  /// The caption.
   final String label;
 
-  /// The figure.
   final String value;
 
   @override
