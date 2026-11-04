@@ -37,7 +37,7 @@ import 'package:flutter/material.dart';
 /// written. Asserting that is this suite's job; the alternative — painting it,
 /// as `FourPointedStar` does for U+2726 — would be inventing a widget for a
 /// character the shipped font already carries.
-class ReadingQuizCta extends StatelessWidget {
+class ReadingQuizCta extends StatefulWidget {
   const ReadingQuizCta({
     required this.caption,
     required this.onPressed,
@@ -104,94 +104,186 @@ class ReadingQuizCta extends StatelessWidget {
   static const double chevronSize = 10.5;
 
   @override
+  State<ReadingQuizCta> createState() => _ReadingQuizCtaState();
+}
+
+class _ReadingQuizCtaState extends State<ReadingQuizCta> {
+  /// Whether the pointer is down on the CTA right now.
+  ///
+  /// `eva/redesign.html:207` — `.qcta:active{transform:scale(.98)}` — is a
+  /// **press** state, so the scale follows the pointer and not the tap: it
+  /// appears on `onTapDown` and leaves on up or cancel, exactly as the
+  /// prototype's CSS does. [ReadingQuizCta.pressedScale] cited that rule and,
+  /// until this version, nothing applied it.
+  ///
+  /// ## `ValueNotifier` AND NOT `setState`, DELIBERATELY
+  ///
+  /// `test/setstate_budget_test.dart` is the repository's §13 rule 1 made
+  /// executable: a `setState` rebuilds the whole `State.build` output, so a
+  /// new site is red unless it is reviewed into that gate's allowlist. The
+  /// two booleans here flip on pointer movement and nothing outside this
+  /// control reads them, so the budget's own alternative is the right one —
+  /// a notifier whose consumer is the one subtree that changed.
+  final ValueNotifier<bool> _pressed = ValueNotifier<bool>(false);
+
+  /// Whether a mouse pointer is over the CTA.
+  ///
+  /// `eva/redesign.html:206` — `.qcta:hover{background:rgba(232,176,75,.14);
+  /// border-color:rgba(232,176,75,.7)}` — an **instant** wash rather than a
+  /// transitioned one, so this is a plain `bool`, not a controller. The two
+  /// alphas had citations and no consumer before this version.
+  final ValueNotifier<bool> _hovered = ValueNotifier<bool>(false);
+
+  /// The one thing [ListenableBuilder] below listens to.
+  ///
+  /// Built once rather than in `build`, because `Listenable.merge` allocates a
+  /// new merged listenable every call and rebuilding it each frame would
+  /// resubscribe for no change.
+  late final Listenable _feedback = Listenable.merge(<Listenable>[
+    _hovered,
+    _pressed,
+  ]);
+
+  @override
+  void dispose() {
+    _hovered.dispose();
+    _pressed.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final EvaColors colors = context.colors;
-    final TextDirection direction = Directionality.of(context);
-    final bool rtl = direction == TextDirection.rtl;
+    final bool enabled = widget.onPressed != null;
+    // §14: a disabled animation jumps straight to its end state, and the end
+    // state of the press scale is the resting scale. Reduced motion therefore
+    // keeps the pointer feedback and removes the travel between the two.
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Padding(
-      padding: margin,
+      padding: ReadingQuizCta.margin,
       child: Semantics(
         button: true,
-        enabled: onPressed != null,
-        label: caption,
+        enabled: enabled,
+        label: widget.caption,
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onPressed,
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.all(Radius.circular(radius)),
-              // `:202`'s fill and rim. Both alphas are the rule's, and the hue is
-              // `colors.ember` — the token that publishes `--gold`.
-              color: colors.ember.withValues(alpha: fillAlpha),
-              border: Border.all(
-                color: colors.ember.withValues(alpha: rimAlpha),
-              ),
-            ),
-            child: Row(
-              // `:204` — `justify-content: space-between`, which is what puts
-              // the `▸` at the far edge on both arms rather than beside the
-              // caption. A `Row`'s `mainAxisAlignment.spaceBetween` is that rule.
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: arabicAware(
-                      rtl
-                          // `:205` — `var(--ui-ar)`, no tracking, no uppercase,
-                          // 12px.
-                          //
-                          // **`uiArabicFamily` is NOT what this uses, and the
-                          // divergence is recorded rather than missed.** `:205`
-                          // puts the Arabic arm's CTA caption in the UI-Arabic face;
-                          // this client puts it in **Amiri**, because
-                          // `arabic_typography_gate.dart` requires every Arabic run
-                          // on every screen to render in the Arabic family, and that
-                          // gate has no exception mechanism on purpose — "the
-                          // skipped run is exactly the run nobody has checked".
-                          //
-                          // **The prototype's own reason for the rule still stands
-                          // and is honoured**: `:205` exists because the Latin arm's
-                          // `.qcta` is mono, uppercase and tracked, and none of that
-                          // suits Arabic — so `rtl` still drops the tracking, drops
-                          // the uppercase and takes 12px. What is kept is "not the
-                          // mono face", and `IBMPlexSansArabic` carries Arabic
-                          // glyphs fine, so this is a family choice and not a tofu
-                          // fix — which is worth saying, because it looks like one.
-                          ? EvaTypography.textTheme(colors).bodySmall!.copyWith(
-                              fontSize: fontSizeArabic,
-                              letterSpacing: 0,
-                              color: colors.ember,
-                            )
-                          : EvaTypography.monoCaps(colors).copyWith(
-                              fontSize: fontSize,
-                              letterSpacing: letterSpacing,
-                              color: colors.ember,
-                            ),
-                      direction,
+        child: MouseRegion(
+          cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onEnter: enabled ? (_) => _hovered.value = true : null,
+          onExit: enabled ? (_) => _hovered.value = false : null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onPressed,
+            onTapDown: enabled ? (_) => _pressed.value = true : null,
+            onTapUp: enabled ? (_) => _pressed.value = false : null,
+            onTapCancel: enabled ? () => _pressed.value = false : null,
+            child: ListenableBuilder(
+              listenable: _feedback,
+              builder: (BuildContext context, Widget? child) => AnimatedScale(
+                scale: _pressed.value ? ReadingQuizCta.pressedScale : 1,
+                duration: still ? Duration.zero : EvaMotion.fast,
+                curve: EvaMotion.interactiveCurve,
+                child: Container(
+                  padding: ReadingQuizCta.padding,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(ReadingQuizCta.radius),
+                    ),
+                    // `:202`'s fill and rim, with `:206`'s hover wash over
+                    // them. Both alphas are the rule's, and the hue is
+                    // `colors.ember` — the token that publishes `--gold`.
+                    color: colors.ember.withValues(
+                      alpha: _hovered.value && enabled
+                          ? ReadingQuizCta.hoverFillAlpha
+                          : ReadingQuizCta.fillAlpha,
+                    ),
+                    border: Border.all(
+                      color: colors.ember.withValues(
+                        alpha: _hovered.value && enabled
+                            ? ReadingQuizCta.hoverRimAlpha
+                            : ReadingQuizCta.rimAlpha,
+                      ),
                     ),
                   ),
+                  child: _face(context, colors),
                 ),
-                const SizedBox(width: EvaSpacing.sm),
-                Text(
-                  // U+25B8, measured present in JetBrains Mono. See the class
-                  // doc for why this one is a literal and the bookmark's is not.
-                  '▸',
-                  style: EvaTypography.textTheme(colors).bodySmall!.copyWith(
-                    fontFamily: EvaTypography.monoFamily,
-                    fontSize: chevronSize,
-                    color: colors.ember,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// The CTA's label and chevron.
+  ///
+  /// **A method rather than the `Row` inline**, and not for style: the two
+  /// `EvaTypography.textTheme` call sites are recorded in
+  /// `test/text_theme_callsite_test.dart`'s allowlist as **exact normalised
+  /// lines**, and inline they sat deep enough that `dart format` broke
+  /// `.copyWith(` onto its own line, which the gate reports as a removed site.
+  /// At this depth the formatter keeps each chain whole.
+  Widget _face(BuildContext context, EvaColors colors) {
+    final TextDirection direction = Directionality.of(context);
+    final bool rtl = direction == TextDirection.rtl;
+
+    return Row(
+      // `:204` — `justify-content: space-between`, which is what puts the
+      // `▸` at the far edge on both arms rather than beside the caption. A
+      // `Row`'s `mainAxisAlignment.spaceBetween` is that rule.
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            widget.caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: arabicAware(
+              rtl
+                  // `:205` — `var(--ui-ar)`, no tracking, no uppercase, 12px.
+                  //
+                  // **`uiArabicFamily` is NOT what this uses, and the
+                  // divergence is recorded rather than missed.** `:205` puts
+                  // the Arabic arm's CTA caption in the UI-Arabic face; this
+                  // client puts it in **Amiri**, because
+                  // `arabic_typography_gate.dart` requires every Arabic run on
+                  // every screen to render in the Arabic family, and that gate
+                  // has no exception mechanism on purpose — "the skipped run
+                  // is exactly the run nobody has checked".
+                  //
+                  // **The prototype's own reason for the rule still stands and
+                  // is honoured**: `:205` exists because the Latin arm's
+                  // `.qcta` is mono, uppercase and tracked, and none of that
+                  // suits Arabic — so `rtl` still drops the tracking, drops the
+                  // uppercase and takes 12px. What is kept is "not the mono
+                  // face", and `IBMPlexSansArabic` carries Arabic glyphs fine,
+                  // so this is a family choice and not a tofu fix — which is
+                  // worth saying, because it looks like one.
+                  ? EvaTypography.textTheme(colors).bodySmall!.copyWith(
+                      fontSize: ReadingQuizCta.fontSizeArabic,
+                      letterSpacing: 0,
+                      color: colors.ember,
+                    )
+                  : EvaTypography.monoCaps(colors).copyWith(
+                      fontSize: ReadingQuizCta.fontSize,
+                      letterSpacing: ReadingQuizCta.letterSpacing,
+                      color: colors.ember,
+                    ),
+              direction,
+            ),
+          ),
+        ),
+        const SizedBox(width: EvaSpacing.sm),
+        Text(
+          // U+25B8, measured present in JetBrains Mono. See the class doc for
+          // why this one is a literal and the bookmark's is not.
+          '▸',
+          style: EvaTypography.textTheme(colors).bodySmall!.copyWith(
+            fontFamily: EvaTypography.monoFamily,
+            fontSize: ReadingQuizCta.chevronSize,
+            color: colors.ember,
+          ),
+        ),
+      ],
     );
   }
 }
