@@ -493,10 +493,15 @@ class ServantHomeRoute extends _i13.PageRouteInfo<ServantHomeRouteArgs> {
   ServantHomeRoute({
     _i14.Key? key,
     _i23.RoleAccess? roleAccess,
+    DateTime Function()? today,
     List<_i13.PageRouteInfo>? children,
   }) : super(
          ServantHomeRoute.name,
-         args: ServantHomeRouteArgs(key: key, roleAccess: roleAccess),
+         args: ServantHomeRouteArgs(
+           key: key,
+           roleAccess: roleAccess,
+           today: today,
+         ),
          initialChildren: children,
        );
 
@@ -508,21 +513,27 @@ class ServantHomeRoute extends _i13.PageRouteInfo<ServantHomeRouteArgs> {
       final args = data.argsAs<ServantHomeRouteArgs>(
         orElse: () => const ServantHomeRouteArgs(),
       );
-      return _i10.ServantHomePage(key: args.key, roleAccess: args.roleAccess);
+      return _i10.ServantHomePage(
+        key: args.key,
+        roleAccess: args.roleAccess,
+        today: args.today,
+      );
     },
   );
 }
 
 class ServantHomeRouteArgs {
-  const ServantHomeRouteArgs({this.key, this.roleAccess});
+  const ServantHomeRouteArgs({this.key, this.roleAccess, this.today});
 
   final _i14.Key? key;
 
   final _i23.RoleAccess? roleAccess;
 
+  final DateTime Function()? today;
+
   @override
   String toString() {
-    return 'ServantHomeRouteArgs{key: $key, roleAccess: $roleAccess}';
+    return 'ServantHomeRouteArgs{key: $key, roleAccess: $roleAccess, today: $today}';
   }
 
   @override

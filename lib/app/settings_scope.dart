@@ -1,26 +1,10 @@
 import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/app/settings_handle.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:flutter/material.dart';
 
 export 'package:evangelion/app/settings_handle.dart' show SettingsHandle;
-
-/// The reader's **witness sky** preferences — the slice `/reading` reads.
-///
-/// The seven settings that decide what the sky looks like: whether it is there,
-/// whether the constellations are, how bright, which shape, which field, and
-/// whether it twinkles.
-typedef WitnessSettings = ({
-  bool starsOn,
-  bool constellationsOn,
-  int starBrightness,
-  SkyStarShape starShape,
-  SkyStarField starField,
-  bool twinkle,
-});
 
 /// The reader's **ritual** preferences — the slice `/` and `/reading` read.
 ///
@@ -81,7 +65,7 @@ typedef ReadingSettings = ({int fontStep, ReadingLanguage? language});
 /// Because [InheritedWidget]'s granularity is **per type**. Two dependents
 /// that both read `InheritedWidget<Object>` share one dependency, and a
 /// notification wakes both. [_SliceInherited] is generic over the slice, so
-/// `_SliceInherited<WitnessSettings>` and `_SliceInherited<RitualSettings>` are
+/// `_SliceInherited<CommunionSettings>` and `_SliceInherited<RitualSettings>` are
 /// **different runtime types**, and each is a separate dependency.
 ///
 /// ## WHY THE **HANDLE** IS PUBLISHED SEPARATELY
@@ -113,7 +97,7 @@ class SettingsScope extends StatefulWidget {
   /// handle — to *write* a setting — has no business rebuilding when a setting
   /// changes. `/settings` writes the two communion settings through the handle
   /// and reads every other value from its own cubit, so a dependent lookup
-  /// there rebuilt the whole thirty-three-row form for a hue change.
+  /// there rebuilt the whole twenty-six-row form for a hue change.
   ///
   /// **The locator fallback is deliberate** and is the same one [of] has always
   /// had: a context with no scope above it — a widget test that mounted a page
@@ -165,15 +149,6 @@ class SettingsScope extends StatefulWidget {
           ?.handle ??
       getIt<SettingsHandle>();
 
-  /// The reader's **witness sky** preferences, as a dependent lookup.
-  ///
-  /// A dependent lookup, and deliberately: the sky's appearance is this slice,
-  /// and a reader who changes a sky setting in `/settings` must see the sky
-  /// change. **And only this slice** — a change to the selah's length does not
-  /// redraw a single star.
-  static WitnessSettings witnessOf(BuildContext context) =>
-      _sliceOf<WitnessSettings>(context, _witnessProjection);
-
   /// The reader's **ritual** preferences, as a dependent lookup.
   static RitualSettings ritualOf(BuildContext context) =>
       _sliceOf<RitualSettings>(context, _ritualProjection);
@@ -208,16 +183,6 @@ class SettingsScope extends StatefulWidget {
   State<SettingsScope> createState() => _SettingsScopeState();
 }
 
-/// The witness slice's fields, out of the whole record.
-WitnessSettings _witnessProjection(UserSettings settings) => (
-  starsOn: settings.starsOn,
-  constellationsOn: settings.constellationsOn,
-  starBrightness: settings.starBrightness,
-  starShape: settings.starShape,
-  starField: settings.starField,
-  twinkle: settings.twinkle,
-);
-
 /// The ritual slice's fields, out of the whole record.
 RitualSettings _ritualProjection(UserSettings settings) => (
   focusDelaySec: settings.focusDelaySec,
@@ -239,11 +204,7 @@ class _SettingsScopeState extends State<SettingsScope> {
   /// **Created once and reused**, so a rebuild of `app.dart` does not re-subscribe.
   late _SettingsBridge _bridge = _SettingsBridge(widget.handle);
 
-  /// The four slice bridges, and the same "created once" rule.
-  late _SliceBridge<WitnessSettings> _witness = _SliceBridge<WitnessSettings>(
-    widget.handle,
-    _witnessProjection,
-  );
+  /// The three slice bridges, and the same "created once" rule.
   late _SliceBridge<RitualSettings> _ritual = _SliceBridge<RitualSettings>(
     widget.handle,
     _ritualProjection,
@@ -263,18 +224,13 @@ class _SettingsScopeState extends State<SettingsScope> {
       // disposed scope keeps answering announcements meant for someone else.
       _bridge.dispose();
       _bridge = _SettingsBridge(widget.handle);
-      // **The old bridges go, and four new ones take their place over the new
+      // **The old bridges go, and three new ones take their place over the new
       // handle.** The old ones subscribed to the old handle, and a bridge
       // that outlived its subscription would answer announcements meant for
       // somebody else.
-      _witness.dispose();
       _ritual.dispose();
       _communion.dispose();
       _reading.dispose();
-      _witness = _SliceBridge<WitnessSettings>(
-        widget.handle,
-        _witnessProjection,
-      );
       _ritual = _SliceBridge<RitualSettings>(widget.handle, _ritualProjection);
       _communion = _SliceBridge<CommunionSettings>(
         widget.handle,
@@ -290,7 +246,6 @@ class _SettingsScopeState extends State<SettingsScope> {
   @override
   void dispose() {
     _bridge.dispose();
-    _witness.dispose();
     _ritual.dispose();
     _communion.dispose();
     _reading.dispose();
@@ -304,25 +259,19 @@ class _SettingsScopeState extends State<SettingsScope> {
     child: _publishSlices(widget.child),
   );
 
-  /// Publishes the four slices around [child].
+  /// Publishes the three slices around [child].
   ///
   /// **Nested, and written out rather than looped**, for two reasons. Each
   /// slice has to be an [InheritedWidget] in the tree for a dependent lookup to
-  /// find it, and nesting is the only way to publish four of them over one
-  /// subtree. And a loop cannot spell four *different* type arguments without
+  /// find it, and nesting is the only way to publish three of them over one
+  /// subtree. And a loop cannot spell three *different* type arguments without
   /// a `dynamic` cast — and the type argument is the mechanism, because
   /// [InheritedWidget]'s dependency granularity is per type.
-  Widget _publishSlices(Widget child) => _SliceInherited<WitnessSettings>(
-    notifier: _witness,
-    child: _SliceInherited<RitualSettings>(
-      notifier: _ritual,
-      child: _SliceInherited<CommunionSettings>(
-        notifier: _communion,
-        child: _SliceInherited<ReadingSettings>(
-          notifier: _reading,
-          child: child,
-        ),
-      ),
+  Widget _publishSlices(Widget child) => _SliceInherited<RitualSettings>(
+    notifier: _ritual,
+    child: _SliceInherited<CommunionSettings>(
+      notifier: _communion,
+      child: _SliceInherited<ReadingSettings>(notifier: _reading, child: child),
     ),
   );
 }
@@ -416,7 +365,8 @@ class _SettingsBridge extends ChangeNotifier {
 /// Because a slice's notifier that fired on every write would be no narrower
 /// than the one it replaced. **The bridge compares the slice before and after**
 /// and stays silent when the slice did not change — so a hue write does not
-/// wake the sky's dependents, and a sky write does not wake the ritual's.
+/// wake the ritual's dependents, and a ritual write does not wake the
+/// communion's.
 class _SliceBridge<T> extends ChangeNotifier {
   /// Bridges [handle]'s [project]ion of the settings.
   _SliceBridge(this.handle, this._project) {

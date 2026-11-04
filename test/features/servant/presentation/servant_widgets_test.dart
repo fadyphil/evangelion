@@ -89,7 +89,6 @@ void main() {
                 size: Size(390, 844),
               ),
               child: Skeletonizer(
-                enabled: true,
                 effect: PulseEffect(),
                 child: SizedBox(width: 120, height: 40),
               ),

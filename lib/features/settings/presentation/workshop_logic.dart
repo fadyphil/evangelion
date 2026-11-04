@@ -86,76 +86,12 @@ const String kPreviewTextArabic = 'الرب راعي…';
 /// ## WHY IT IS **NOT** AN ARB KEY
 ///
 /// Because the prototype does not put it in its own `I18N` table — `:996` writes
-/// both literals in a script, and the table at `:924-977` carries neither. The
-/// seven other untranslated strings on this screen are widget literals for the
-/// same reason, and `app_localizations_test.dart`'s `mustBeIdentical` set is the
-/// gate that catches an untranslated string: a key whose two arms are identical
-/// would have to join that set, and weakening it for a scripture line is a bad
-/// trade.
+/// both literals in a script, and the table at `:924-977` carries neither.
+/// `app_localizations_test.dart`'s `mustBeIdentical` set is the gate that catches
+/// an untranslated string: a key whose two arms are identical would have to join
+/// that set, and weakening it for a scripture line is a bad trade.
 String previewTextFor({required bool isArabic}) =>
     isArabic ? kPreviewTextArabic : kPreviewTextEnglish;
-
-// ---------------------------------------------------------------------------
-// The Star shape segment's labels — the prototype's own untranslated English.
-// ---------------------------------------------------------------------------
-
-/// The Star shape segment's first label. `eva/redesign.html:673` — `dot`.
-const String kStarShapeDot = 'dot';
-
-/// The Star shape segment's second label. `eva/redesign.html:673` — `star`.
-const String kStarShapeStar = 'star';
-
-/// The Star shape segment's third label. `eva/redesign.html:673` — `cross`.
-const String kStarShapeCross = 'cross';
-
-/// The Star shape segment's fourth label. `eva/redesign.html:673` — `gem`.
-///
-/// **The prototype's class name is `s-diamond` and its label is `gem`.** The class
-/// name reaches the geometry — `SkyStarShape` is the geometry's name — and the
-/// label reaches the reader, and the two are allowed to differ because they answer
-/// different questions.
-const String kStarShapeGem = 'gem';
-
-/// The four Star shape labels, in `SkyStarShape`'s order.
-///
-/// **A widget literal list, and NOT an ARB key.** `eva/redesign.html:673` carries
-/// **no `data-i18n`** on any of its four buttons, so the prototype's own strings
-/// are untranslated English and the orchestrator's decision keeps them that way.
-/// Putting them in the ARB would force them into `app_localizations_test.dart`'s
-/// `mustBeIdentical` set, and that set is the gate that catches an untranslated
-/// string — weakening it for seven words is a bad trade.
-///
-/// **This list is what the Arabic typography gate declares**, as the runs they
-/// render: the seven are the four above and the three below.
-const List<String> kStarShapeLabels = <String>[
-  kStarShapeDot,
-  kStarShapeStar,
-  kStarShapeCross,
-  kStarShapeGem,
-];
-
-// ---------------------------------------------------------------------------
-// The Star field segment's labels — the prototype's own untranslated English.
-// ---------------------------------------------------------------------------
-
-/// The Star field segment's first label. `eva/redesign.html:678` — `crown`.
-const String kStarFieldCrown = 'crown';
-
-/// The Star field segment's second label. `eva/redesign.html:678` — `high`.
-const String kStarFieldHigh = 'high';
-
-/// The Star field segment's third label. `eva/redesign.html:678` — `full`.
-const String kStarFieldFull = 'full';
-
-/// The three Star field labels, in `SkyStarField`'s order.
-///
-/// Widget literals, for [kStarShapeLabels]' reason: `eva/redesign.html:678`
-/// carries no `data-i18n` either.
-const List<String> kStarFieldLabels = <String>[
-  kStarFieldCrown,
-  kStarFieldHigh,
-  kStarFieldFull,
-];
 
 // ---------------------------------------------------------------------------
 // The restore action.

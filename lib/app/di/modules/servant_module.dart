@@ -31,8 +31,8 @@ import 'package:injectable/injectable.dart';
 /// `package:flutter/material.dart` inside the composition root's closure. They
 /// are registered by hand from `lib/app/di/navigation_injection.dart`, the
 /// Flutter-permitted half of the graph, which is the fix already taken for the
-/// router, `AuthBloc`, `HomeBloc`, `QuizBloc`, `ReadingCubit`, `SettingsCubit`
-/// and `SkyCubit`.
+/// router, `AuthBloc`, `HomeBloc`, `QuizBloc`, `ReadingCubit` and
+/// `SettingsCubit`.
 ///
 /// ## AND EVERY ADAPTER IS REGISTERED **AGAINST ITS PORT**
 ///

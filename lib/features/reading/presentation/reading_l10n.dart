@@ -95,15 +95,8 @@ extension ReadingStringsPhrases on AppLocalizations {
   ///   `ScriptureText.verses` in hand. Rendering the fiction's count above the
   ///   real passage would be the fiction leaking back in through the one line a
   ///   reader uses to check the passage's length.
-  /// * [litStars] — `SkyState.count`, fed by the observer that adds a star per
-  ///   verse as it crosses `:1219`'s threshold.
-  String crumbMeta({
-    required String category,
-    required int verses,
-    required int litStars,
-  }) =>
-      '$category · ${digits(verses)} $readingVerses · '
-      '$readingSky ${digits(litStars)}';
+  String crumbMeta({required String category, required int verses}) =>
+      '$category · ${digits(verses)} $readingVerses';
 
   /// The `listen` control's accessible name while audio is absent.
   ///

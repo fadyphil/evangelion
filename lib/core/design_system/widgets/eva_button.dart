@@ -340,7 +340,12 @@ class _EvaButtonState extends State<EvaButton> {
               if (value == _pressed) return;
               setState(() => _pressed = value);
             },
-            child: body,
+            child: AnimatedScale(
+              scale: _pressed ? 0.98 : 1.0,
+              duration: animate ? EvaMotion.fast : Duration.zero,
+              curve: EvaMotion.fastCurve,
+              child: body,
+            ),
           ),
         ),
       ),

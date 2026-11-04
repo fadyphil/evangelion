@@ -7,12 +7,6 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/ritual_haptic.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
-// The star count's RANGE and its clamp live in the shared kernel, because the
-// sky feature clamps the same number where it becomes a cap and a feature may
-// not import another feature — see the file's doc for why the other seven
-// Workshop ranges are here instead.
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/features/settings/domain/settings_clamps.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
@@ -33,19 +27,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// ## THIS SCREEN IS A **REPLACEMENT**, NOT AN ADDITION
 ///
 /// The Phase-9 screen had three groups (Appearance / Reading / About) and five
-/// controls. The redesign has **seven groups and thirty-three rows**: twenty-nine
+/// controls. The redesign has **six groups and twenty-six rows**: twenty-two
 /// interactive controls, one action row, one preview line and two static rows.
 /// The prototype's DOM order **is** the order, and every row below carries the
 /// line it is transcribed from.
 ///
-/// ## THE SEVEN GROUPS
+/// ## THE SIX GROUPS
 ///
 /// | group | prototype | rows |
 /// | --- | --- | --- |
 /// | `language · اللغة` | `:645` | the 2-segment language control (`:646-648`) |
 /// | `theme` | `:649` | the Daylight toggle (`:650`) |
 /// | the light workshop | `:651` | ten (`:652-665`) |
-/// | witness sky | `:666` | seven (`:667-681`) |
 /// | focus & ritual | `:682` | seven (`:683-689`) |
 /// | communion | `:690` | two (`:691-692`), the Type size (`:693`), the preview (`:694`), the restore row (`:695`) |
 /// | about | `:696` | two static rows (`:697-698`) |
@@ -146,7 +139,7 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// Everything below the app bar: the seven groups and the restore toast.
+/// Everything below the app bar: the six groups and the restore toast.
 ///
 /// ## WHY IT IS A **`StatefulWidget`** NOW, AND WHAT DID NOT CHANGE
 ///
@@ -209,7 +202,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
   /// The restore's toast, as a **notifier**.
   ///
   /// **And the toast is the only thing that reads it**, so a `setState` here
-  /// rebuilt the **whole Workshop** — thirty-three rows — to show one widget
+  /// rebuilt the **whole Workshop** — twenty-six rows — to show one widget
   /// and to take it away again.
   final ValueNotifier<String?> _toastMessage = ValueNotifier<String?>(null);
 
@@ -337,7 +330,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
     );
   }
 
-  /// The seven groups, in the prototype's DOM order.
+  /// The six groups, in the prototype's DOM order.
   ///
   /// ## WHY IT IS A **METHOD** AND NOT A BUILD-TIME LIST
   ///
@@ -350,7 +343,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
   ///
   /// **Because each row reads its own setting, through its own
   /// [BlocSelector].** This method used to take the whole `SettingsState` and
-  /// hand it to thirty-three rows, and the cost of that was measured rather than
+  /// hand it to twenty-six rows, and the cost of that was measured rather than
   /// assumed: **one hue change rebuilt 1,236 widgets** — every row, every
   /// control, every `SettingsTile` — because a single `BlocBuilder` over the
   /// whole form re-ran this method and every row was a fresh widget instance.
@@ -373,7 +366,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
     //
     // **And it is read WITHOUT a dependency** — `SettingsScope.handleOf`, not
     // `SettingsScope.of`. The handle is a locator singleton whose identity never
-    // changes, so a dependent lookup here would rebuild this whole thirty-three-row
+    // changes, so a dependent lookup here would rebuild this whole twenty-six-row
     // form on **every** settings write, which is what it used to do: one hue
     // change rebuilt **1,236 widgets**. The rows read their own values through
     // their own `_SettingRow`, so nothing here needs the whole record.
@@ -641,122 +634,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
         ),
         const SizedBox(height: SettingsPage.groupGap),
 
-        // --- 4. the witness sky (`:666-681`) -------------------------------
-        //
-        // **This is the one group whose switches change what is on screen today.**
-        // The seven `eva.sky.pref.*` preferences are consumed by `/reading`'s sky.
-        SettingsGroup(
-          label: strings.settingsSkyGroup,
-          children: <Widget>[
-            _SettingRow<bool>(
-              read: (UserSettings s) => s.starsOn,
-              builder: (BuildContext context, bool value) => WorkshopToggleRow(
-                title: strings.settingsStars,
-                value: value,
-                // **Stars-off HIDES the sky; it does not delete it.** The
-                // prototype's Stars-off calls `clearStars()` (`:1483`), but the
-                // prototype has no persistence — its stars are DOM elements — while
-                // this client's sky is a reader's own record of what they have
-                // read. **A divergence from `:1483`, and a decision.**
-                onChanged: (bool on) => unawaited(cubit.setStarsOn(on: on)),
-              ),
-            ),
-            _SettingRow<bool>(
-              read: (UserSettings s) => s.constellationsOn,
-              builder: (BuildContext context, bool value) => WorkshopToggleRow(
-                title: strings.settingsConstellations,
-                value: value,
-                onChanged: (bool on) =>
-                    unawaited(cubit.setConstellationsOn(on: on)),
-              ),
-            ),
-            _SettingRow<int>(
-              read: (UserSettings s) => s.starCount,
-              builder: (BuildContext context, int value) => WorkshopSliderRow(
-                title: strings.settingsStarCount,
-                value: value,
-                min: kStarCountMin,
-                max: kStarCountMax,
-                onChanged: (int count) => unawaited(cubit.setStarCount(count)),
-              ),
-            ),
-            _SettingRow<int>(
-              read: (UserSettings s) => s.starBrightness,
-              builder: (BuildContext context, int value) => WorkshopSliderRow(
-                title: strings.settingsStarBrightness,
-                value: value,
-                min: kStarBrightnessMin,
-                max: kStarBrightnessMax,
-                onChanged: (int brightness) =>
-                    unawaited(cubit.setStarBrightness(brightness)),
-              ),
-            ),
-            _SettingRow<SkyStarShape>(
-              read: (UserSettings s) => s.starShape,
-              builder: (BuildContext context, SkyStarShape value) =>
-                  WorkshopSegmentRow<SkyStarShape>(
-                    title: strings.settingsStarShape,
-                    values: SkyStarShape.values,
-                    selected: value,
-                    // ## THE PROTOTYPE'S OWN UNTRANSLATED ENGLISH
-                    //
-                    // `:673` carries **no `data-i18n`** on any of its four buttons, so
-                    // these are the prototype's own words and they stay that way. They
-                    // are **widget literals, not ARB keys** — an ARB key whose two arms
-                    // are identical would have to join `app_localizations_test.dart`'s
-                    // `mustBeIdentical` set, and that set is the gate that catches an
-                    // untranslated string.
-                    //
-                    // **The fourth is `gem`, not `diamond`**: the prototype's class name
-                    // is `s-diamond` and its label is `gem`, and the two answer
-                    // different questions — the class name reaches the geometry and the
-                    // label reaches the reader.
-                    labelOf: (SkyStarShape shape) => switch (shape) {
-                      SkyStarShape.dot => kStarShapeDot,
-                      SkyStarShape.star => kStarShapeStar,
-                      SkyStarShape.cross => kStarShapeCross,
-                      SkyStarShape.diamond => kStarShapeGem,
-                    },
-                    onChanged: (SkyStarShape shape) =>
-                        unawaited(cubit.setStarShape(shape)),
-                  ),
-            ),
-            _SettingRow<SkyStarField>(
-              read: (UserSettings s) => s.starField,
-              builder: (BuildContext context, SkyStarField value) =>
-                  WorkshopSegmentRow<SkyStarField>(
-                    title: strings.settingsStarField,
-                    values: SkyStarField.values,
-                    selected: value,
-                    // The prototype's own untranslated English, for the Star shape
-                    // segment's reason: `:678` carries no `data-i18n` either.
-                    labelOf: (SkyStarField field) => switch (field) {
-                      SkyStarField.crown => kStarFieldCrown,
-                      SkyStarField.high => kStarFieldHigh,
-                      SkyStarField.full => kStarFieldFull,
-                    },
-                    onChanged: (SkyStarField field) =>
-                        unawaited(cubit.setStarField(field)),
-                  ),
-            ),
-            _SettingRow<bool>(
-              read: (UserSettings s) => s.twinkle,
-              builder: (BuildContext context, bool value) => WorkshopToggleRow(
-                title: strings.settingsTwinkle,
-                value: value,
-                // **Combined with the reduce-motion signal, never instead of it** —
-                // the prototype's handler sets `notwinkle` when the switch is off
-                // **or** reduce motion is on (`:1489`), and the client's sky does
-                // the same.
-                onChanged: (bool twinkling) =>
-                    unawaited(cubit.setTwinkle(twinkling: twinkling)),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: SettingsPage.groupGap),
-
-        // --- 5. focus & ritual (`:682-689`) --------------------------------
+        // --- 4. focus & ritual (`:682-689`) --------------------------------
         //
         // **SIX of the seven are read today, and this comment used to say the
         // opposite.** It read "SIX of the seven persist and are read by nothing
@@ -880,7 +758,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
         ),
         const SizedBox(height: SettingsPage.groupGap),
 
-        // --- 6. communion (`:690-695`) -------------------------------------
+        // --- 5. communion (`:690-695`) -------------------------------------
         SettingsGroup(
           label: strings.settingsCommunionGroup,
           children: <Widget>[
@@ -954,7 +832,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
         ),
         const SizedBox(height: SettingsPage.groupGap),
 
-        // --- 7. about (`:696-698`) ----------------------------------------
+        // --- 6. about (`:696-698`) ----------------------------------------
         SettingsGroup(
           label: strings.settingsAbout,
           children: <Widget>[
@@ -982,7 +860,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
 ///
 /// ## WHY THIS EXISTS, AND THE NUMBER THAT PROVED IT
 ///
-/// `/settings` is the largest form in the app: seven groups, thirty-three rows.
+/// `/settings` is the largest form in the app: six groups, twenty-six rows.
 /// It used to read them all from **one** `BlocBuilder` over the whole
 /// `SettingsState`, which meant a reader who dragged the Hue slider rebuilt
 /// **every row on the screen**.
@@ -1116,7 +994,7 @@ class _SettingsFailureNotice extends StatelessWidget {
 
     return Padding(
       // `EvaSpacing.sm` above and `SettingsPage.groupGap` below: the notice is a
-      // peer of the seven groups, not one of their rows, so it takes the same
+      // peer of the six groups, not one of their rows, so it takes the same
       // separation from its neighbours that they take from each other.
       padding: const EdgeInsets.only(
         top: EvaSpacing.sm,

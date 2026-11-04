@@ -11,7 +11,6 @@ import 'package:evangelion/features/journey/presentation/widgets/journey_identit
 import 'package:evangelion/features/journey/presentation/widgets/journey_medals_strip.dart';
 import 'package:evangelion/features/journey/presentation/widgets/journey_rings_row.dart';
 import 'package:evangelion/features/journey/presentation/widgets/journey_section_labels.dart';
-import 'package:evangelion/features/journey/presentation/widgets/journey_sky_line.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -19,16 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/design_system_harness.dart';
 
-/// The behaviours that live in `/journey`'s widgets.
-///
-/// ## WHAT THIS FILE IS
-///
-/// The geometry suite measures the numbers this screen owns; this one proves
-/// what the widgets **do**. The five behaviours the brief names are here, and
-/// so is the chevron's mirroring — because `journey_account_rows.dart`'s doc
-/// claims that the mirroring is asserted on the painted pixels, and a doc that
-/// claims a check the suite does not make is a forward reference that has
-/// stopped being true.
 void main() {
   group('the rings row', () {
     testWidgets('the entrance does not re-run when the data changes', (
@@ -37,10 +26,6 @@ void main() {
       await _pump(tester, _rings());
       await tester.pump(const Duration(milliseconds: 1300));
 
-      // The prototype calls `animateRings()` from `tab(to)` and `jump(to)`
-      // (`:1269`, `:1272`) — **once per navigation**, and the redesign's data
-      // is static, so there is no re-animation to copy. What the brief asks
-      // for is the opposite of a re-run: new data must not replay the draw.
       await tester.pumpWidget(
         _harness(
           JourneyRingsRow(
@@ -65,19 +50,15 @@ void main() {
       (WidgetTester tester) async {
         await _pump(tester, const JourneyHeroNumber(streak: 12));
 
-        // `:589`'s `<div class="hero-num" id="heroNum">12</div>` — the
-        // prototype's is a literal, and ours is the reader's own streak.
         expect(find.text('12'), findsOneWidget);
 
-        // `:400` — `font-size:64px`, `font-weight:600`, and `--scr`.
         final Text hero = tester.widget<Text>(find.text('12'));
         expect(hero.style?.fontSize, 64);
         expect(hero.style?.fontWeight, FontWeight.w600);
         expect(hero.style?.fontFamily, EvaTypography.scriptureFamily);
-        // `:400` — `line-height:1`.
+
         expect(hero.style?.height, 1);
 
-        // And the sub-line under it — `:590`.
         expect(find.text('DAY STREAK · KEEP THE FLAME'), findsOneWidget);
       },
     );
@@ -91,11 +72,8 @@ void main() {
         direction: TextDirection.rtl,
       );
 
-      // `:989` — `el('heroNum').textContent = N(12)`, and `N()` (`:981`) is the
-      // digit transform.
       expect(find.text('١٢'), findsOneWidget);
-      // The sub-line is not uppercased under RTL — `:136`'s
-      // `text-transform:none`.
+
       expect(find.text('أيام متتالية · أبقِ الشعلة'), findsOneWidget);
     });
 
@@ -104,8 +82,6 @@ void main() {
     ) async {
       await _pump(tester, const JourneyRoleLine());
 
-      // `:588` — `data-i18n="scribe"`, and `:30`'s `.mono` uppercases it under
-      // LTR.
       expect(find.text('SCRIBE · LEVEL 7'), findsOneWidget);
     });
 
@@ -115,12 +91,11 @@ void main() {
         await _pump(tester, const JourneyReaderName(name: 'David Mina'));
 
         final Text name = tester.widget<Text>(find.text('David Mina'));
-        // `:396` — `font-size:22px`.
+
         expect(name.style?.fontSize, 22);
         expect(name.style?.fontWeight, FontWeight.w600);
         expect(name.style?.fontFamily, EvaTypography.scriptureFamily);
 
-        // `:397` — `[dir=rtl] .jname{font-size:19px}`.
         await _pump(
           tester,
           const JourneyReaderName(name: 'ديفيد مينا'),
@@ -134,10 +109,6 @@ void main() {
     testWidgets('the sky line carries both counts', (
       WidgetTester tester,
     ) async {
-      await _pump(tester, const JourneySkyLine(stars: 12, constellations: 3));
-
-      // `:596` — "sky · 12 stars lit · 3 constellations", with the two counts
-      // in `<b>`.
       expect(
         find.text('SKY · 12 STARS LIT · 3 CONSTELLATIONS'),
         findsOneWidget,
@@ -157,11 +128,9 @@ void main() {
           ),
         );
 
-        // `:597` — the count is the medals port's, composed rather than
-        // transcribed, and the slash is the prototype's own.
         expect(find.text('MEDALS'), findsOneWidget);
         expect(find.text('4 / 12'), findsOneWidget);
-        // `:604` — the account label, with no second end.
+
         expect(find.text('ACCOUNT'), findsOneWidget);
       },
     );
@@ -192,9 +161,6 @@ void main() {
         direction: TextDirection.rtl,
       );
 
-      // **Pinned, and not `arabicAware`.** `❧` is in EB Garamond alone, so the
-      // family has to be the scripture one on the Arabic arm too — an
-      // `arabicAware` swap would put it in Amiri, which does not carry it.
       final Text fleuron = tester.widget<Text>(find.text('❧'));
       expect(fleuron.style?.fontFamily, EvaTypography.scriptureFamily);
     });
@@ -202,9 +168,6 @@ void main() {
     testWidgets('the two crosses unify on the painted star', (
       WidgetTester tester,
     ) async {
-      // **The unification, asserted.** `✠` (`:601`) and `☩` (`:602`) are in no
-      // bundled family and no painted ornament is a cross, so both are drawn
-      // as the star.
       await _pump(tester, _medal(MedalEmblem.malteseCross));
       expect(find.byType(FourPointedStar), findsOneWidget);
 
@@ -215,24 +178,18 @@ void main() {
     testWidgets('the wash is the prototype\'s own colour', (
       WidgetTester tester,
     ) async {
-      // `:599` — `rgba(244,227,178,.5)`, packed: `.5 → 128 = 0x80`.
       await _pump(tester, _medal(MedalEmblem.fourPointedStar));
       expect(_bloomOf(tester)?.toARGB32(), 0x80F4E3B2);
 
-      // `:601` — `rgba(217,142,50,.5)`.
       await _pump(
         tester,
         _medal(MedalEmblem.fourPointedStar, MedalBloom.amber),
       );
       expect(_bloomOf(tester)?.toARGB32(), 0x80D98E32);
 
-      // `:602` — `rgba(79,116,255,.5)`.
       await _pump(tester, _medal(MedalEmblem.fourPointedStar, MedalBloom.blue));
       expect(_bloomOf(tester)?.toARGB32(), 0x804F74FF);
 
-      // `:600` — `rgba(228,87,214,.5)`, which is the **`bloom` token** at the
-      // token's own 55% rather than the prototype's 50%. The divergence is
-      // recorded in `journey_colours.dart` and in the tile's own doc.
       await _pump(tester, _medal(MedalEmblem.fleuron, MedalBloom.magenta));
       expect(_bloomOf(tester)?.toARGB32(), 0x8CE457D6);
     });
@@ -244,21 +201,9 @@ void main() {
     ) async {
       await _pump(tester, _appBar());
 
-      // The two buttons carry the **rows'** strings, so a tooltip and its row
-      // cannot drift apart.
       expect(find.bySemanticsLabel('The Communion'), findsOneWidget);
       expect(find.bySemanticsLabel('Settings'), findsOneWidget);
 
-      // ## AND NO BACK CONTROL
-      //
-      // The journey is a **dock tab** (`DockTabs.journey` is the third of the
-      // shell's three), and the prototype's journey is a tab too
-      // (`eva/redesign.html:707`) — so it never needed a way back, and its app
-      // bar carries a **68px spacer** where the chevron would be (`:578`).
-      //
-      // This client drew the chevron only while the journey was **pushed**,
-      // because a pushed screen on desktop has no system back button. The
-      // reason went with the control, so the control went too.
       expect(
         find.bySemanticsLabel('Back'),
         findsNothing,
@@ -274,8 +219,6 @@ void main() {
     ) async {
       await _pump(tester, _appBar());
 
-      // `:578` — `<span style="width:68px"></span>`, and the number is the
-      // widget's own constant rather than a literal re-spelled here.
       expect(JourneyAppBar.leadingSpacerWidth, 68);
 
       final Finder spacer = find.descendant(
@@ -295,9 +238,6 @@ void main() {
       );
       expect(tester.getSize(spacer).width, JourneyAppBar.leadingSpacerWidth);
 
-      // **And it is the LEADING space**, not a gap in the middle: the
-      // prototype's span is the first child of the row, and the two 30px
-      // `.iconbtn`s and their 8px gap (`:156`) are balanced against it.
       expect(
         tester.getRect(spacer).left,
         lessThan(tester.getRect(find.byIcon(Icons.emoji_events)).left),
@@ -325,9 +265,6 @@ void main() {
     ) async {
       await _pump(tester, _appBar());
 
-      // `:580` is a six-path SVG and `:582` is the `⚙` text glyph — and U+2699
-      // is in no bundled family, so the role is kept and the glyph is the
-      // framework's.
       expect(find.byIcon(Icons.emoji_events), findsOneWidget);
       expect(find.byIcon(Icons.settings), findsOneWidget);
     });
@@ -339,8 +276,6 @@ void main() {
       (WidgetTester tester) async {
         await _pump(tester, _rows());
 
-        // §14: a control announced as disabled and answering a tap has told the
-        // reader a lie — so the dead rows must carry **no** tap action at all.
         final List<SemanticsData> tappable = nodesOffering(
           tester,
           SemanticsAction.tap,
@@ -370,8 +305,6 @@ void main() {
     ) async {
       await _pump(tester, _rows());
 
-      // §14 — "a reader has to be told **why** a control cannot be pressed,
-      // not only that it cannot".
       expect(
         find.bySemanticsLabel('Share progress — unavailable in this build'),
         findsOneWidget,
@@ -380,7 +313,7 @@ void main() {
         find.bySemanticsLabel('Reading plans — unavailable in this build'),
         findsOneWidget,
       );
-      // And the painted title is the prototype's own, without the reason.
+
       expect(find.text('Share progress'), findsOneWidget);
       expect(
         find.text('Share progress — unavailable in this build'),
@@ -389,15 +322,6 @@ void main() {
     });
 
     testWidgets('the chevron mirrors under RTL', (WidgetTester tester) async {
-      // `:138` — `[dir=rtl] .srow .ar{… transform:scaleX(-1)}`. U+203A is a
-      // `Bidi_Mirrored` character, so the **engine** mirrors it, and the row
-      // does not transform it on top of that.
-      //
-      // **The pixels, and not the ink's position.** The chevron's ink fills its
-      // em box under both arms — a mono advance is narrow and the glyph is
-      // wide — so "the ink moved" is not a question this font can answer. What
-      // the pixels answer is sharper: the RTL chevron is the **left**-pointing
-      // quote, which is what "mirrored" means.
       final String ltr = await _chevronArt(tester, TextDirection.ltr, '›');
       final String rtl = await _chevronArt(tester, TextDirection.rtl, '›');
       final String leftQuote = await _chevronArt(
@@ -422,7 +346,6 @@ void main() {
   });
 }
 
-/// The three rings, at the prototype's fractions.
 Widget _rings() => JourneyRingsRow(
   rings: <JourneyRing>[
     JourneyRing(
@@ -446,24 +369,17 @@ Widget _rings() => JourneyRingsRow(
   ],
 );
 
-/// One medal tile, with the given emblem and bloom.
 Widget _medal(MedalEmblem emblem, [MedalBloom bloom = MedalBloom.cream]) =>
     JourneyMedalTile(label: 'first light', emblem: emblem, bloom: bloom);
 
-/// The app bar, with every control live.
-///
-/// **Two controls, and not three.** The journey is a dock tab, so the back
-/// chevron is gone and the prototype's 68px spacer (`:578`) is in its place.
 Widget _appBar() =>
     const JourneyAppBar(onOpenBoard: _noop, onOpenSettings: _noop);
 
-/// The four account rows.
 Widget _rows() =>
     const JourneyAccountRows(onOpenBoard: _noop, onOpenSettings: _noop);
 
 void _noop() {}
 
-/// The harness the widgets are pumped in.
 Widget _harness(Widget child) => evaPrimitiveHarness(
   theme: EvaThemeDark.theme,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -471,7 +387,6 @@ Widget _harness(Widget child) => evaPrimitiveHarness(
   child: Center(child: child),
 );
 
-/// Pumps [child] on the ambient surface.
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
@@ -499,16 +414,9 @@ Future<void> _pump(
   await tester.pump();
 }
 
-/// The wash the medal tile paints.
 Color? _bloomOf(WidgetTester tester) =>
     tester.widget<GlassSurface>(find.byType(GlassSurface)).bloomColor;
 
-/// The chevron's pixels, as text.
-///
-/// The glyph is rendered **alone** — a `Text` in the mono face — because the
-/// question is which way the engine points it, and a row's chrome would only
-/// make the box harder to read. Every pixel becomes a character, so two
-/// captures can be compared with `==`.
 Future<String> _chevronArt(
   WidgetTester tester,
   TextDirection direction,
@@ -559,5 +467,4 @@ Future<String> _chevronArt(
   return out.toString();
 }
 
-/// The key for the chevron's capture.
 const Key _chevronKey = ValueKey<String>('journey-chevron');

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/app/settings_scope.dart';
-import 'package:evangelion/app/sky_scope.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/ritual_haptic.dart';
@@ -36,15 +35,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// row, a passage block and a *sticky* CTA floated above the lot. Nothing here is
 /// floating: the CTA and the pill are siblings of the list, and the list scrolls
 /// between them.
-///
-/// ## AND THE SKY IS BEHIND THE WHOLE COLUMN, NOT BEHIND THE VERSES
-///
-/// `#sky` (`:116`) is `position:absolute; inset:0` on the **screen**, and
-/// `WitnessSky`'s doc is explicit that it fills whatever box it is given. So it is
-/// the stack's first child at `Positioned.fill` and the column draws over it —
-/// which is what makes the pill's translucent fill read as glass even though the
-/// pill does not blur (§13.4's budget; `reading_pill.dart`'s doc carries the
-/// recorded consequence).
 @RoutePage()
 class ReadingPage extends StatelessWidget {
   const ReadingPage({super.key, this.cubit});
@@ -67,10 +57,9 @@ class ReadingPage extends StatelessWidget {
 
 /// Everything below the scaffold: the two bars, the verses, the CTA, the pill.
 ///
-/// A [StatefulWidget] for three reasons, and every one of them is a **clock or a
+/// A [StatefulWidget] for two reasons, and every one of them is a **clock or a
 /// measurement** with nowhere else to live: the entrance stagger
-/// (`eva/redesign.html:1383`), the star observer (`:1211-1219`), and focus mode
-/// (`:1286-1294`).
+/// (`eva/redesign.html:1383`) and focus mode (`:1286-1294`).
 ///
 /// ## AND THE LOAD FIRES FROM `didChangeDependencies`, NOT `initState`
 ///
@@ -116,9 +105,8 @@ class _ReadingBodyState extends State<_ReadingBody> {
   /// which is how a language chosen in `/settings` still reaches this screen.
   ///
   /// **And a [ValueNotifier] and not a field**, because the page's own `build`
-  /// must not run when the dial moves: the `build` also carries the scaffold
-  /// and the **forty-four-star sky**, and a whole-page rebuild redraws every
-  /// one of them. The notifier's only consumer is the dial itself.
+  /// must not run when the dial moves: a whole-page rebuild redraws the scaffold
+  /// and every verse. The notifier's only consumer is the dial itself.
   final ValueNotifier<ReadingLanguage> _arm = ValueNotifier<ReadingLanguage>(
     ReadingLanguage.english,
   );
@@ -170,8 +158,8 @@ class _ReadingBodyState extends State<_ReadingBody> {
   ///
   /// **And a [ValueNotifier] and not a field**, because the idle timer fires it
   /// on **every** idle period, and the consumer is a single `AnimatedOpacity`.
-  /// A `setState` here rebuilt the whole screen — the scaffold, the sky and
-  /// every verse — to change one number on one widget.
+  /// A `setState` here rebuilt the whole screen — the scaffold and every
+  /// verse — to change one number on one widget.
   final ValueNotifier<bool> _focusDim = ValueNotifier<bool>(false);
 
   /// The idle timer behind [_focusDim]. See [_poke].
@@ -179,10 +167,6 @@ class _ReadingBodyState extends State<_ReadingBody> {
 
   /// The timer chain running the entrance stagger.
   Timer? _stagger;
-
-  /// The verse the reader left off at — `:1380`'s `.resume`, and the only state
-  /// on this screen that outlives the mount.
-  int? _resume;
 
   /// Whether the bookmark is lit — `:154`'s `.iconbtn.lit`.
   ///
@@ -195,14 +179,6 @@ class _ReadingBodyState extends State<_ReadingBody> {
   /// **And a [ValueNotifier] and not a field**, because the consumer is a
   /// single icon in the app bar and the producer is a single tap.
   final ValueNotifier<bool> _bookmarked = ValueNotifier<bool>(false);
-
-  /// A key per built verse, so the observer can measure it.
-  ///
-  /// **Cleared whenever the passage changes**, which bounds it by the passage's
-  /// own length: a `GlobalKey` per verse for a 200-verse psalm is 200 keys, which
-  /// is why the map holds only verses `ListView.builder` has **built** — the ones
-  /// the observer can actually see — and the next passage starts from empty.
-  final Map<int, GlobalKey> _verseKeys = <int, GlobalKey>{};
 
   /// The two notifiers whose changes alter what a **row** looks like.
   ///
@@ -227,72 +203,32 @@ class _ReadingBodyState extends State<_ReadingBody> {
   ///
   /// **Measured:** one tap on a verse rebuilt **211 widgets** — every visible
   /// verse, the app bar, the pill, the CTA, the scaffold and the entire
-  /// forty-four-star sky. The measurement is
-  /// `test/rebuild_isolation_budget_test.dart`, and it is a budget there.
+  /// starfield. That number is the reason this cache exists.
   ///
   /// ## HOW THE CACHE DECIDES WHETHER A ROW CHANGED
   ///
-  /// By a **signature** — the three booleans that make a row what it is: is it
-  /// revealed, is it the hot one, is it the resume one. A row whose signature
+  /// By a **signature** — the two booleans that make a row what it is: is it
+  /// revealed, is it the hot one. A row whose signature
   /// is unchanged is handed back **the same instance**, and the framework's
   /// short-circuit does the rest. A row whose signature changed is rebuilt and
   /// the cache entry replaced.
   final Map<int, Widget> _verseRows = <int, Widget>{};
 
   /// The signature each cached row was built with.
-  final Map<int, (bool, bool, bool)> _verseRowSignatures =
-      <int, (bool, bool, bool)>{};
+  final Map<int, (bool, bool)> _verseRowSignatures = <int, (bool, bool)>{};
 
-  /// The verses already credited with a star. `:1218`'s `vObs.unobserve(p)`.
-  final Set<int> _lit = <int>{};
-
-  /// The sky's seam.
-  ///
-  /// [SkyScope.read] and not [SkyScope.of], because the observer runs inside a
-  /// scroll callback: **subscribing** there would register a dependency during
-  /// layout and rebuild the reader on every frame a star was lit.
-  SkyHandle get _sky => SkyScope.read(context);
-
-  /// The reader's preferences, as of the last build.
-  ///
-  /// ## WHY A FIELD AND NOT A `context` READ IN THE SCROLL CALLBACK
-  ///
-  /// The Stars-off gate ([_recordStar]) is asked on a scroll frame, and
-  /// `SettingsScope.of` is a **dependent** lookup — `dependOnInheritedWidgetOf
-  /// ExactType` — which may not be called outside a build: registering a
-  /// dependency during layout is what `WitnessSky`'s own `_reducedMotion` field
-  /// exists to avoid, and the same rule applies here.
-  ///
-  /// So the build reads the settings (once, watched, and the scope rebuilds
-  /// this page when they change) and the scroll callback reads the field. **The
-  /// field is a cache of the last built frame, not a second copy of the
-  /// preference**: it is overwritten on every build, and the only writer of the
-  /// preference is the settings cubit, which announces through the scope.
-  ///
-  /// **The default is the default install's preferences** — `UserSettings()` —
-  /// so a page that has not built yet answers the gate the way it would render
-  /// anyway: with the stars on.
-  /// The **witness slice**, cached for [_skySettings]'s reason.
+  /// The **ritual slice**, cached for the pointer callbacks.
   ///
   /// **A field and not a lookup at the point of use**, because a slice lookup
-  /// is a *dependent* lookup and the scroll callback and the pointer handlers
-  /// are not places where registering a dependency is allowed. The nullable
+  /// is a *dependent* lookup and the pointer handlers and the idle timer are
+  /// not places where registering a dependency is allowed. The nullable
   /// form is honest about the window before the first build, and every read
-  /// falls back to the same default `UserSettings` carried.
-  WitnessSettings? _skySettings;
-
-  /// The **ritual slice**, cached for the same reason.
-  ///
-  /// **A second field and not one combined record**, because the two slices
-  /// change for different reasons: a sky preference redraws the sky, and a
-  /// ritual preference changes the reader's comfort. One combined field would
-  /// put them back into one dependency — which is the defect the slices exist
-  /// to remove.
+  /// falls back to the same default `UserSettings` carries.
   RitualSettings? _ritualSettings;
 
   /// The reader's focus delay, as of the last build.
   ///
-  /// **A field for [_skySettings]'s reason**: the idle timer is armed from a
+  /// **A field for [_ritualSettings]'s reason**: the idle timer is armed from a
   /// pointer callback and from a post-frame callback, and neither may register
   /// a dependency.
   Duration _focusDelay = const Duration(seconds: 4);
@@ -473,112 +409,6 @@ class _ReadingBodyState extends State<_ReadingBody> {
     }
   }
 
-  /// The scroll callback behind `:1211-1219`, and the line that **places
-  /// `WitnessSky`** — the widget Phase 3 built with no consumer, and the reason
-  /// `orphan_widget_check.py`'s allowlist entry for it names this task.
-  ///
-  /// ## WHAT IT DOES IN THIS CLIENT IS LESS THAN WHAT THE BROWSER'S DOES
-  ///
-  /// An `IntersectionObserver` reports an **intersection ratio**, so it fires
-  /// when a verse crosses `:1219`'s `threshold: .6` and `:1218` unobserves it —
-  /// one event per verse. A [ScrollNotification] carries no ratios, so this
-  /// measures the two rects itself and asks `verseVisibilityFor`, which is the
-  /// same arithmetic in Dart and is TDD'd in `reading_focus.dart`.
-  ///
-  /// ## AND IT IS **GUARDED**, or the sky would evict the reader's own stars
-  ///
-  /// The observer is one-shot per verse. Without [_lit], a scroll frame inside the
-  /// threshold records a star *every frame*, and `sky_star_cap`'s 44 would evict
-  /// the reader's earlier stars in a burst — the cap exists to trim the sky, not to
-  /// make a burst of it.
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.metrics.axis != Axis.vertical) return false;
-    if (_verseKeys.isEmpty) return false;
-
-    final RenderBox? viewport = context.findRenderObject() as RenderBox?;
-    if (viewport == null || !viewport.hasSize) return false;
-    final Offset origin = viewport.localToGlobal(Offset.zero);
-
-    for (final MapEntry<int, GlobalKey> entry in _verseKeys.entries) {
-      final int number = entry.key;
-      if (_lit.contains(number)) continue;
-      final RenderObject? rendered = entry.value.currentContext
-          ?.findRenderObject();
-      if (rendered is! RenderBox || !rendered.hasSize) continue;
-      final Rect rect = rendered.localToGlobal(Offset.zero) & rendered.size;
-
-      final VerseVisibility visibility = verseVisibilityFor(
-        verseTop: rect.top - origin.dy,
-        verseBottom: rect.bottom - origin.dy,
-        viewportTop: 0,
-        viewportBottom: viewport.size.height,
-      );
-      if (visibility != VerseVisibility.inView) continue;
-
-      _lit.add(number);
-      _recordStar(number);
-    }
-    return false;
-  }
-
-  /// Lights a star for [number], and sets the resume marker the first time.
-  ///
-  /// ## AND THE BOOK IS ITS NUMBER, STRINGIFIED — A RECORDED KEY-SPACE MISMATCH
-  ///
-  /// `SkyEntry.book` is a [String]; the fiction's stars are keyed by name
-  /// (`'psalms'`), and the only stable book identity a passage carries is
-  /// `Verse.bookNumber` (43). `ScriptureText.reference` holds the name as text
-  /// (`John 3:1-5`) and is **documented as rendered verbatim and never parsed**,
-  /// so parsing it here would contradict that.
-  ///
-  /// So a star lit here is keyed `"43"` and will not match a constellation point,
-  /// which Phase 3 keyed by name. **Recorded rather than papered over**: the stars
-  /// render, the crumb's count is right, and the join between the two key spaces
-  /// belongs to Task 5.6, where the constellation and the rings meet.
-  void _recordStar(int number) {
-    // ## THE STARS-OFF GATE, AND IT IS **HERE** AND NOT IN THE CUBIT
-    //
-    // The prototype gates lighting on `starsOn` inside `addStar` itself
-    // (`eva/redesign.html:1144`), and `SkyCubit.record`'s doc says the same
-    // thing about this client: the cubit does not check the switch, so **the
-    // caller** must skip the record while Stars is off — or the next scroll
-    // pass re-lights what the switch just stopped.
-    //
-    // **And the verse is still marked as lit** (`_lit` is filled by the
-    // observer, above), which is the prototype's own behaviour: it sets
-    // `p.dataset.star='1'` and unobserves the verse (`:1217-1218`) whether or
-    // not `addStar` went on to add anything. A verse crossed while the stars
-    // are off is not re-lit later either — in the prototype or here.
-    if (!(_skySettings?.starsOn ?? true)) return;
-    final ScriptureText? passage = _passage;
-    if (passage == null) return;
-    final Verse? verse = passage.verses
-        .where((Verse v) => v.number == number)
-        .firstOrNull;
-    if (verse == null) return;
-    _resume ??= number;
-    // `unawaited` because §4 forbids dropping a `Future` as a bare statement, and
-    // the write is genuinely fire-and-forget: `SkyCubit.record` emits
-    // optimistically, so the sky has the star before this returns.
-    unawaited(
-      _sky.record(
-        SkyEntry(
-          book: '${verse.bookNumber}',
-          chapter: verse.chapter,
-          verse: verse.number,
-          // **Stamped here and not by the cubit**, because `SkyEntry.litAt` is
-          // required and the observer is the only thing that knows *when* a verse
-          // crossed the threshold. UTC for the same reason `AuthSession.createdAt`
-          // is: the sky is a ledger, and a ledger has one timezone.
-          litAt: DateTime.now().toUtc(),
-        ),
-      ),
-    );
-  }
-
-  /// The passage the current state holds, or `null`.
-  ScriptureText? get _passage => context.read<ReadingCubit>().state.scripture;
-
   /// Reports a new font step, through the app's settings.
   ///
   /// **`SettingsScope` and not the settings cubit**, because §3 forbids
@@ -603,44 +433,39 @@ class _ReadingBodyState extends State<_ReadingBody> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations strings = context.l10n;
-    // ## THE SKY'S PREFERENCES, READ **ONCE** AND WATCHED
+    // ## THE READER'S COMFORT, READ **ONCE** AND WATCHED
     //
-    // `SettingsScope.of` is a dependent lookup, so this registers the page's
-    // dependency on the settings scope: when the reader changes a sky
+    // `SettingsScope.ritualOf` is a dependent lookup, so this registers the
+    // page's dependency on the ritual slice: when the reader changes a comfort
     // preference in `/settings`, the scope announces, this page rebuilds, and
-    // the sky is redrawn with the new shape. **A page pumped bare would not
-    // rebuild** — `SettingsScope.of`'s locator fallback is not watched, and
+    // the passage is drawn with the new shape. **A page pumped bare would not
+    // rebuild** — `ritualOf`'s locator fallback is not watched, and
     // `settings_harness.dart`'s header records that warning — so the reading
     // harness installs the scope.
     //
-    // The value is also stashed for the scroll callback, which cannot depend on
-    // an inherited widget mid-layout: see [_skySettings].
+    // The value is also stashed for the pointer callbacks, which cannot depend
+    // on an inherited widget mid-gesture: see [_ritualSettings].
     //
-    // **AND IT IS THE TWO SLICES, NOT THE WHOLE RECORD.** The page draws the
-    // sky and the reader's comfort settings, and nothing else — so it depends
-    // on the witness slice and the ritual slice, and a change to the aurora's
-    // hue (which the page does not draw) no longer rebuilds it.
-    final WitnessSettings witness = SettingsScope.witnessOf(context);
+    // **AND IT IS THE RITUAL SLICE, NOT THE WHOLE RECORD.** The page draws the
+    // reader's comfort settings and nothing else — so it depends on the ritual
+    // slice, and a change to a preference the page does not draw no longer
+    // rebuilds it.
     final RitualSettings ritual = SettingsScope.ritualOf(context);
-    _skySettings = witness;
     _ritualSettings = ritual;
     // **The reader's own focus delay**, read with the rest of the settings.
     _focusDelay = Duration(seconds: ritual.focusDelaySec);
 
     // ## THE CUBIT'S HALF, AND **ONLY** THE CUBIT'S HALF
     //
-    // The scaffold and the **forty-four-star sky** used to live **inside** the
-    // `BlocBuilder`, so every emit of `ReadingCubit` rebuilt them: the sky
-    // re-instantiated 44 stars × 5 widgets, and the scaffold re-ran its three
-    // inherited lookups.
+    // The scaffold used to live **inside** the `BlocBuilder`, so every emit of
+    // `ReadingCubit` rebuilt it: the scaffold re-ran its inherited lookups.
     //
-    // **Measured:** one tap on a verse rebuilt **211 widgets** — the whole
-    // screen, the sky included. The measurement is
-    // `test/rebuild_isolation_budget_test.dart`, and it is a budget there.
+    // **Measured:** one tap on a verse rebuilt the whole screen — the scaffold
+    // included. That number is why the scaffold is hoisted above the builder.
     //
-    // The scaffold and the sky read the **witness slice** and the **ritual
-    // slice**, never `ReadingState` — so they are hoisted above the builder,
-    // and only the content that actually reads the cubit is left inside it.
+    // The scaffold reads the **ritual slice**, never `ReadingState` — so it is
+    // hoisted above the builder, and only the content that actually reads the
+    // cubit is left inside it.
     //
     // The pointer that arms focus mode, wrapping the scaffold rather than
     // sitting inside it: `:1294` listens for the **press itself** on the
@@ -655,158 +480,113 @@ class _ReadingBodyState extends State<_ReadingBody> {
         // `:159`'s, transcribed by the two widgets that own them, and a second
         // inset here would compose with them.
         padding: EdgeInsets.zero,
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            // ## AND THE SKY IS **THE READER'S** SKY — EVERY KNOB IS THEIRS
-            //
-            // `eva/redesign.html:667-681` is the witness-sky group of the
-            // Workshop, and each of its seven controls reaches this widget:
-            //
-            // | preference | reaches | how |
-            // | --- | --- | --- |
-            // | `starsOn` | whether the sky is drawn at all | the widget is not mounted |
-            // | `constellationsOn` | `showConstellation` | |
-            // | `starShape` | `shape` | |
-            // | `starField` | `field` | |
-            // | `starBrightness` | `brightness` | `--starB = value/100` (`:1488`) |
-            // | `twinkle` | `twinkle` | **and** reduce motion (`:1489`) |
-            // | `starCount` | the sky's **cap** | the two writers, not this widget |
-            //
-            // **Stars-off does not mount the sky at all**, which is the
-            // prototype's own reading of the switch: `addStar` returns
-            // early when it is off (`:1144`) and `drawConstellation` refuses
-            // while it is off (`:1168`).
-            //
-            // **And the crumb's `sky N` keeps counting the stored stars
-            // while they are off** — a consequence of the decision that
-            // Stars-off hides and does not clear (`:1483` would have
-            // cleared them, and the count with them). The count is the
-            // reader's own record of what they have read, so it stays
-            // true.
-            if (witness.starsOn)
-              WitnessSky(
-                entries: _sky.entries,
-                brightness: skyBrightnessFor(witness.starBrightness),
-                twinkle: skyTwinklesFor(
-                  twinkle: witness.twinkle,
-                  reducedMotion: ritual.reducedMotion,
-                ),
-                shape: witness.starShape,
-                field: witness.starField,
-                showConstellation: witness.constellationsOn,
-              ),
-            BlocBuilder<ReadingCubit, ReadingState>(
-              // ## THE **THREE** FIELDS THE CONTENT ACTUALLY READS
-              //
-              // `ReadingState` carries four, and the fourth —
-              // `textSizePanelOpen` — is **read by nobody in `lib/`**:
-              // `ReadingCubit.toggleTextSizePanel` has no caller outside the
-              // test suite, so every call rebuilt the entire screen for a
-              // value nothing renders. This predicate is what makes that
-              // call cost nothing, and the field stays in the state so the
-              // cubit's own suite and the freezed-equality gate keep passing.
-              buildWhen: (ReadingState previous, ReadingState current) =>
-                  previous.status != current.status ||
-                  previous.scripture != current.scripture ||
-                  previous.failure != current.failure,
-              builder: (BuildContext context, ReadingState state) {
-                final ScriptureText? passage = state.scripture;
+        // One full-size child, so no [Stack]: the scaffold's child is the
+        // builder, and there is nothing behind it to layer against.
+        child: BlocBuilder<ReadingCubit, ReadingState>(
+          // ## THE **THREE** FIELDS THE CONTENT ACTUALLY READS
+          //
+          // `ReadingState` carries four, and the fourth —
+          // `textSizePanelOpen` — is **read by nobody in `lib/`**:
+          // `ReadingCubit.toggleTextSizePanel` has no caller outside the
+          // test suite, so every call rebuilt the entire screen for a
+          // value nothing renders. This predicate is what makes that
+          // call cost nothing, and the field stays in the state so the
+          // cubit's own suite and the freezed-equality gate keep passing.
+          buildWhen: (ReadingState previous, ReadingState current) =>
+              previous.status != current.status ||
+              previous.scripture != current.scripture ||
+              previous.failure != current.failure,
+          builder: (BuildContext context, ReadingState state) {
+            final ScriptureText? passage = state.scripture;
 
-                // The entrance runs **once per passage**, keyed on its reading
-                // id — see [_entranceFor]'s note on why a state comparison
-                // would not do.
-                if (passage != null && _entranceFor != passage.readingId) {
-                  _entranceFor = passage.readingId;
-                  _lit.clear();
-                  _verseKeys.clear();
-                  // **The row cache goes with the keys**, because a row holds
-                  // its key: a new passage means new rows.
-                  _verseRows.clear();
-                  _verseRowSignatures.clear();
-                  _resume = _sky.lastLit?.verse;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
-                    _runEntrance(passage);
-                    // **`:1377` arms focus mode on entry**, not on the first
-                    // press: `enterReader(){ renderVerses(); observeVerses();
-                    // poke(); ... }`. A reader who opens the passage and
-                    // reads without touching anything is exactly the reader
-                    // focus mode exists for, so arming the idle timer only
-                    // from `onPointerDown` would make the mode unreachable
-                    // for them. [_poke] carries the four seconds and
-                    // `:683`'s unwired slider.
-                    _poke();
-                  });
-                }
+            // The entrance runs **once per passage**, keyed on its reading
+            // id — see [_entranceFor]'s note on why a state comparison
+            // would not do.
+            if (passage != null && _entranceFor != passage.readingId) {
+              _entranceFor = passage.readingId;
+              // **The row cache goes with the passage** — a new passage
+              // means new rows.
+              _verseRows.clear();
+              _verseRowSignatures.clear();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _runEntrance(passage);
+                // **`:1377` arms focus mode on entry**, not on the first
+                // press: `enterReader(){ renderVerses(); observeVerses();
+                // poke(); ... }`. A reader who opens the passage and
+                // reads without touching anything is exactly the reader
+                // focus mode exists for, so arming the idle timer only
+                // from `onPointerDown` would make the mode unreachable
+                // for them. [_poke] carries the four seconds and
+                // `:683`'s unwired slider.
+                _poke();
+              });
+            }
 
-                return Column(
-                  children: <Widget>[
-                    _bars(context, strings, state),
-                    Expanded(child: _body(context, strings, state)),
-                    // ## AND THE CTA IS GATED ON A QUESTION, NOT ON A PASSAGE
-                    // `questionCount == 0` is reachable: `TodayReadingMapper`
-                    // **skips** an unreadable question rather than refusing the
-                    // passage (recorded decision 40), so four unreadable questions
-                    // report zero — and "Begin reflection" was still offered, so a
-                    // reader with nothing to reflect on was invited into an empty
-                    // quiz. The passage is untouched; the invitation goes.
-                    if (passage != null && passage.questionCount > 0)
-                      ReadingQuizCta(
-                        caption: strings.quizCaption(passage.questionCount),
-                        // **The CTA navigates and carries the arm with it**: Phase 6
-                        // replaced this with the route's own builder, and
-                        // `:1404`'s `el('qcta').onclick = () => openQuiz()` has its
-                        // analogue in the client that has built `/quiz` against the
-                        // redesign. The dial is local to this flow, so the quiz is
-                        // told which arm to load rather than inferring it from the
-                        // app's chrome.
-                        onPressed: () => unawaited(
-                          context.router.pushPath(
-                            '${AppRoutes.quiz}?$quizLanguageQuery=${_arm.value.code}',
-                          ),
-                        ),
+            return Column(
+              children: <Widget>[
+                _bars(context, strings, state),
+                Expanded(child: _body(context, strings, state)),
+                // ## AND THE CTA IS GATED ON A QUESTION, NOT ON A PASSAGE
+                // `questionCount == 0` is reachable: `TodayReadingMapper`
+                // **skips** an unreadable question rather than refusing the
+                // passage (recorded decision 40), so four unreadable questions
+                // report zero — and "Begin reflection" was still offered, so a
+                // reader with nothing to reflect on was invited into an empty
+                // quiz. The passage is untouched; the invitation goes.
+                if (passage != null && passage.questionCount > 0)
+                  ReadingQuizCta(
+                    caption: strings.quizCaption(passage.questionCount),
+                    // **The CTA navigates and carries the arm with it**: Phase 6
+                    // replaced this with the route's own builder, and
+                    // `:1404`'s `el('qcta').onclick = () => openQuiz()` has its
+                    // analogue in the client that has built `/quiz` against the
+                    // redesign. The dial is local to this flow, so the quiz is
+                    // told which arm to load rather than inferring it from the
+                    // app's chrome.
+                    onPressed: () => unawaited(
+                      context.router.pushPath(
+                        '${AppRoutes.quiz}?$quizLanguageQuery=${_arm.value.code}',
                       ),
-                    // **The dial's arm is a notifier**, and the pill is wrapped in
-                    // it: the dial is the one control whose change must move a
-                    // thumb on the frame the reader taps it, and a `setState`
-                    // would have rebuilt the whole screen — the sky included — to
-                    // do it.
-                    ValueListenableBuilder<ReadingLanguage>(
-                      valueListenable: _arm,
-                      builder:
-                          (
-                            BuildContext context,
-                            ReadingLanguage arm,
-                            Widget? child,
-                          ) => ReadingPill(
-                            fontStep: _fontStep,
-                            onFontStepChanged: _onFontStepChanged,
-                            language: arm,
-                            // **The dial is local to the reading flow.** `eva/redesign.html:1477-1480`'s
-                            // `data-l` buttons set `lang` and re-render in place; this
-                            // client's dial moves [_arm] and re-issues the screen's own
-                            // load, leaving the app's locale — and therefore the chrome,
-                            // the strings and the direction — where the reader put it in
-                            // `/settings`. The chosen arm travels to `/quiz` in the
-                            // route's query string.
-                            onLanguageChanged: _onLanguageChanged,
-
-                            // **`onListen` is deliberately not passed**, and that is
-                            // the whole of that control in this build: there is no audio
-                            // in the prototype and none here, so the button ships inert
-                            // with its accessible name carrying the reason. The analyzer
-                            // calls the omitted argument redundant and it is right — the
-                            // *record* belongs in this comment and in
-                            // `reading_pill.dart`'s doc, which carries the `grep` that
-                            // established it and why the `.wave` is not built either.
-                          ),
                     ),
-                  ],
-                );
-              },
-            ),
-          ],
+                  ),
+                // **The dial's arm is a notifier**, and the pill is wrapped in
+                // it: the dial is the one control whose change must move a
+                // thumb on the frame the reader taps it, and a `setState`
+                // would have rebuilt the whole screen to do it.
+                ValueListenableBuilder<ReadingLanguage>(
+                  valueListenable: _arm,
+                  builder:
+                      (
+                        BuildContext context,
+                        ReadingLanguage arm,
+                        Widget? child,
+                      ) => ReadingPill(
+                        fontStep: _fontStep,
+                        onFontStepChanged: _onFontStepChanged,
+                        language: arm,
+                        // **The dial is local to the reading flow.** `eva/redesign.html:1477-1480`'s
+                        // `data-l` buttons set `lang` and re-render in place; this
+                        // client's dial moves [_arm] and re-issues the screen's own
+                        // load, leaving the app's locale — and therefore the chrome,
+                        // the strings and the direction — where the reader put it in
+                        // `/settings`. The chosen arm travels to `/quiz` in the
+                        // route's query string.
+                        onLanguageChanged: _onLanguageChanged,
+
+                        // **`onListen` is deliberately not passed**, and that is
+                        // the whole of that control in this build: there is no audio
+                        // in the prototype and none here, so the button ships inert
+                        // with its accessible name carrying the reason. The analyzer
+                        // calls the omitted argument redundant and it is right — the
+                        // *record* belongs in this comment and in
+                        // `reading_pill.dart`'s doc, which carries the `grep` that
+                        // established it and why the `.wave` is not built either.
+                      ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -837,7 +617,7 @@ class _ReadingBodyState extends State<_ReadingBody> {
     // screen — so the `AnimatedOpacity` is wrapped in it, and the app bar is
     // **not** rebuilt by an idle tick. The idle timer fires every
     // `focusDelaySec` of a reader who is not touching the screen, and it used
-    // to rebuild the whole screen — the scaffold, the sky and every verse.
+    // to rebuild the whole screen — the scaffold and every verse.
     return ValueListenableBuilder<bool>(
       valueListenable: _focusDim,
       builder: (BuildContext context, bool focusDim, Widget? child) =>
@@ -867,7 +647,6 @@ class _ReadingBodyState extends State<_ReadingBody> {
                           ? '—'
                           : '${passage.verses.first.bookNumber}',
                       verses: passage?.verses.length ?? 0,
-                      litStars: _sky.litCount,
                     ),
                     onBack: () => unawaited(context.router.maybePop()),
                     onBookmarkToggled: () {
@@ -1018,16 +797,14 @@ class _ReadingBodyState extends State<_ReadingBody> {
   /// Where the passage's last line stops, as a fraction of the column.
   static const double _skeletonLastLineFactor = 0.62;
 
-  /// The verses themselves, each measured by the observer above.
+  /// The verses themselves, revealed by the entrance schedule above.
   Widget _verseList(BuildContext context, ScriptureText passage) {
     // ## THE BREATH GUIDE'S ANCHOR
     //
     // `eva/redesign.html:1372-1376` — `setBreathUnder(p)` removes every
     // existing `.breath` and puts a new one **after** the verse `p`. The
-    // prototype calls it from `openSheet` (the verse the reader selected) and
-    // from `enterReader`'s `finish()` (the one they left off at), so the guide
-    // belongs to **one** verse: the selected one, or the resumed one when
-    // nothing is selected.
+    // prototype calls it from `openSheet` (the verse the reader selected), so
+    // the guide belongs to **one** verse: the selected one.
     //
     // **And the reader's own switch decides whether there is one at all** —
     // `UserSettings.breathGuide`, the Workshop's `:685`.
@@ -1040,73 +817,64 @@ class _ReadingBodyState extends State<_ReadingBody> {
     // signature is unchanged is handed back **the same widget instance**, and
     // Flutter's `Element.update` short-circuits on an identical widget, so its
     // subtree is not rebuilt at all.
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: ListenableBuilder(
-        listenable: _verseListenable,
-        builder: (BuildContext context, Widget? child) {
-          // ## THE ANCHOR IS COMPUTED **HERE**, AND THAT IS THE POINT
-          //
-          // The anchor is the verse the guide hangs under, and it moves with
-          // the selection — so it has to be recomputed **inside** this builder,
-          // which is the one that re-runs when the selection changes. Computed
-          // outside it, it would be a **stale** local: the list would rebuild
-          // with the anchor the reader had *before* the tap, and the guide
-          // would never appear.
-          final int? anchor = (_ritualSettings?.breathGuide ?? true)
-              ? (_hot.value ?? _resume)
-              : null;
-          final int anchorIndex = anchor == null
-              ? -1
-              : passage.verses.indexWhere((Verse v) => v.number == anchor);
-          return ListView.builder(
-            // `:159` — `padding: 14px 26px 12px`. **14 and 26 are not spacing
-            // tokens**, for the reason `VerseLine.verseGap` records.
-            padding: const EdgeInsets.fromLTRB(26, 14, 26, 12),
-            // **One extra row, and it is the guide.** A `Column` around each verse
-            // would have changed **every** verse's layout to accommodate one
-            // verse's guide, and the reading harness measures those verses.
-            itemCount: passage.verses.length + (anchorIndex >= 0 ? 1 : 0),
-            itemBuilder: (BuildContext context, int index) {
-              if (anchorIndex >= 0 && index == anchorIndex + 1) {
-                return const BreathGuideLine();
-              }
-              final int verseIndex = anchorIndex >= 0 && index > anchorIndex
-                  ? index - 1
-                  : index;
-              final Verse verse = passage.verses[verseIndex];
-              final GlobalKey key = _verseKeys.putIfAbsent(
-                verse.number,
-                GlobalKey.new,
+    return ListenableBuilder(
+      listenable: _verseListenable,
+      builder: (BuildContext context, Widget? child) {
+        // ## THE ANCHOR IS COMPUTED **HERE**, AND THAT IS THE POINT
+        //
+        // The anchor is the verse the guide hangs under, and it moves with
+        // the selection — so it has to be recomputed **inside** this builder,
+        // which is the one that re-runs when the selection changes. Computed
+        // outside it, it would be a **stale** local: the list would rebuild
+        // with the anchor the reader had *before* the tap, and the guide
+        // would never appear.
+        final int? anchor = (_ritualSettings?.breathGuide ?? true)
+            ? _hot.value
+            : null;
+        final int anchorIndex = anchor == null
+            ? -1
+            : passage.verses.indexWhere((Verse v) => v.number == anchor);
+        return ListView.builder(
+          // `:159` — `padding: 14px 26px 12px`. **14 and 26 are not spacing
+          // tokens**, for the reason `VerseLine.verseGap` records.
+          padding: const EdgeInsets.fromLTRB(26, 14, 26, 12),
+          // **One extra row, and it is the guide.** A `Column` around each verse
+          // would have changed **every** verse's layout to accommodate one
+          // verse's guide, and the reading harness measures those verses.
+          itemCount: passage.verses.length + (anchorIndex >= 0 ? 1 : 0),
+          itemBuilder: (BuildContext context, int index) {
+            if (anchorIndex >= 0 && index == anchorIndex + 1) {
+              return const BreathGuideLine();
+            }
+            final int verseIndex = anchorIndex >= 0 && index > anchorIndex
+                ? index - 1
+                : index;
+            final Verse verse = passage.verses[verseIndex];
+            // ## THE **SIGNATURE**, AND WHY IT IS TWO BOOLEANS
+            //
+            // A row's appearance is decided by two things: is it revealed, is
+            // it the hot one. **Everything else about it is the passage's**,
+            // and the passage does not change under a tap. So those two are
+            // the whole of "has this row changed?".
+            final bool revealed = index < _revealed.value;
+            final bool hot = _hot.value == verse.number;
+            final (bool, bool) signature = (revealed, hot);
+            if (_verseRowSignatures[verse.number] != signature) {
+              _verseRowSignatures[verse.number] = signature;
+              _verseRows[verse.number] = _verseRow(
+                context: context,
+                verse: verse,
+                key: ValueKey<int>(verse.number),
+                revealed: revealed,
+                hot: hot,
               );
-              // ## THE **SIGNATURE**, AND WHY IT IS THREE BOOLEANS
-              //
-              // A row's appearance is decided by three things: is it revealed, is
-              // it the hot one, is it the resume one. **Everything else about it is
-              // the passage's**, and the passage does not change under a tap. So
-              // those three are the whole of "has this row changed?".
-              final bool revealed = index < _revealed.value;
-              final bool hot = _hot.value == verse.number;
-              final bool resume = _resume == verse.number;
-              final (bool, bool, bool) signature = (revealed, hot, resume);
-              if (_verseRowSignatures[verse.number] != signature) {
-                _verseRowSignatures[verse.number] = signature;
-                _verseRows[verse.number] = _verseRow(
-                  context: context,
-                  verse: verse,
-                  key: key,
-                  revealed: revealed,
-                  hot: hot,
-                  resume: resume,
-                );
-              }
-              // **The SAME instance**, and that is the whole point: an identical
-              // widget is one the framework does not rebuild.
-              return _verseRows[verse.number]!;
-            },
-          );
-        },
-      ),
+            }
+            // **The SAME instance**, and that is the whole point: an identical
+            // widget is one the framework does not rebuild.
+            return _verseRows[verse.number]!;
+          },
+        );
+      },
     );
   }
 
@@ -1117,7 +885,6 @@ class _ReadingBodyState extends State<_ReadingBody> {
     required Key key,
     required bool revealed,
     required bool hot,
-    required bool resume,
   }) {
     return GestureDetector(
       // `:1385-1386` — tapping a verse makes it the selected one and
@@ -1140,18 +907,16 @@ class _ReadingBodyState extends State<_ReadingBody> {
         // held the cleaned one. The reading screen shows scripture whole.
         text: verse.text,
         paint: versePaintFor(
-          // The **stagger's** answer, not the observer's. The prototype's
-          // `.in` class is what the schedule adds (`:1383`), so "revealed"
-          // is a question about the schedule and not about the scroll
-          // position — the observer's visibility answer is spent on
-          // *stars* (`_onScroll`), never on paint.
+          // The **stagger's** answer, not a scroll position's: the prototype's
+          // `.in` class is what the schedule adds (`:1383`), so "revealed" is a
+          // question about the schedule and not about where the reader is in
+          // the scroll view.
           visibility: revealed
               ? VerseVisibility.inView
               : VerseVisibility.outOfView,
           hot: hot,
           entranceComplete: revealed,
         ),
-        resume: resume,
       ),
     );
   }
@@ -1170,36 +935,3 @@ const double chromeDimOpacity = 0.2;
 
 /// `eva/redesign.html:176`'s `transition: opacity .9s var(--e-out)`.
 const Duration focusDimTransition = Duration(milliseconds: 900);
-
-/// The witness sky's brightness — `--starB` — from the reader's slider value.
-///
-/// `eva/redesign.html:1488` writes `--starB` as `value/100`, and the slider is
-/// 30…150 (`:670`), so the sky's brightness is 0.3…1.5 — the range
-/// `WitnessSky.brightness` takes.
-///
-/// **A named function and not an inline `/ 100`**, for the reason AGENT_CONTEXT
-/// §6 gives: domain logic must not be buried inside a widget, and a division
-/// whose wrong answer is a sky at 44× or at 0.01× is worth a name and a test.
-///
-/// **And it lives here rather than in the sky feature** because the cap's rule
-/// is read by *two* writers that may not import each other — which is why that
-/// one is in `features/sky/domain/sky_star_cap.dart` — while the brightness is
-/// read by **one** consumer, this page. The rule follows the number of readers.
-double skyBrightnessFor(int brightness) => brightness / 100;
-
-/// Whether the witness sky twinkles.
-///
-/// `eva/redesign.html:1489` toggles `notwinkle` when the switch is off **or**
-/// reduce motion is on, and `:1491` says the same from the other side — the two
-/// are one rule.
-///
-/// **Reduce motion is combined with the twinkle, never substituted for it**:
-/// the reader's own reduce-motion preference is an *additional* off switch
-/// (`UserSettings.reducedMotion`'s doc), and the platform's signal is applied
-/// by `WitnessSky` itself, which reads `MediaQuery.disableAnimationsOf`.
-///
-/// **A named function and not an inline `&&`**, for AGENT_CONTEXT §6's reason:
-/// the rule is a decision with a prototype line behind it, and it is worth
-/// being able to name it in a test.
-bool skyTwinklesFor({required bool twinkle, required bool reducedMotion}) =>
-    twinkle && !reducedMotion;

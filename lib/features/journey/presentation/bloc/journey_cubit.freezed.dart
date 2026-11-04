@@ -27,20 +27,20 @@ $JourneyStateCopyWith<JourneyState> get copyWith => _$JourneyStateCopyWithImpl<J
 @override
 bool operator ==(Object other) {
   final _this = this as JourneyState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is JourneyState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.rings, _this.rings) || other.rings == _this.rings)&&(identical(other.constellations, _this.constellations) || other.constellations == _this.constellations)&&(identical(other.starsLit, _this.starsLit) || other.starsLit == _this.starsLit)&&(identical(other.shelf, _this.shelf) || other.shelf == _this.shelf)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JourneyState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.rings, _this.rings) || other.rings == _this.rings)&&(identical(other.shelf, _this.shelf) || other.shelf == _this.shelf)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
 }
 
 
 @override
 int get hashCode {
   final _this = this as JourneyState;
-  return Object.hash(runtimeType,_this.status,_this.session,_this.summary,_this.rings,_this.constellations,_this.starsLit,_this.shelf,_this.failure);
+  return Object.hash(runtimeType,_this.status,_this.session,_this.summary,_this.rings,_this.shelf,_this.failure);
 }
 
 @override
 String toString() {
   final _this = this as JourneyState;
-  return 'JourneyState(status: ${_this.status}, session: ${_this.session}, summary: ${_this.summary}, rings: ${_this.rings}, constellations: ${_this.constellations}, starsLit: ${_this.starsLit}, shelf: ${_this.shelf}, failure: ${_this.failure})';
+  return 'JourneyState(status: ${_this.status}, session: ${_this.session}, summary: ${_this.summary}, rings: ${_this.rings}, shelf: ${_this.shelf}, failure: ${_this.failure})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $JourneyStateCopyWith<$Res>  {
   factory $JourneyStateCopyWith(JourneyState value, $Res Function(JourneyState) _then) = _$JourneyStateCopyWithImpl;
 @useResult
 $Res call({
- JourneyStatus status, AuthSession? session, StreakSummary? summary, JourneyRings? rings, int constellations, int starsLit, MedalShelf? shelf, Failure? failure
+ JourneyStatus status, AuthSession? session, StreakSummary? summary, JourneyRings? rings, MedalShelf? shelf, Failure? failure
 });
 
 
@@ -68,15 +68,13 @@ class _$JourneyStateCopyWithImpl<$Res>
 
 /// Create a copy of JourneyState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? session = freezed,Object? summary = freezed,Object? rings = freezed,Object? constellations = null,Object? starsLit = null,Object? shelf = freezed,Object? failure = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? session = freezed,Object? summary = freezed,Object? rings = freezed,Object? shelf = freezed,Object? failure = freezed,}) {
   return _then(JourneyState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as JourneyStatus,session: freezed == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as AuthSession?,summary: freezed == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as StreakSummary?,rings: freezed == rings ? _self.rings : rings // ignore: cast_nullable_to_non_nullable
-as JourneyRings?,constellations: null == constellations ? _self.constellations : constellations // ignore: cast_nullable_to_non_nullable
-as int,starsLit: null == starsLit ? _self.starsLit : starsLit // ignore: cast_nullable_to_non_nullable
-as int,shelf: freezed == shelf ? _self.shelf : shelf // ignore: cast_nullable_to_non_nullable
+as JourneyRings?,shelf: freezed == shelf ? _self.shelf : shelf // ignore: cast_nullable_to_non_nullable
 as MedalShelf?,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as Failure?,
   ));

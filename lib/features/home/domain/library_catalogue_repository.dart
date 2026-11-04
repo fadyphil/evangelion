@@ -22,10 +22,9 @@ import 'package:evangelion/features/home/domain/library_book.dart';
 ///
 /// §3's placement test is **two or more consumers**, and this has one: `/` renders
 /// the carousel (`redesign.html:536`) and nothing else reads a catalogue today.
-/// `core/domain/repositories/` holds the six ports whose readers are spread across
-/// features — `sky_repository.dart` states its own three-consumer table as the
-/// reason — and a seventh port there for a one-consumer fiction would put a
-/// document in the shared kernel about a screen's stub.
+/// `core/domain/repositories/` holds the six ports whose readers are spread
+/// across features, and a seventh port there for a one-consumer fiction would
+/// put a document in the shared kernel about a screen's stub.
 ///
 /// The entity is here for the same reason, and ADR-0022's second consumer does not
 /// arrive with this one: `/journey` (Task 5.6) derives its rings from

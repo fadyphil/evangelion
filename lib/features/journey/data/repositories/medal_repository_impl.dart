@@ -38,10 +38,9 @@ final class MedalRepositoryImpl implements MedalRepository {
     try {
       return Result<MedalShelf>.of(_dataSource.shelf());
     } on Object catch (error) {
-      // `catch (Object)` and not `catch (Exception)`, for the reason
-      // `SkyRepositoryImpl`'s doc measures: a fault that crosses a seam arrives
-      // as whatever crossed it, and an `Error` escaping would take the frame
-      // with it.
+      // `catch (Object)` and not `catch (Exception)`: a fault that crosses a
+      // seam arrives as whatever crossed it, and an `Error` escaping would take
+      // the frame with it.
       return Result<MedalShelf>.left(_unreadable(error));
     }
   }

@@ -1,8 +1,6 @@
 import 'package:evangelion/core/domain/entities/app_theme_mode.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'user_settings.freezed.dart';
@@ -34,40 +32,6 @@ part 'user_settings.freezed.dart';
 /// cubit state only "for the life of the cubit", and this is the phase that gives it
 /// somewhere durable to live.
 const int kDefaultFontStep = 3;
-
-/// The fewest stars the witness sky may hold. `eva/redesign.html:669` —
-/// `<input type="range" id="setStarCount" min="0" max="60" value="44">`.
-///
-/// ## WHY **THIS** RANGE LIVES IN THE SHARED KERNEL AND NOT IN A FEATURE
-///
-/// The other seven Workshop ranges are used by **one** feature — `settings` —
-/// and §3's placement test puts those in `features/settings/domain/`. **This
-/// one is used by two**: the settings feature clamps the value on the way in
-/// and out, and the **sky** feature clamps the same number where it becomes a
-/// cap (the two writers that enforce the cap may not import each other — one is
-/// data and one is presentation, and the dependency direction is strictly
-/// inward).
-///
-/// A feature may not import another feature (Gate 2) and `core/domain/` may
-/// not name a feature, so the only home both may reach is **here** — and the
-/// field the range belongs to is here too. **Two spellings of `0` and `60` in
-/// two features is the "two implementations of one number" drift this
-/// repository rejects wherever it finds it.**
-const int kStarCountMin = 0;
-
-/// The most stars the witness sky may hold. `eva/redesign.html:669` — the same
-/// input's `max="60"`.
-const int kStarCountMax = 60;
-
-/// Clamps [count] into `kStarCountMin…kStarCountMax`.
-///
-/// `eva/redesign.html:669` is the prototype's own `min`/`max`.
-///
-/// **The one clamp for this range, and the sky feature uses THIS one.** The
-/// sky's two writers each hold a cap reader and must clamp whatever they are
-/// told before it becomes a cap; a second clamp for the same range would be
-/// two functions that could disagree about where the range ends.
-int clampStarCount(int count) => count.clamp(kStarCountMin, kStarCountMax);
 
 /// Everything the reader has chosen about how this app looks and behaves.
 ///
@@ -159,13 +123,6 @@ final class UserSettings with _$UserSettings {
     this.rayCombing = true,
     this.whiteCores = true,
     this.dotVeil = false,
-    this.starsOn = true,
-    this.constellationsOn = true,
-    this.starCount = 44,
-    this.starBrightness = 100,
-    this.starShape = SkyStarShape.dot,
-    this.starField = SkyStarField.crown,
-    this.twinkle = true,
     this.focusDelaySec = 4,
     this.selahLengthSec = 60,
     this.breathGuide = true,
@@ -256,16 +213,14 @@ final class UserSettings with _$UserSettings {
   final bool showPodium;
 
   // ---------------------------------------------------------------------------
-  // Task 5.7 — the Workshop's twenty-three new fields.
+  // Task 5.7 — the Workshop's sixteen remaining fields.
   //
   // ## WHY THEY ARE HERE AND NOT IN `features/settings/`
   //
-  // The seven sky fields are read by `/reading` (`WitnessSky`) and the seven
-  // ritual and ten shader fields are written by `/settings` — and the sky ones
-  // are **two-consumer** types under §3's placement test: the settings screen
-  // writes them and the reading screen reads them. A copy inside
-  // `features/settings/` would make `features/reading` import `features/settings`,
-  // which Gate 2 fails on the line.
+  // They are **two-consumer** fields under §3's placement test: the settings
+  // screen writes them and the surfaces that render them read them. A copy
+  // inside `features/settings/` would make those features import
+  // `features/settings`, which Gate 2 fails on the line.
   //
   // ## EVERY DEFAULT IS THE **PROTOTYPE'S LITERAL**, CITED
   //
@@ -346,52 +301,6 @@ final class UserSettings with _$UserSettings {
   /// Whether a veil of dots lies over the aurora. `eva/redesign.html:665` —
   /// the Dot veil switch, unchecked.
   final bool dotVeil;
-
-  /// Whether the witness sky is drawn at all. `eva/redesign.html:667` — the
-  /// Stars switch, `checked`.
-  ///
-  /// **This hides the sky; it does not delete it.** The prototype's Stars-off
-  /// calls `clearStars()` (`eva/redesign.html:1483`), but the prototype has no
-  /// persistence — its stars are DOM elements — while this client's sky is a
-  /// reader's own record of what they have read. The divergence is recorded
-  /// at the control.
-  final bool starsOn;
-
-  /// Whether the constellation is drawn. `eva/redesign.html:668` — the
-  /// Constellations switch, `checked`.
-  final bool constellationsOn;
-
-  /// How many stars the witness sky holds. `eva/redesign.html:669` —
-  /// `value="44"`, and the range is 0-60.
-  ///
-  /// The prototype's cap is `starCap=44` (`eva/redesign.html:1131`) and this
-  /// field is the client's version of it. `sky_star_cap.dart` holds the
-  /// default; the wiring that feeds the cap is Task 5.7's.
-  final int starCount;
-
-  /// How bright the stars are. `eva/redesign.html:670` — `value="100"`, and
-  /// the range is 30-150.
-  ///
-  /// The prototype writes `--starB = v/100` (`eva/redesign.html:1488`) and
-  /// `WitnessSky.brightness` takes 0.3-1.5, so the conversion is `/100`.
-  final int starBrightness;
-
-  /// The silhouette every star is drawn in. `eva/redesign.html:672-673` —
-  /// the Star shape segment, `data-v="s-dot"`.
-  final SkyStarShape starShape;
-
-  /// The vertical band the stars sit in. `eva/redesign.html:677-678` — the
-  /// Star field segment, `data-v="crown"`.
-  final SkyStarField starField;
-
-  /// Whether the stars twinkle. `eva/redesign.html:681` — the Twinkle switch,
-  /// `checked`.
-  ///
-  /// **Combined with the platform's and the reader's reduce-motion signal,
-  /// never instead of it** — the same rule the prototype's handler applies
-  /// (`eva/redesign.html:1489` sets `notwinkle` when the switch is off **or**
-  /// reduce motion is on).
-  final bool twinkle;
 
   /// How long the reader must be idle before the screen dims.
   /// `eva/redesign.html:683` — `value="4"`, and the range is 2-15. The unit

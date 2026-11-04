@@ -14,8 +14,6 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/app_theme_mode.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/features/settings/data/datasources/settings_local_data_source.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,10 +25,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// `test/core/domain/repositories/settings_repository_test.dart` proves the values
 /// survive. This file proves:
 ///
-/// * the twenty-nine keys are named, namespaced, and match the file that writes them
+/// * the twenty-two keys are named, namespaced, and match the file that writes them
 ///   — a store's keys are an interface with the device and with a future migration,
 ///   and nothing else in the app can see them;
-/// * **each of the twenty-three new keys carries its own field and no other**, which
+/// * **each of the sixteen new keys carries its own field and no other**, which
 ///   is what "the key names the field" means when a reader pokes at the store;
 /// * an unreadable key answers the field's **default** and never `null` and never a
 ///   throw;
@@ -72,13 +70,6 @@ void main() {
         kRayCombingKey,
         kWhiteCoresKey,
         kDotVeilKey,
-        kStarsOnKey,
-        kConstellationsOnKey,
-        kStarCountKey,
-        kStarBrightnessKey,
-        kStarShapeKey,
-        kStarFieldKey,
-        kTwinkleKey,
         kFocusDelaySecKey,
         kSelahLengthSecKey,
         kBreathGuideKey,
@@ -86,7 +77,7 @@ void main() {
         kCalmMotionKey,
         kHapticsKey,
       ];
-      expect(keys.toSet(), hasLength(29));
+      expect(keys.toSet(), hasLength(22));
       for (final String key in keys) {
         expect(key, startsWith('eva.'), reason: '$key must be namespaced');
       }
@@ -107,9 +98,9 @@ void main() {
       }
     });
 
-    test('and the twenty-three new ones use the FOUR group prefixes', () {
-      // The plan named three prefixes and the code has four. The fourth is not an
-      // invention: `eva.communion.*` was written by Task 5.5.
+    test('and the sixteen new ones are namespaced by their group', () {
+      // Task 5.7 wrote sixteen new keys in two groups. The store's third group
+      // prefix, `eva.communion.*`, was written by Task 5.5.
       const List<String> shaderKeys = <String>[
         kShaderEnabledKey,
         kCurtainShapeKey,
@@ -122,15 +113,6 @@ void main() {
         kWhiteCoresKey,
         kDotVeilKey,
       ];
-      const List<String> skyKeys = <String>[
-        kStarsOnKey,
-        kConstellationsOnKey,
-        kStarCountKey,
-        kStarBrightnessKey,
-        kStarShapeKey,
-        kStarFieldKey,
-        kTwinkleKey,
-      ];
       const List<String> ritualKeys = <String>[
         kFocusDelaySecKey,
         kSelahLengthSecKey,
@@ -139,26 +121,27 @@ void main() {
         kCalmMotionKey,
         kHapticsKey,
       ];
+      const List<String> communionKeys = <String>[
+        kVeilWitnessesKey,
+        kShowPodiumKey,
+      ];
 
       expect(shaderKeys, hasLength(10));
-      expect(skyKeys, hasLength(7));
       expect(ritualKeys, hasLength(6));
+      expect(communionKeys, hasLength(2));
 
       for (final String key in shaderKeys) {
         expect(key, startsWith('eva.shader.'), reason: key);
       }
-      for (final String key in skyKeys) {
-        // **NOT** a bare `eva.sky.` — `eva.sky.order` and `eva.sky.entries` are the
-        // star-record store's keys, and a reader poking at the store has to be able to
-        // tell a preference from a record.
-        expect(key, startsWith('eva.sky.pref.'), reason: key);
-      }
       for (final String key in ritualKeys) {
         expect(key, startsWith('eva.ritual.'), reason: key);
       }
+      for (final String key in communionKeys) {
+        expect(key, startsWith('eva.communion.'), reason: key);
+      }
     });
 
-    test('and the write puts exactly those twenty-nine keys in the store', () async {
+    test('and the write puts exactly those twenty-two keys in the store', () async {
       await freshStore().write(
         const UserSettings(
           themeMode: AppThemeMode.light,
@@ -185,9 +168,9 @@ void main() {
       expect(raw.getBool(kShowPodiumKey), isFalse);
       expect(
         raw.getKeys().where((String key) => key.startsWith('eva.')),
-        hasLength(29),
+        hasLength(22),
         reason:
-            'exactly twenty-nine Eva keys exist — a thirtieth would be a leaked key '
+            'exactly twenty-two Eva keys exist — a twenty-third would be a leaked key '
             'nothing reads, and a missing one is a setting that silently stops '
             'persisting',
       );
@@ -213,7 +196,7 @@ void main() {
     });
   });
 
-  group('the twenty-three new keys, each one carrying its OWN field', () {
+  group('the sixteen new keys, each one carrying its OWN field', () {
     for (final _KeyCase keyCase in _keyCases) {
       group(keyCase.name, () {
         test('round-trips through the store', () async {
@@ -230,7 +213,7 @@ void main() {
             read,
             keyCase.value,
             reason:
-                'and the whole record must come back — the twenty-two other new '
+                'and the whole record must come back — the fifteen other new '
                 'fields and the six older ones are at their defaults and must be '
                 'untouched by this key',
           );
@@ -384,7 +367,7 @@ void main() {
   });
 }
 
-/// One of the twenty-three new keys and the field it carries.
+/// One of the sixteen new keys and the field it carries.
 ///
 /// **A top-level class and not a local one**, because Dart has no local classes.
 final class _KeyCase {
@@ -416,7 +399,7 @@ final class _KeyCase {
   final Object wrongType;
 }
 
-/// The twenty-three new keys, one case each.
+/// The sixteen new keys, one case each.
 ///
 /// **Every `value` differs from its default in exactly one field**, which is what
 /// makes the round-trip assertion sharp: if a key were bound to the wrong field, the
@@ -500,62 +483,6 @@ final List<_KeyCase> _keyCases = <_KeyCase>[
     value: const UserSettings(dotVeil: true),
     read: (UserSettings s) => s.dotVeil,
     stored: true,
-    wrongType: 0,
-  ),
-  _KeyCase(
-    name: 'starsOn',
-    key: kStarsOnKey,
-    value: const UserSettings(starsOn: false),
-    read: (UserSettings s) => s.starsOn,
-    stored: false,
-    wrongType: 1,
-  ),
-  _KeyCase(
-    name: 'constellationsOn',
-    key: kConstellationsOnKey,
-    value: const UserSettings(constellationsOn: false),
-    read: (UserSettings s) => s.constellationsOn,
-    stored: false,
-    wrongType: 1,
-  ),
-  _KeyCase(
-    name: 'starCount',
-    key: kStarCountKey,
-    value: const UserSettings(starCount: 12),
-    read: (UserSettings s) => s.starCount,
-    stored: 12,
-    wrongType: 'many',
-  ),
-  _KeyCase(
-    name: 'starBrightness',
-    key: kStarBrightnessKey,
-    value: const UserSettings(starBrightness: 140),
-    read: (UserSettings s) => s.starBrightness,
-    stored: 140,
-    wrongType: 'bright',
-  ),
-  _KeyCase(
-    name: 'starShape',
-    key: kStarShapeKey,
-    value: const UserSettings(starShape: SkyStarShape.diamond),
-    read: (UserSettings s) => s.starShape,
-    stored: 's-diamond',
-    wrongType: 3,
-  ),
-  _KeyCase(
-    name: 'starField',
-    key: kStarFieldKey,
-    value: const UserSettings(starField: SkyStarField.full),
-    read: (UserSettings s) => s.starField,
-    stored: 'full',
-    wrongType: 2,
-  ),
-  _KeyCase(
-    name: 'twinkle',
-    key: kTwinkleKey,
-    value: const UserSettings(twinkle: false),
-    read: (UserSettings s) => s.twinkle,
-    stored: false,
     wrongType: 0,
   ),
   _KeyCase(

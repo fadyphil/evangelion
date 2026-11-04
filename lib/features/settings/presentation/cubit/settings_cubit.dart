@@ -19,8 +19,6 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/app_theme_mode.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/features/settings/domain/settings_clamps.dart';
 import 'package:evangelion/features/settings/domain/usecases/get_settings.dart';
@@ -162,7 +160,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       apply((UserSettings current) => current.copyWith(reducedMotion: reduced));
 
   // ---------------------------------------------------------------------------
-  // Task 5.7 — the Workshop's twenty-three field writers. (`setDaylight` and
+  // Task 5.7 — the Workshop's sixteen field writers. (`setDaylight` and
   // `restoreDefaults` are the two that are not a *field* writer, and they stand
   // outside this block.)
   //
@@ -176,11 +174,10 @@ class SettingsCubit extends Cubit<SettingsState> {
   //
   // ## AND THE NAMES ARE FIXED, because other code is written against them
   //
-  // `SettingsHandle` is the widget-facing projection of this cubit and
-  // `/reading` writes the sky preferences through it, so a rename here is a rename
-  // there. The names say what the reader *did* — `setStarsOn`, not
-  // `setStars` — because the handle's method is the reader's gesture, not a field
-  // assignment.
+  // `SettingsHandle` is the widget-facing projection of this cubit, so a rename
+  // here is a rename there. The names say what the reader *did* — `setVeil`,
+  // not `setVeiled` — because the handle's method is the reader's gesture, not a
+  // field assignment.
   //
   // ## AND EACH ONE'S RANGE IS THE **PROTOTYPE'S**
   //
@@ -231,35 +228,6 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// Turns the dot veil on or off. `eva/redesign.html:665`.
   Future<void> setDotVeil({required bool veiled}) =>
       apply((UserSettings current) => current.copyWith(dotVeil: veiled));
-
-  /// Turns the witness sky on or off. `eva/redesign.html:667`.
-  Future<void> setStarsOn({required bool on}) =>
-      apply((UserSettings current) => current.copyWith(starsOn: on));
-
-  /// Turns the constellation on or off. `eva/redesign.html:668`.
-  Future<void> setConstellationsOn({required bool on}) =>
-      apply((UserSettings current) => current.copyWith(constellationsOn: on));
-
-  /// Sets how many stars the witness sky holds. `eva/redesign.html:669` — 0-60.
-  Future<void> setStarCount(int count) =>
-      apply((UserSettings current) => current.copyWith(starCount: count));
-
-  /// Sets how bright the stars are. `eva/redesign.html:670` — 30-150.
-  Future<void> setStarBrightness(int brightness) => apply(
-    (UserSettings current) => current.copyWith(starBrightness: brightness),
-  );
-
-  /// Sets the silhouette every star is drawn in. `eva/redesign.html:672-673`.
-  Future<void> setStarShape(SkyStarShape shape) =>
-      apply((UserSettings current) => current.copyWith(starShape: shape));
-
-  /// Sets the vertical band the stars sit in. `eva/redesign.html:677-678`.
-  Future<void> setStarField(SkyStarField field) =>
-      apply((UserSettings current) => current.copyWith(starField: field));
-
-  /// Turns the twinkle on or off. `eva/redesign.html:681`.
-  Future<void> setTwinkle({required bool twinkling}) =>
-      apply((UserSettings current) => current.copyWith(twinkle: twinkling));
 
   /// Sets how long the reader must be idle before the screen dims, in seconds.
   /// `eva/redesign.html:683` — 2-15.
@@ -340,13 +308,6 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// | `rayCombing` | `true` | :1507 |
   /// | `whiteCores` | `true` | :1508 |
   /// | `dotVeil` | `false` | :1509 |
-  /// | `starsOn` | `true` | :1510 |
-  /// | `constellationsOn` | `true` | :1511 |
-  /// | `starCount` | `44` | :1512 |
-  /// | `starBrightness` | `100` | :1513 |
-  /// | `starShape` | `dot` | :1514 |
-  /// | `starField` | `crown` | :1515 |
-  /// | `twinkle` | `true` | :1516 |
   /// | `focusDelaySec` | `4` | :1517 |
   /// | `selahLengthSec` | `60` | :1518 |
   /// | `breathGuide` | `true` | :1519 |
@@ -388,12 +349,12 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// slider shows a reader and the value the field itself defaults to. The
   /// substitution is recorded at the field and here.
   ///
-  /// ## AND IT IS **ONE** APPLY, NOT TWENTY-THREE
+  /// ## AND IT IS **ONE** APPLY, NOT SIXTEEN
   ///
-  /// [apply] emits once and persists once. Twenty-three calls would emit
-  /// twenty-three times and write twenty-three times, and `app.dart` rebuilds the
-  /// whole app on every settings emit — so the difference is not a tidiness
-  /// question but a frame-count one.
+  /// [apply] emits once and persists once. Sixteen calls would emit sixteen times
+  /// and write sixteen times, and `app.dart` rebuilds the whole app on every
+  /// settings emit — so the difference is not a tidiness question but a
+  /// frame-count one.
   Future<void> restoreDefaults() => apply(
     (UserSettings current) => current.copyWith(
       shaderEnabled: true,
@@ -405,13 +366,6 @@ class SettingsCubit extends Cubit<SettingsState> {
       rayCombing: true,
       whiteCores: true,
       dotVeil: false,
-      starsOn: true,
-      constellationsOn: true,
-      starCount: 44,
-      starBrightness: 100,
-      starShape: SkyStarShape.dot,
-      starField: SkyStarField.crown,
-      twinkle: true,
       focusDelaySec: 4,
       selahLengthSec: 60,
       breathGuide: true,
@@ -483,17 +437,11 @@ class SettingsCubit extends Cubit<SettingsState> {
   /// outside `kFontStepMin`…`kFontStepMax` would reach `evaScalerFor`'s `_` arm as
   /// `1.22×` while the stepper's knob sat at a position no step owns.
   ///
-  /// ## AND THE **EIGHT** WORKSHOP RANGES JOIN IT HERE
+  /// ## AND THE **SEVEN** WORKSHOP RANGES JOIN IT HERE
   ///
-  /// The eight clamps have **two homes, and the split is §3's placement test
-  /// rather than a convenience**: seven live in
-  /// `features/settings/domain/settings_clamps.dart` — pure Dart, pure
-  /// functions, each with the prototype's own `min`/`max` beside it — and the
-  /// **star count's** lives in `core/domain/entities/user_settings.dart`, with
-  /// the field it bounds, because the sky feature clamps the same number where
-  /// it becomes a cap and a feature may not import another feature.
-  ///
-  /// All eight are applied **here** and nowhere else, for the reason above: a
+  /// The seven clamps live in `features/settings/domain/settings_clamps.dart` —
+  /// pure Dart, pure functions, each with the prototype's own `min`/`max` beside
+  /// it — and are applied **here** and nowhere else, for the reason above: a
   /// second boundary is a second table, and a value could then be legal on one
   /// side of it and not the other.
   ///
@@ -507,8 +455,6 @@ class SettingsCubit extends Cubit<SettingsState> {
     glow: clampGlow(settings.glow),
     touchGlow: clampTouchGlow(settings.touchGlow),
     hue: clampHue(settings.hue),
-    starCount: clampStarCount(settings.starCount),
-    starBrightness: clampStarBrightness(settings.starBrightness),
     focusDelaySec: clampFocusDelaySec(settings.focusDelaySec),
     selahLengthSec: clampSelahLengthSec(settings.selahLengthSec),
   );

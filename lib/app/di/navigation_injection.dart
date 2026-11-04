@@ -2,9 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/app/router/app_router.dart';
 import 'package:evangelion/app/settings_handle.dart';
-import 'package:evangelion/app/sky_scope.dart';
 import 'package:evangelion/core/domain/repositories/cheer_repository.dart';
-import 'package:evangelion/core/domain/repositories/sky_repository.dart';
 import 'package:evangelion/core/navigation/auth_status.dart';
 import 'package:evangelion/core/navigation/role_access.dart';
 import 'package:evangelion/features/auth/domain/usecases/get_current_session.dart';
@@ -19,7 +17,6 @@ import 'package:evangelion/features/home/domain/usecases/load_today_reading.dart
 import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
 import 'package:evangelion/features/journey/domain/medal_repository.dart';
 import 'package:evangelion/features/journey/domain/usecases/get_journey_reader_session.dart';
-import 'package:evangelion/features/journey/domain/usecases/load_journey_sky_count.dart';
 import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_history.dart';
 import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_summary.dart';
 import 'package:evangelion/features/journey/presentation/bloc/journey_cubit.dart';
@@ -42,7 +39,6 @@ import 'package:evangelion/features/servant/presentation/cubit/servant_report_cu
 import 'package:evangelion/features/settings/domain/usecases/get_settings.dart';
 import 'package:evangelion/features/settings/domain/usecases/update_settings.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:evangelion/features/sky/presentation/cubit/sky_cubit.dart';
 
 /// The **Flutter half** of the object graph: the auth seam and the router.
 ///
@@ -236,7 +232,6 @@ void configureNavigation() {
     getReaderSession: getIt<GetJourneyReaderSession>(),
     loadStreakSummary: getIt<LoadJourneyStreakSummary>(),
     loadStreakHistory: getIt<LoadJourneyStreakHistory>(),
-    loadSkyCount: getIt<LoadJourneySkyCount>(),
     medalRepository: getIt<MedalRepository>(),
   );
 
@@ -274,56 +269,8 @@ void configureNavigation() {
     write: settingsCubit.apply,
   );
 
-  // **Built here, not resolved from the locator** — and this is the **seventh**
-  // time a `Cubit`/`Bloc` has hit the wall `SettingsModule`'s own doc predicted
-  // before this phase existed. `SkyCubit extends Cubit`, so the mechanism is the
-  // other six sections' verbatim: `package:bloc/bloc.dart` is unavailable because
-  // `bloc` is a transitive dependency §8.4 will not promote, and
-  // `package:flutter_bloc/flutter_bloc.dart` re-exports Flutter's widget layer.
-  //
-  // The repository *is* generated (`SkyModule.skyRepository`, typed as the port),
-  // so this is the hand-written half depending on the generated one — which is
-  // what makes the two `sky_module.dart` registrations reachable rather than
-  // decorative. There are no sky use cases: the cubit drives the port directly,
-  // because the port's four arms already are the feature's whole behaviour.
-  //
-  // `registerSingleton`, for the reader-visible reason `SkyCubit`'s own doc
-  // states: a second instance would be a second sky, and `/reading` lighting a
-  // verse through one while `journey` counted the other would show a reader a
-  // star that is not there.
-  //
-  // **AND IT GETS THE **SAME** CAP READER THE ADAPTER GOT.** The sky's cap is
-  // the reader's choice — `UserSettings.starCount`, the prototype's `starCap`
-  // (`eva/redesign.html:1131`) — and two writers that enforce it may not import
-  // each other: this cubit is presentation and the adapter is data, and the
-  // dependency direction is strictly inward. So the composition root hands each
-  // of them a reader over the same handle, and neither holds a cap of its own.
-  // **Two writers asking one reader cannot disagree about the number**, which
-  // is the whole argument of `features/sky/domain/sky_star_cap.dart`.
-  //
-  // The lookup is inside the closure because the handle is registered *below*:
-  // a lookup at construction would throw for a type that is about to exist.
-  final SkyCubit skyCubit = SkyCubit(
-    repository: getIt<SkyRepository>(),
-    capReader: () => getIt<SettingsHandle>().settings.starCount,
-  );
-
-  // **The sky's seam, built from `SkyCubit` two lines below and for the same reason
-  // `settings_handle.dart` gives**: `/reading` lights a star per verse it scrolls
-  // past (`eva/redesign.html:1211-1219`), and it may not name `features/sky/` —
-  // AGENT_CONTEXT §3, Gate 2. `SkyHandle` holds the two closures and knows no
-  // feature, so this is the whole of the wiring.
-  //
-  // **And it is a singleton for the same reader-visible reason as the settings
-  // handle**: a second instance would be a second sky, so the star a reader lit on
-  // `/reading` would vanish the moment another screen resolved a different handle.
-  final SkyHandle skyHandle = SkyHandle(
-    entriesReader: () => skyCubit.state.entries,
-    recordEntry: skyCubit.record,
-  );
-
-  // **Built here, not resolved from the locator** — and this is the **eighth**,
-  // **ninth** and **tenth** time a `Cubit` has hit the wall the sections above
+  // **Built here, not resolved from the locator** — and this is the **seventh**,
+  // **eighth** and **ninth** time a `Cubit` has hit the wall the sections above
   // spend a paragraph each on. `ServantReportCubit`, `ScheduleReadingCubit` and
   // `QuestionAuthoringCubit` all extend `Cubit`, so the mechanism is verbatim:
   // `package:bloc/bloc.dart` is unavailable because `bloc` is a transitive
@@ -368,8 +315,6 @@ void configureNavigation() {
     ..registerSingleton<JourneyCubit>(journeyCubit)
     ..registerSingleton<QuizBloc>(quizBloc)
     ..registerSingleton<SettingsCubit>(settingsCubit)
-    ..registerSingleton<SkyCubit>(skyCubit)
-    ..registerSingleton<SkyHandle>(skyHandle)
     ..registerSingleton<SettingsHandle>(settingsHandle)
     ..registerSingleton<ServantReportCubit>(servantReportCubit)
     ..registerSingleton<ScheduleReadingCubit>(scheduleReadingCubit)

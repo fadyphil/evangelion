@@ -11,8 +11,6 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/app_theme_mode.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/core/domain/repositories/settings_repository.dart';
 import 'package:evangelion/features/settings/data/datasources/settings_local_data_source.dart';
@@ -490,7 +488,7 @@ void main() {
     }
   });
 
-  group('the eight RANGED writers clamp on the way in', () {
+  group('the six RANGED writers clamp on the way in', () {
     for (final _RangedWriter ranged in _rangedWriters) {
       test(
         '${ranged.name} pulls an out-of-range value into its table',
@@ -634,7 +632,7 @@ void main() {
       }
     });
 
-    test('and the DISK holds the same twenty-nine fields', () async {
+    test('and the DISK holds the same twenty-two fields', () async {
       harness = settingsHarness(loadImmediately: false);
       await harness.store.write(_resetSeed);
       await harness.cubit.load();
@@ -671,7 +669,7 @@ void main() {
       );
     });
 
-    test('and it is ONE emit and ONE write, not twenty-three', () async {
+    test('and it is ONE emit and ONE write, not sixteen', () async {
       harness = settingsHarness(loadImmediately: false);
       await harness.store.write(_resetSeed);
 
@@ -697,14 +695,13 @@ void main() {
         seen,
         hasLength(1),
         reason:
-            'one `apply` emits once. Twenty-three would emit twenty-three times, and '
+            'one `apply` emits once. Sixteen would emit sixteen times, and '
             '`app.dart` rebuilds the whole app on every settings emit',
       );
       expect(
         counting.saves,
         1,
-        reason:
-            'and it writes once. Twenty-three would write twenty-three times.',
+        reason: 'and it writes once. Sixteen would write sixteen times.',
       );
     });
   });
@@ -925,48 +922,6 @@ final List<_Writer> _writers = <_Writer>[
     expected: true,
   ),
   _Writer(
-    name: 'setStarsOn',
-    write: (SettingsCubit c) => c.setStarsOn(on: false),
-    read: (UserSettings s) => s.starsOn,
-    expected: false,
-  ),
-  _Writer(
-    name: 'setConstellationsOn',
-    write: (SettingsCubit c) => c.setConstellationsOn(on: false),
-    read: (UserSettings s) => s.constellationsOn,
-    expected: false,
-  ),
-  _Writer(
-    name: 'setStarCount',
-    write: (SettingsCubit c) => c.setStarCount(20),
-    read: (UserSettings s) => s.starCount,
-    expected: 20,
-  ),
-  _Writer(
-    name: 'setStarBrightness',
-    write: (SettingsCubit c) => c.setStarBrightness(130),
-    read: (UserSettings s) => s.starBrightness,
-    expected: 130,
-  ),
-  _Writer(
-    name: 'setStarShape',
-    write: (SettingsCubit c) => c.setStarShape(SkyStarShape.star),
-    read: (UserSettings s) => s.starShape,
-    expected: SkyStarShape.star,
-  ),
-  _Writer(
-    name: 'setStarField',
-    write: (SettingsCubit c) => c.setStarField(SkyStarField.full),
-    read: (UserSettings s) => s.starField,
-    expected: SkyStarField.full,
-  ),
-  _Writer(
-    name: 'setTwinkle',
-    write: (SettingsCubit c) => c.setTwinkle(twinkling: false),
-    read: (UserSettings s) => s.twinkle,
-    expected: false,
-  ),
-  _Writer(
     name: 'setFocusDelaySec',
     write: (SettingsCubit c) => c.setFocusDelaySec(9),
     read: (UserSettings s) => s.focusDelaySec,
@@ -1010,7 +965,7 @@ final List<_Writer> _writers = <_Writer>[
   ),
 ];
 
-/// The eight ranged writers and the prototype's table each one lands in.
+/// The six ranged writers and the prototype's table each one lands in.
 final List<_RangedWriter> _rangedWriters = <_RangedWriter>[
   _RangedWriter(
     name: 'setReach',
@@ -1045,22 +1000,6 @@ final List<_RangedWriter> _rangedWriters = <_RangedWriter>[
     read: (UserSettings s) => s.hue,
   ),
   _RangedWriter(
-    name: 'setStarCount',
-    low: (SettingsCubit c) => c.setStarCount(-1),
-    high: (SettingsCubit c) => c.setStarCount(999),
-    min: kStarCountMin,
-    max: kStarCountMax,
-    read: (UserSettings s) => s.starCount,
-  ),
-  _RangedWriter(
-    name: 'setStarBrightness',
-    low: (SettingsCubit c) => c.setStarBrightness(0),
-    high: (SettingsCubit c) => c.setStarBrightness(999),
-    min: kStarBrightnessMin,
-    max: kStarBrightnessMax,
-    read: (UserSettings s) => s.starBrightness,
-  ),
-  _RangedWriter(
     name: 'setFocusDelaySec',
     low: (SettingsCubit c) => c.setFocusDelaySec(0),
     high: (SettingsCubit c) => c.setFocusDelaySec(99),
@@ -1086,7 +1025,7 @@ final List<_RangedWriter> _rangedWriters = <_RangedWriter>[
 /// question about the clamp: a value the clamp would move could not tell a reset
 /// from a clamp.
 const UserSettings _resetSeed = UserSettings(
-  // ## D9.1 — the twenty-three the prototype's handler resets.
+  // ## D9.1 — the sixteen the prototype's handler resets.
   shaderEnabled: false,
   reach: 60,
   glow: 110,
@@ -1096,13 +1035,6 @@ const UserSettings _resetSeed = UserSettings(
   rayCombing: false,
   whiteCores: false,
   dotVeil: true,
-  starsOn: false,
-  constellationsOn: false,
-  starCount: 10,
-  starBrightness: 120,
-  starShape: SkyStarShape.diamond,
-  starField: SkyStarField.full,
-  twinkle: false,
   focusDelaySec: 9,
   selahLengthSec: 30,
   breathGuide: false,
@@ -1119,13 +1051,13 @@ const UserSettings _resetSeed = UserSettings(
   haptics: false,
 );
 
-/// The twenty-three fields the prototype's `resetLight` resets, and the literal
+/// The sixteen fields the prototype's `resetLight` resets, and the literal
 /// each one must land on.
 ///
 /// ## AND WHY THERE IS **NO** SINGLE `UserSettings` LITERAL FOR THE EXPECTED RECORD
 ///
 /// `avoid_redundant_argument_values` refuses a `UserSettings(...)` whose arguments
-/// equal the declared defaults — and every one of the twenty-three reset literals
+/// equal the declared defaults — and every one of the sixteen reset literals
 /// **is** a declared default. So the expected record cannot be written as a
 /// constructor call, and the two ways around it are both bad:
 ///
@@ -1135,8 +1067,8 @@ const UserSettings _resetSeed = UserSettings(
 ///   differ and the test could not fail".
 /// * a `copyWith` over the defaults — the same vacuity by another route.
 ///
-/// So the expectation is **the table**, twenty-three rows and six rows, each naming
-/// its field so a failure names the field that moved. Between them the twenty-nine
+/// So the expectation is **the table**, sixteen rows and six rows, each naming
+/// its field so a failure names the field that moved. Between them the twenty-two
 /// rows cover every field of the record, and the "the disk holds the same record"
 /// test closes the loop on the store.
 final List<_ResetCase> _resetCases = <_ResetCase>[
@@ -1188,48 +1120,6 @@ final List<_ResetCase> _resetCases = <_ResetCase>[
     (UserSettings s) => s.dotVeil,
     false,
     'eva/redesign.html:1509',
-  ),
-  _ResetCase(
-    'starsOn',
-    (UserSettings s) => s.starsOn,
-    true,
-    'eva/redesign.html:1510',
-  ),
-  _ResetCase(
-    'constellationsOn',
-    (UserSettings s) => s.constellationsOn,
-    true,
-    'eva/redesign.html:1511',
-  ),
-  _ResetCase(
-    'starCount',
-    (UserSettings s) => s.starCount,
-    44,
-    'eva/redesign.html:1512',
-  ),
-  _ResetCase(
-    'starBrightness',
-    (UserSettings s) => s.starBrightness,
-    100,
-    'eva/redesign.html:1513',
-  ),
-  _ResetCase(
-    'starShape',
-    (UserSettings s) => s.starShape,
-    SkyStarShape.dot,
-    'eva/redesign.html:1514',
-  ),
-  _ResetCase(
-    'starField',
-    (UserSettings s) => s.starField,
-    SkyStarField.crown,
-    'eva/redesign.html:1515',
-  ),
-  _ResetCase(
-    'twinkle',
-    (UserSettings s) => s.twinkle,
-    true,
-    'eva/redesign.html:1516',
   ),
   _ResetCase(
     'focusDelaySec',
@@ -1312,7 +1202,7 @@ final List<_ResetCase> _untouchedCases = <_ResetCase>[
 
 /// A repository that counts its writes.
 ///
-/// **The count is the assertion the brief's "one write, not twenty-three" needs**,
+/// **The count is the assertion the brief's "one write, not sixteen" needs**,
 /// and a `Future` returned by a spy would not have been: the number of writes is
 /// what has to be observed, not the number of emissions.
 final class _CountingRepository implements SettingsRepository {

@@ -1,82 +1,10 @@
-/// The journey's **re-entry** — what happens when the reader comes back to
-/// `/journey` from a screen that was pushed over it.
-///
-/// ## WHY THIS FILE IS ITS OWN, AND NOT A GROUP IN `journey_page_test.dart`
-///
-/// Because a re-entry **is a navigation event**: it needs a real router, a
-/// real push and a real pop, and the file that owns the page's own behaviour
-/// is being written by another agent in this same task. This file is the
-/// home for the one claim that needs a push and a pop and nothing else.
-///
-/// ## AND WHAT THE CLAIM IS
-///
-/// `/` re-reads on re-entry for the reason `home_page.dart` states: "the
-/// reader finishes a reflection on `/quiz`, comes back, and the chip and the
-/// cards still show first-landing values." The journey has the same shape of
-/// hazard — the reader goes off to the workshop, the server's answer changes
-/// while they are away, and the journey comes back showing the numbers it
-/// had.
-///
-/// **The trigger is the RETURN, and not the request.** A screen that is
-/// covered is not stale in any way a reader can see; it is stale the moment it
-/// is uncovered again. So the assertion below is a pair: nothing is re-read
-/// while the journey is covered, and everything is re-read when it comes back.
-///
-/// ## AND THE DESTINATION IS THE **WORKSHOP**, NOT THE BOARD
-///
-/// The board used to be the screen that covered the journey, and it is a
-/// **tab** now — a sibling of the journey inside the same `IndexedStack`, so
-/// moving to it covers nothing and produces no return to wait for. **The
-/// workshop is a root route pushed OVER the shell**, so it covers the journey
-/// and the dock with it, and popping it uncovers the shell again.
-///
-/// **And the trigger is the SHELL's route data, not the journey's own.** A tab
-/// is never popped, so the journey tab's own route data would never produce a
-/// `didPopNext`; the shell's does, because the shell is the route underneath
-/// the pushed screen. `journey_page.dart`'s `_watchedRouteData` says so.
-///
-/// ## AND THE ANSWER IS **CHANGED WHILE THE JOURNEY IS COVERED**
-///
-/// Which is the only way the re-read can be told apart from a re-read that
-/// happened to be scheduled at the same moment: the fake is re-stubbed in the
-/// gap, so the screen can only show the new number if it asked again.
-///
-/// ## AND THE RE-READ **DOES** HAPPEN — AND IT TOOK **ONE LINE** TO MAKE IT
-///
-/// **The two tests in this file are GREEN, and the reason they are green is
-/// worth recording, because the defect was invisible.** The journey's own
-/// trigger is right — it subscribes under the **shell's** route data, and the
-/// shell is what the observer hands `didPopNext` to when the screen pushed
-/// over it is popped.
-///
-/// **The observer it subscribed to was the WRONG ONE.** `AppRouter.config()`'s
-/// `navigatorObservers` builder is a **builder**, and auto_route calls it
-/// **twice**: once by `AutoRouterDelegate` for the root navigator, and once by
-/// the dock shell's `AutoTabsRouter` for the list it **inherits**. Each call
-/// built a **new** `AutoRouteObserver`, so the root navigator watched one
-/// instance and the shell's children watched another — and a page inside the
-/// shell subscribed to the shell's.
-///
-/// **So the root navigator's pop never reached the page underneath it, and
-/// nothing was red.** The fix is one line in `lib/app/router/app_router.dart`:
-/// the observer is **one object, built once**, and every call to the builder
-/// hands back that object. `home_page.dart` had the same defect, and the
-/// home's own re-read — recorded decision 41, and the reason
-/// `home_navigation_test.dart` has a whole group for it — was inert for the
-/// same reason.
-///
-/// **The history of the defect belongs here, and the assertion belongs in the
-/// test below.** A `reason:` string is what a developer reads when the test
-/// fails, and a string that says "this does not happen" while the test is
-/// green sends them hunting for a defect that was fixed a phase ago.
 library;
 
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:evangelion/app/router/app_router.dart';
-// The generated `*Route` names, reached the same way `app_router.dart` reaches
-// them: through the generated library.
+
 import 'package:evangelion/app/router/app_router.gr.dart';
 import 'package:evangelion/core/common/result.dart';
 import 'package:evangelion/core/domain/entities/streak_summary.dart';
@@ -88,12 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/app_harness.dart';
 import 'journey_harness.dart';
 
-/// The journey's own subtree.
-///
-/// **Scoped on purpose.** The journey is a tab of the dock shell, and the
-/// shell's chrome stands beside it — the dock's five labels, among them a
-/// "Journey" of their own. An unscoped finder would be about the screen and
-/// the shell at once.
 Finder _onJourney(Finder matching) =>
     find.descendant(of: find.byType(JourneyPage), matching: matching);
 
@@ -104,21 +26,14 @@ void main() {
     final JourneyHarness harness = journeyHarness();
     final AppRouter router = await pumpJourney(tester, harness);
 
-    // **The first landing.** Every read is asked once, and the hero number is
-    // the fixture's 41.
     expect(harness.streaks.summaryCalls, 1);
     expect(harness.streaks.historyCalls, 1);
-    expect(harness.sky.countCalls, 1);
     expect(_onJourney(find.text('41')), findsOneWidget);
 
-    // The reader goes off to the workshop — the one destination that **covers**
-    // the journey, because it is pushed over the shell.
     unawaited(router.pushPath(AppRoutes.settings));
     await pumpUntilFound(tester, find.byType(SettingsPage));
     await settleJourney(tester);
 
-    // **Covered, and nothing was re-read.** The request is not the trigger; the
-    // *return* is.
     expect(
       harness.streaks.summaryCalls,
       1,
@@ -128,11 +43,7 @@ void main() {
           'nobody is waiting for',
     );
     expect(harness.streaks.historyCalls, 1);
-    expect(harness.sky.countCalls, 1);
 
-    // **What happened while the reader was away.** The streak moved, and the
-    // fake is re-stubbed **while the journey is covered** — which is the whole
-    // point. The journey can only show 7 if it asked again on the way back.
     harness.streaks.summaryAnswer = Result<StreakSummary>.of(
       const StreakSummary(
         currentStreak: 7,
@@ -146,16 +57,10 @@ void main() {
       ),
     );
 
-    // And back again. The pop uncovers the **shell**, and the shell's
-    // subscribers — the journey among them — are told so.
     router.pop();
     await pumpUntilGone(tester, find.byType(SettingsPage));
     await settleJourney(tester);
 
-    // **Every read, and not only the one that changed.** A re-read that
-    // refreshed three of the four would leave the reader with a screen that is
-    // partly new and partly stale — the argument `JourneyCubit.retry`'s doc
-    // gives.
     expect(
       harness.streaks.summaryCalls,
       2,
@@ -166,12 +71,8 @@ void main() {
           'See the file doc.',
     );
     expect(harness.streaks.historyCalls, 2);
-    expect(harness.sky.countCalls, 2);
     expect(harness.medals.calls, 2);
 
-    // **And the screen shows the NEW answer**, which is the only way the
-    // re-read can be told apart from a re-read that happened to be scheduled
-    // at the same moment.
     expect(
       _onJourney(find.text('7')),
       findsOneWidget,
@@ -187,10 +88,6 @@ void main() {
   testWidgets('and the re-read is the journey\'s own, not a second journey', (
     WidgetTester tester,
   ) async {
-    // The cubit is a **singleton** (`navigation_injection.dart`), so a second
-    // page would be a second reader — and the re-read must be the same
-    // cubit's, or the screen would show the figures of a journey that is not
-    // on the stack.
     final JourneyHarness harness = journeyHarness();
     final AppRouter router = await pumpJourney(tester, harness);
 
@@ -202,9 +99,6 @@ void main() {
     await pumpUntilGone(tester, find.byType(SettingsPage));
     await settleJourney(tester);
 
-    // **One journey on the stack, and it is this one.** The journey is a **tab**
-    // of the shell, so the root stack carries the shell — and the journey's
-    // page is the shell's third tab, not a route of its own.
     expect(find.byType(JourneyPage), findsOneWidget);
     expect(
       router.stack.map((AutoRoutePage<Object?> page) => page.name),

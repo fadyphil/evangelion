@@ -467,11 +467,10 @@ class _LeaderboardRowTileState extends State<LeaderboardRowTile>
 ///
 /// ## AND WHY THE FLARE IS **ROW-LOCAL AND TRANSIENT** HERE
 ///
-/// `SkyEntry` is **verse-keyed**: it names a book and a verse, and `/communion` has
-/// no verse. The prototype's sky is a decoration that happens to be on the same
-/// screen; putting a board's cheer into it would mean inventing a verse key for a
-/// witness. So the flare is painted **in the row** and fades away, and the only
-/// evidence that survives the toast is the **persistent gold ring** on the orb.
+/// The prototype's flare is a decoration on a sky that draws verses; `/communion`
+/// has no verse to key it to. So the flare is painted **in the row** and fades
+/// away, and the only evidence that survives the toast is the **persistent gold
+/// ring** on the orb.
 ///
 /// The prototype's aurora spike (`V.spike=.35`, `:1124`) is **not** ported: this app
 /// has no per-screen ambient machinery, and a board that spiked the whole shell's

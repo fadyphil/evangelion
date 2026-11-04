@@ -481,30 +481,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsDotVeil => 'حجاب النقاط';
 
   @override
-  String get settingsSkyGroup => 'السماء الشاهدة';
-
-  @override
-  String get settingsStars => 'النجوم';
-
-  @override
-  String get settingsConstellations => 'الأبراج';
-
-  @override
-  String get settingsStarCount => 'عدد النجوم';
-
-  @override
-  String get settingsStarBrightness => 'سطوع النجوم';
-
-  @override
-  String get settingsStarShape => 'شكل النجوم';
-
-  @override
-  String get settingsStarField => 'موضع النجوم';
-
-  @override
-  String get settingsTwinkle => 'وميض';
-
-  @override
   String get settingsRitualGroup => 'التركيز والطقس';
 
   @override
@@ -608,9 +584,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readingListen => 'استمع';
 
   @override
-  String get readingSky => 'سماء';
-
-  @override
   String get readingBookmarkOn => 'تم الحفظ';
 
   @override
@@ -633,15 +606,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get journeyRingAccuracy => 'دقة';
-
-  @override
-  String get journeySky => 'سماء';
-
-  @override
-  String get journeyStarsLit => 'نجوم مضاءة';
-
-  @override
-  String get journeyConstellations => 'أبراج';
 
   @override
   String get journeyMedals => 'الأوسمة';

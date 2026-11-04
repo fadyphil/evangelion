@@ -50,9 +50,8 @@
 /// test with two consumers on both sides of the boundary: the design system
 /// draws the curtain and the domain holds the preference.
 ///
-/// `CurtainShape` is the third of the three enums Task 5.7 moved or created.
-/// The other two, `SkyStarShape` and `SkyStarField`, **moved** out of
-/// `core/design_system/widgets/witness_sky.dart` for the same reason.
+/// `CurtainShape` is the enum Task 5.7 moved into `core/domain/` for that
+/// reason: the design system draws it and the domain holds the preference.
 enum CurtainShape {
   /// The curtain hangs from the top. `eva/redesign.html:655` — `data-s="0"`,
   /// and `:1463` — `['top',…][0]`.

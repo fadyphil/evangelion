@@ -6,7 +6,6 @@ import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/features/journey/domain/journey_rings.dart';
 import 'package:evangelion/features/journey/domain/medal_repository.dart';
 import 'package:evangelion/features/journey/domain/usecases/get_journey_reader_session.dart';
-import 'package:evangelion/features/journey/domain/usecases/load_journey_sky_count.dart';
 import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_history.dart';
 import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -41,8 +40,6 @@ final class JourneyState with _$JourneyState {
     this.session,
     this.summary,
     this.rings,
-    this.constellations = 0,
-    this.starsLit = 0,
     this.shelf,
     this.failure,
   });
@@ -73,19 +70,6 @@ final class JourneyState with _$JourneyState {
   /// and for the three divergences they carry.
   final JourneyRings? rings;
 
-  /// The distinct completed books behind the "constellations" count.
-  ///
-  /// **A proxy**, and the derivation's doc says what it gives up: the prototype
-  /// counts books whose **final verse** was lit (`eva/redesign.html:1132`), and
-  /// this client has no book-completion record.
-  final int constellations;
-
-  /// How many stars are lit in the reader's sky.
-  ///
-  /// **Real** — `SkyRepository.count()`, the port whose own doc already named
-  /// `journey` as the consumer of it.
-  final int starsLit;
-
   /// The reader's medals, or `null` while loading and after a failure.
   final MedalShelf? shelf;
 
@@ -102,12 +86,11 @@ final class JourneyState with _$JourneyState {
 /// has **no events** — every operation is a method parameter, `bloc.add` is not
 /// reachable, and there is no event stream to lose on a route pop.
 class JourneyCubit extends Cubit<JourneyState> {
-  /// Drives the screen over the five reads it needs.
+  /// Drives the screen over the four reads it needs.
   JourneyCubit({
     required this.getReaderSession,
     required this.loadStreakSummary,
     required this.loadStreakHistory,
-    required this.loadSkyCount,
     required this.medalRepository,
   }) : super(const JourneyState());
 
@@ -117,11 +100,8 @@ class JourneyCubit extends Cubit<JourneyState> {
   /// The streak summary, for the hero number.
   final LoadJourneyStreakSummary loadStreakSummary;
 
-  /// The thirty-day history, for the rings and the constellations.
+  /// The thirty-day history, for the rings.
   final LoadJourneyStreakHistory loadStreakHistory;
-
-  /// How many stars are lit, for the sky line.
-  final LoadJourneySkyCount loadSkyCount;
 
   /// The reader's medals, for the strip and the count.
   ///
@@ -154,20 +134,18 @@ class JourneyCubit extends Cubit<JourneyState> {
     final int generation = ++_generation;
     emit(state.copyWith(status: JourneyStatus.loading, failure: null));
 
-    // **All five start together.** The screen is one column of figures, and a
+    // **All four start together.** The screen is one column of figures, and a
     // reader watching it should see it arrive as one thing rather than as a
     // half-drawn column that fills in.
     final Future<Result<AuthSession>> session = getReaderSession();
     final Future<Result<StreakSummary>> summary = loadStreakSummary();
     final Future<Result<List<StreakHistoryEntry>>> history =
         loadStreakHistory();
-    final Future<Result<int>> stars = loadSkyCount();
     final Future<Result<MedalShelf>> medals = medalRepository.shelf();
 
     final Result<AuthSession> sessionResult = await session;
     final Result<StreakSummary> summaryResult = await summary;
     final Result<List<StreakHistoryEntry>> historyResult = await history;
-    final Result<int> starsResult = await stars;
     final Result<MedalShelf> medalsResult = await medals;
 
     // **The stale-response guard.** A load whose generation is not the newest is
@@ -176,8 +154,8 @@ class JourneyCubit extends Cubit<JourneyState> {
 
     // **The first failure, in a stated order, is the screen's failure.** The
     // order is the order the figures appear in the prototype's column
-    // (`eva/redesign.html:589` the hero, `:592-594` the rings, `:596` the sky,
-    // `:597-603` the medals), so the message a reader sees names the topmost
+    // (`eva/redesign.html:589` the hero, `:592-594` the rings, `:597-603` the
+    // medals), so the message a reader sees names the topmost
     // thing that could not be drawn.
     //
     // **The session is NOT in that list**, and the reason is in the state: it is
@@ -186,7 +164,6 @@ class JourneyCubit extends Cubit<JourneyState> {
     final Failure? failure =
         _failure(summaryResult) ??
         _failure(historyResult) ??
-        _failure(starsResult) ??
         _failure(medalsResult);
     if (failure != null) {
       emit(state.copyWith(status: JourneyStatus.failed, failure: failure));
@@ -210,8 +187,6 @@ class JourneyCubit extends Cubit<JourneyState> {
           (StreakSummary value) => value,
         ),
         rings: deriveJourneyRings(rows),
-        constellations: countCompletedBooks(rows),
-        starsLit: starsResult.fold((Failure _) => 0, (int value) => value),
         shelf: medalsResult.fold(
           (Failure _) => null,
           (MedalShelf value) => value,
@@ -224,7 +199,7 @@ class JourneyCubit extends Cubit<JourneyState> {
   /// Reads everything again.
   ///
   /// The retry control's whole job, and it re-requests **everything** rather
-  /// than the one thing that failed: the four content reads are cheap, the
+  /// than the one thing that failed: the three content reads are cheap, the
   /// screen is one column, and a retry that fixed three of four would leave a
   /// reader with a screen that is partly new and partly stale.
   Future<void> retry() => load();

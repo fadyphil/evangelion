@@ -19,7 +19,6 @@ import '../../core/domain/repositories/cheer_repository.dart' as _i344;
 import '../../core/domain/repositories/leaderboard_repository.dart' as _i307;
 import '../../core/domain/repositories/reading_repository.dart' as _i499;
 import '../../core/domain/repositories/settings_repository.dart' as _i896;
-import '../../core/domain/repositories/sky_repository.dart' as _i946;
 import '../../core/domain/repositories/streak_repository.dart' as _i682;
 import '../../core/navigation/role_access.dart' as _i10;
 import '../../core/network/api_error_mapper.dart' as _i998;
@@ -42,8 +41,6 @@ import '../../features/journey/data/datasources/medal_local_data_source.dart'
 import '../../features/journey/domain/medal_repository.dart' as _i988;
 import '../../features/journey/domain/usecases/get_journey_reader_session.dart'
     as _i900;
-import '../../features/journey/domain/usecases/load_journey_sky_count.dart'
-    as _i592;
 import '../../features/journey/domain/usecases/load_journey_streak_history.dart'
     as _i915;
 import '../../features/journey/domain/usecases/load_journey_streak_summary.dart'
@@ -81,8 +78,6 @@ import '../../features/settings/data/datasources/settings_local_data_source.dart
     as _i599;
 import '../../features/settings/domain/usecases/get_settings.dart' as _i558;
 import '../../features/settings/domain/usecases/update_settings.dart' as _i986;
-import '../../features/sky/data/datasources/sky_local_data_source.dart'
-    as _i156;
 import 'modules/auth_module.dart' as _i4;
 import 'modules/core_module.dart' as _i134;
 import 'modules/home_module.dart' as _i443;
@@ -92,7 +87,6 @@ import 'modules/quiz_module.dart' as _i697;
 import 'modules/reading_module.dart' as _i768;
 import 'modules/servant_module.dart' as _i885;
 import 'modules/settings_module.dart' as _i145;
-import 'modules/sky_module.dart' as _i696;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -110,7 +104,6 @@ extension GetItInjectableX on _i174.GetIt {
     final readingModule = _$ReadingModule();
     final servantModule = _$ServantModule();
     final settingsModule = _$SettingsModule();
-    final skyModule = _$SkyModule();
     gh.lazySingleton<_i852.AuthLocalDataSource>(
       () => authModule.authLocalDataSource,
     );
@@ -165,9 +158,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i915.LoadJourneyStreakHistory>(
       () => journeyModule.loadJourneyStreakHistory,
     );
-    gh.lazySingleton<_i592.LoadJourneySkyCount>(
-      () => journeyModule.loadJourneySkyCount,
-    );
     gh.lazySingleton<_i988.MedalRepository>(
       () => journeyModule.medalRepository,
     );
@@ -221,10 +211,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i558.GetSettings>(() => settingsModule.getSettings);
     gh.lazySingleton<_i986.UpdateSettings>(() => settingsModule.updateSettings);
-    gh.lazySingleton<_i156.SkyLocalDataSource>(
-      () => skyModule.skyLocalDataSource,
-    );
-    gh.lazySingleton<_i946.SkyRepository>(() => skyModule.skyRepository);
     gh.lazySingleton<String>(
       () => coreModule.apiBaseUrl,
       instanceName: 'apiBaseUrl',
@@ -262,5 +248,3 @@ class _$ReadingModule extends _i768.ReadingModule {}
 class _$ServantModule extends _i885.ServantModule {}
 
 class _$SettingsModule extends _i145.SettingsModule {}
-
-class _$SkyModule extends _i696.SkyModule {}

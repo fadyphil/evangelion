@@ -111,13 +111,12 @@ bool _sameMedals(List<Medal> a, List<Medal> b) {
 /// modelled on (`lib/features/home/domain/library_catalogue_repository.dart:21-28`):
 /// "§3's placement test is **two or more consumers**, and this has one: `/`
 /// renders the carousel (`redesign.html:536`) and nothing else reads a
-/// catalogue today. `core/domain/repositories/` holds the seven ports whose
-/// readers are spread across features — `sky_repository.dart` states its own
-/// three-consumer table as the reason — and an eighth port there for a
+/// catalogue today. `core/domain/repositories/` holds the six ports whose
+/// readers are spread across features, and a seventh port there for a
 /// one-consumer fiction would put a document in the shared kernel about a
 /// screen's stub."
 ///
-/// **The medal shelf is that eighth port's exact case**, and the catalogue is
+/// **The medal shelf is that seventh port's exact case**, and the catalogue is
 /// the precedent rather than an assumption: it earned its place in
 /// `features/home/` by this very argument, and when ADR-0022's second consumer
 /// arrived for it the answer was still "not yet" — the promotion is `git mv`

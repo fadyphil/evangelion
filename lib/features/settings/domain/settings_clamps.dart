@@ -1,22 +1,5 @@
-/// The **seven** ranges the Workshop's ranged preferences own, and the clamp each
+/// The **six** ranges the Workshop's ranged preferences own, and the clamp each
 /// one applies.
-///
-/// ## AND WHY ONE OF THE EIGHT IS **NOT** HERE
-///
-/// The eighth — the **star count**'s — is in
-/// `core/domain/entities/user_settings.dart`, as `kStarCountMin`,
-/// `kStarCountMax` and `clampStarCount`. **That is §3's placement test and not a
-/// preference**: the other seven are used by **one** feature (this one), and the
-/// star count's range is used by **two** — this feature clamps it on the way in
-/// and out, and the **sky** feature clamps the same number where it becomes a
-/// cap. A feature may not import another feature (Gate 2) and `core/domain/` may
-/// not name a feature, so the only home both may reach is the shared kernel —
-/// and the field the range belongs to is there too.
-///
-/// **Two spellings of `0` and `60` in two features is the "two implementations
-/// of one number" drift this repository rejects wherever it finds it.** The
-/// asymmetry — seven here, one there — is the rule's answer, and it is stated
-/// here so a reader does not read the missing eighth as an oversight.
 ///
 /// ## WHY THEY ARE **PURE FUNCTIONS** IN **PURE DART**
 ///
@@ -25,14 +8,12 @@
 /// widget file is a table `/reading` cannot reach. So each clamp is a top-level
 /// function here, in `features/settings/domain/`, which Gate 1 holds Flutter-free.
 ///
-/// The placement is `features/sky/domain/sky_star_cap.dart`'s, and for its reason:
-/// that file holds the sky's cap because **two writers need one number** and the
-/// dependency direction is strictly inward, so neither may import it from the other.
-/// This file holds the seven ranges for the same reason — the cubit needs them, and
-/// so does the design system's `EvaRangeSlider`, which takes a `min` and a `max` and
-/// would otherwise restate the range in a widget file. **AGENT_CONTEXT §3's
-/// "this feature's own use cases only" is widened here by a recorded precedent, not
-/// by a preference.**
+/// This file holds the six ranges because **two callers need one number** and the
+/// dependency direction is strictly inward, so neither may import it from the other:
+/// the cubit needs them, and so does the design system's `EvaRangeSlider`, which
+/// takes a `min` and a `max` and would otherwise restate the range in a widget
+/// file. **AGENT_CONTEXT §3's "this feature's own use cases only" is widened here
+/// by a recorded precedent, not by a preference.**
 ///
 /// ## AND WHY EACH RANGE'S TWO NUMBERS ARE **NAMED CONSTANTS BESIDE IT**
 ///
@@ -55,11 +36,9 @@
 /// ## AND THE CLAMP IS THE **ONLY** BOUNDARY
 ///
 /// `SettingsCubit._clamp` is the app's single clamp boundary, and it calls these
-/// **seven** — plus the star count's, which is in
-/// `core/domain/entities/user_settings.dart` because the sky feature clamps the same
-/// number and a feature may not import another feature. Nothing else clamps these
-/// values, and nothing else may: a second boundary is a second table, and a value
-/// could then be legal on one side of it and not the other.
+/// **six**. Nothing else clamps these values, and nothing else may: a second
+/// boundary is a second table, and a value could then be legal on one side of it
+/// and not the other.
 library;
 
 import 'package:evangelion/core/common/ranges.dart';
@@ -114,24 +93,6 @@ const int kHueMax = 360;
 /// `eva/redesign.html:661` is the prototype's own `min`/`max`.
 int clampHue(int hue) => hue.clamp(kHueMin, kHueMax);
 
-// **THE STAR COUNT'S RANGE IS NOT HERE.** `kStarCountMin`, `kStarCountMax` and
-// `clampStarCount` live in `core/domain/entities/user_settings.dart`, because
-// the range is used by two features and §3's placement test puts a
-// two-consumer fact in the shared kernel. See the file's doc.
-
-/// The dimmest the stars may be. `eva/redesign.html:670` —
-/// `<input type="range" id="setStarBright" min="30" max="150" value="100">`.
-const int kStarBrightnessMin = 30;
-
-/// The brightest the stars may be. `eva/redesign.html:670`.
-const int kStarBrightnessMax = 150;
-
-/// Clamps [brightness] into `kStarBrightnessMin…kStarBrightnessMax`.
-///
-/// `eva/redesign.html:670` is the prototype's own `min`/`max`.
-int clampStarBrightness(int brightness) =>
-    brightness.clamp(kStarBrightnessMin, kStarBrightnessMax);
-
 /// The shortest focus delay, in seconds. `eva/redesign.html:683` —
 /// `<input type="range" id="setFocusDelay" min="2" max="15" value="4">`.
 const int kFocusDelaySecMin = 2;
@@ -161,7 +122,7 @@ const int kSelahLengthSecStep = 5;
 /// Clamps [seconds] into `kSelahLengthSecMin…kSelahLengthSecMax` **and** onto the
 /// step.
 ///
-/// ## WHY THIS ONE IS **STEPPED** AND THE OTHER SEVEN ARE NOT
+/// ## WHY THIS ONE IS **STEPPED** AND THE OTHER FIVE ARE NOT
 ///
 /// `eva/redesign.html:684` declares `step="5"`, so the prototype's slider can only
 /// ever hold `15, 20, … 120`. A client that stored `63` would hold a value the

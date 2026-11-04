@@ -372,7 +372,7 @@ class _IconActionButtonState extends State<IconActionButton> {
                 // `RenderTransform` scales paint, never layout, so
                 // `quiz_geometry_test.dart`'s rendered 44 and
                 // `reading_geometry_test.dart`'s `.dy` read the same numbers.
-                scale: widget.pilled && _pressed
+                scale: (widget.pilled || true) && _pressed
                     ? IconActionButton.pressedScale
                     : 1,
                 duration: animate ? EvaMotion.base : Duration.zero,

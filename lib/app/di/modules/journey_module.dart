@@ -1,17 +1,15 @@
 import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/core/domain/repositories/auth_repository.dart';
-import 'package:evangelion/core/domain/repositories/sky_repository.dart';
 import 'package:evangelion/core/domain/repositories/streak_repository.dart';
 import 'package:evangelion/features/journey/data/datasources/medal_local_data_source.dart';
 import 'package:evangelion/features/journey/data/repositories/medal_repository_impl.dart';
 import 'package:evangelion/features/journey/domain/medal_repository.dart';
 import 'package:evangelion/features/journey/domain/usecases/get_journey_reader_session.dart';
-import 'package:evangelion/features/journey/domain/usecases/load_journey_sky_count.dart';
 import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_history.dart';
 import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_summary.dart';
 import 'package:injectable/injectable.dart';
 
-/// The reader's journey: the streak, the rings, the sky count and the medals.
+/// The reader's journey: the streak, the rings and the medals.
 ///
 /// ## WHY IT IS A MODULE AND NOT PART OF `CoreModule`
 ///
@@ -40,7 +38,7 @@ abstract class JourneyModule {
   LoadJourneyStreakSummary get loadJourneyStreakSummary =>
       LoadJourneyStreakSummary(getIt<StreakRepository>());
 
-  /// The thirty-day history, for the rings and the constellations.
+  /// The thirty-day history, for the rings.
   ///
   /// The same endpoint's sibling (`GET /streak`), and it is a **separate method**
   /// on the port for §3's ISP row again: a caller that wants one number must not
@@ -48,15 +46,6 @@ abstract class JourneyModule {
   @lazySingleton
   LoadJourneyStreakHistory get loadJourneyStreakHistory =>
       LoadJourneyStreakHistory(getIt<StreakRepository>());
-
-  /// How many stars are lit, for the sky line.
-  ///
-  /// The shared [SkyRepository]'s `count()` — the port's own doc already names
-  /// `journey` as the consumer of it, and the sky is a **local** store, so this
-  /// is the reader's own device and not the server's.
-  @lazySingleton
-  LoadJourneySkyCount get loadJourneySkyCount =>
-      LoadJourneySkyCount(getIt<SkyRepository>());
 
   /// The medals, as ADR-0022 has them: **stubbed**.
   ///

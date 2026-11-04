@@ -20,7 +20,6 @@ import 'package:evangelion/features/journey/presentation/widgets/journey_medals_
 import 'package:evangelion/features/journey/presentation/widgets/journey_orb.dart';
 import 'package:evangelion/features/journey/presentation/widgets/journey_rings_row.dart';
 import 'package:evangelion/features/journey/presentation/widgets/journey_section_labels.dart';
-import 'package:evangelion/features/journey/presentation/widgets/journey_sky_line.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -64,7 +63,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// | `.jrole` (`:588`) | [JourneyRoleLine] — the transcribed role line |
 /// | `.hero-num` (`:589`) + the sub-line (`:590`) | [JourneyHeroNumber] — the real streak and the copy |
 /// | `.rings` (`:591-595`) | [JourneyRingsRow] — three derived rings |
-/// | the sky line (`:596`) | [JourneySkyLine] — the lit stars and the completed books |
 /// | `.car-label` (`:597`) + `.medals` (`:598-603`) | [JourneyMedalsLabel] + [JourneyMedalsStrip] |
 /// | `.car-label` (`:604`) | [JourneyAccountLabel] |
 /// | the four `.srow`s (`:605-608`) | [JourneyAccountRows] |
@@ -76,8 +74,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// | the name (`:587`) | the reader's own session |
 /// | the hero number (`:589`) | `GET /streak/summary`'s `current_streak` |
 /// | the rings (`:592-594`) | derived from `GET /streak`'s history |
-/// | the lit stars (`:596`) | `SkyRepository.count()` |
-/// | the completed books (`:596`) | a **proxy**, derived from the history |
 /// | the medals (`:597-603`) | a **stub** behind a port — ADR-0022's fiction |
 /// | the role line (`:588`) | transcribed copy, and the "level 7" is a literal |
 ///
@@ -421,8 +417,8 @@ class _JourneyBodyState extends State<_JourneyBody> implements AutoRouteAware {
   /// **This arm used to be a spinner**, and the page's own doc calls the re-read
   /// a visible cost. The skeleton does not remove the cost, but it stops the
   /// screen from collapsing to a ring: the orb, the reader's name, the role
-  /// line, the streak's numeral, the three rings, the sky line, the medals
-  /// shelf and the account rows all hold the boxes their answers will fill, at
+  /// line, the streak's numeral, the three rings, the medals shelf and the
+  /// account rows all hold the boxes their answers will fill, at
   /// the constants those widgets publish.
   Widget _skeleton(AppLocalizations strings) => EvaSkeleton(
     label: strings.journeyLoading,
@@ -473,11 +469,6 @@ class _JourneyBodyState extends State<_JourneyBody> implements AutoRouteAware {
               ],
             ],
           ),
-        ),
-        // `JourneySkyLine` — `padding-top: 4px`.
-        const Padding(
-          padding: EdgeInsets.only(top: JourneySkyLine.gapAbove),
-          child: Center(child: EvaBoneLine(width: 148, height: 9)),
         ),
         // `JourneyMedalsLabel` — `margin: 24px 18px 10px`.
         const Padding(
@@ -598,10 +589,6 @@ class _JourneyBodyState extends State<_JourneyBody> implements AutoRouteAware {
               stroke: strokes[2],
             ),
           ],
-        ),
-        JourneySkyLine(
-          stars: state.starsLit,
-          constellations: state.constellations,
         ),
         JourneyMedalsLabel(earned: shelf.earned.length, total: shelf.total),
         // **An empty shelf is an answer, and it gets a sentence.** The strip

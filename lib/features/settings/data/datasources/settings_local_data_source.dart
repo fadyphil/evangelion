@@ -1,8 +1,6 @@
 import 'package:evangelion/core/domain/entities/app_theme_mode.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
-import 'package:evangelion/core/domain/entities/sky_star_field.dart';
-import 'package:evangelion/core/domain/entities/sky_star_shape.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,7 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// 2.5.x ships `SharedPreferencesWithCache`, which is the package's own recommendation
 /// for new code. It is not used here, for one reason worth recording: this app stores
-/// **twenty-nine fields** — the six Phase 9 wrote and the twenty-three Task 5.7
+/// **twenty-two fields** — the six Phase 9 wrote and the sixteen Task 5.7
 /// added — and reads them **once per launch**. The cache exists to avoid a disk read
 /// per access, and there is nothing to amortise — a second layer of invalidation
 /// between the store and the domain entity is a second way for the rendered theme to
@@ -59,44 +57,43 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// is why `SettingsRepository`'s contract reserves [FailureKind] for the *store* being
 /// unreachable rather than for a value inside it.
 ///
-/// ## THE TWENTY-THREE NEW KEYS, AND WHY ADDING THEM NEEDS **NO MIGRATION**
+/// ## THE SIXTEEN NEW KEYS, AND WHY ADDING THEM NEEDS **NO MIGRATION**
 ///
-/// Task 5.7 added twenty-three fields — the Workshop's shader, sky and ritual
+/// Task 5.7 added sixteen fields — the Workshop's shader and ritual
 /// preferences. This store has **no versioning scheme and needs none**, and the
 /// reason is the contract above: **every read answers an unread or untypeable key
 /// with the field's own default.** There is no "this build does not know this key"
 /// state, because there is no "this build knows this key" state either — the key is
 /// asked for and it answers.
 ///
-/// So the twenty-three keys are **purely additive**. A store written by a build that
-/// had none of them reads as twenty-three defaults, and a store written by a build
+/// So the sixteen keys are **purely additive**. A store written by a build that
+/// had none of them reads as sixteen defaults, and a store written by a build
 /// that had all of them reads as itself. There is no third state to migrate
 /// between, and **no migration code exists or is needed**.
 ///
-/// ## THE **FOUR** PREFIXES, AND WHY THE PLAN NAMED THREE
+/// ## THE **THREE** PREFIXES
 ///
 /// | prefix | fields | why |
 /// | --- | --- | --- |
 /// | `eva.shader.*` | 10 | the aurora engine's own group |
-/// | `eva.sky.pref.*` | 7 | **not** a bare `eva.sky.*` — `eva.sky.order` and `eva.sky.entries` are the **star-record store's** keys (`sky_local_data_source.dart`), and a reader poking at the store must be able to tell a preference from a record |
 /// | `eva.ritual.*` | 6 | focus and ritual |
 /// | `eva.communion.*` | 2 | **already here** from Task 5.5 — the communion group's two toggles, and this task adds **no** new communion key |
 ///
-/// The plan named three and the code has four, and the fourth is not an invention:
 /// `eva.communion.veil_witnesses` and `eva.communion.show_podium` were written by
-/// Task 5.5 and are read by this file today.
+/// Task 5.5 and are read by this file today, beside the four ungrouped
+/// `eva.*` keys Phase 9 wrote.
 ///
-/// ## AND **NONE** OF THE TWENTY-THREE HAS AN "ABSENT" DEFAULT
+/// ## AND **NONE** OF THE SIXTEEN HAS AN "ABSENT" DEFAULT
 ///
 /// A new field whose default is "absent" — a `null`, an empty string — would need a
 /// `remove` rather than a write, because a write of `''` would leave a key that says
 /// "this reader chose nothing" in a form no other code writes. **Every one of the
-/// twenty-three is a non-nullable `bool`, `int` or enum**, so plain writes suffice
+/// sixteen is a non-nullable `bool`, `int` or enum**, so plain writes suffice
 /// and the `remove` arm of [write] stays the one the language alone needs.
 ///
 /// ## AND A SAVE WRITES **ONLY THE KEYS THAT CHANGED**
 ///
-/// [write] used to write **all twenty-nine keys on every save**, and
+/// [write] used to write **all twenty-two keys on every save**, and
 /// `shared_preferences_linux` re-encodes the whole map and does a **synchronous
 /// whole-file write** per `setValue`, on the platform thread — which on Linux
 /// desktop is the thread the framework runs on.
@@ -104,9 +101,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The amplification was measured, not guessed. `EvaRangeSlider` reports a new value
 /// on **every pointer update**, its track is 120 px wide with a 15 px thumb, and the
 /// hue slider's range is 0–360 — so **every pixel of a drag changes the value**. One
-/// full drag is therefore up to **105 saves**, and each of them wrote **twenty-nine**
-/// keys: **up to 3,045 whole-file preference writes for one drag**, twenty-eight
-/// hundred and sixteen of which wrote a value that had not changed.
+/// full drag is therefore up to **105 saves**, and each of them wrote **twenty-two**
+/// keys: **up to 2,310 whole-file preference writes for one drag**, and all but the
+/// one key that moved rewrote a value that had not changed.
 ///
 /// So [write] keeps the record it last wrote ([_lastWritten]) and writes only the
 /// keys that differ from it. **The stored state is identical** — the first write is
@@ -163,17 +160,17 @@ final class SettingsLocalDataSource {
   ///
   /// ## WHY IT EXISTS AT ALL
   ///
-  /// Because [write] used to write **all twenty-nine keys on every save**, and
+  /// Because [write] used to write **all twenty-two keys on every save**, and
   /// `shared_preferences_linux` re-encodes the whole map and does a **synchronous
   /// whole-file write** per `setValue`, on the platform thread. One drag of the
   /// Workshop's hue slider is one `apply` per pointer update, so a full drag was
-  /// **up to 105 whole-file writes of 29 keys each** — and **every one of them
-  /// rewrote the twenty-eight keys that had not changed**.
+  /// **up to 105 whole-file writes of 22 keys each** — and **every one of them
+  /// rewrote the twenty-one keys that had not changed**.
   ///
   /// ## AND WHY IT IS SAFE — THE INVARIANT IT KEEPS
   ///
   /// After every **successful** write, the store holds exactly the record this
-  /// field names, for the twenty-nine keys this class owns. The first write
+  /// field names, for the twenty-two keys this class owns. The first write
   /// establishes it (it writes every key), and every later write preserves it (it
   /// writes exactly the keys that differ, and removes the one key that is dropped).
   ///
@@ -193,8 +190,8 @@ final class SettingsLocalDataSource {
   /// and is the reason the returned type is not nullable. A store written by a build
   /// that had fewer fields is half-written, so "is the store empty" is not a question
   /// with one useful answer — **every field is asked for itself** and answers its own
-  /// default, and a store holding three of the twenty-nine keys reads as the other
-  /// twenty-six ones' defaults.
+  /// default, and a store holding three of the twenty-two keys reads as the other
+  /// nineteen ones' defaults.
   ///
   /// ## AND EVERY DEFAULT IS READ FROM **[UserSettings] ITSELF**
   ///
@@ -202,7 +199,7 @@ final class SettingsLocalDataSource {
   /// `defaults.<field>`. A literal written here would be a **second copy** of a
   /// number `user_settings.dart` already owns, and "two writers must not hold two
   /// spellings of one number" is the drift this repository rejects wherever it
-  /// finds it — `sky_star_cap.dart`'s whole argument is about it.
+  /// finds it — `SettingsCubit`'s reset table is that rule's other half.
   ///
   /// **[UserSettings.language] is the one exception**, and it is not an
   /// inconsistency: its default is the *absence* of a value, so its answer is
@@ -233,7 +230,7 @@ final class SettingsLocalDataSource {
       veilWitnesses:
           _boolAt(preferences, kVeilWitnessesKey) ?? defaults.veilWitnesses,
       showPodium: _boolAt(preferences, kShowPodiumKey) ?? defaults.showPodium,
-      // ## THE TWENTY-THREE NEW FIELDS
+      // ## THE SIXTEEN NEW FIELDS
       //
       // **Every one answers its own default, and the default is read from
       // [UserSettings] rather than written here.** The two enum fields go through
@@ -255,24 +252,6 @@ final class SettingsLocalDataSource {
       rayCombing: _boolAt(preferences, kRayCombingKey) ?? defaults.rayCombing,
       whiteCores: _boolAt(preferences, kWhiteCoresKey) ?? defaults.whiteCores,
       dotVeil: _boolAt(preferences, kDotVeilKey) ?? defaults.dotVeil,
-      starsOn: _boolAt(preferences, kStarsOnKey) ?? defaults.starsOn,
-      constellationsOn:
-          _boolAt(preferences, kConstellationsOnKey) ??
-          defaults.constellationsOn,
-      starCount: _intAt(preferences, kStarCountKey) ?? defaults.starCount,
-      starBrightness:
-          _intAt(preferences, kStarBrightnessKey) ?? defaults.starBrightness,
-      starShape:
-          SkyStarShape.fromStored(
-            _stringAt(preferences, kStarShapeKey) ?? '',
-          ) ??
-          defaults.starShape,
-      starField:
-          SkyStarField.fromStored(
-            _stringAt(preferences, kStarFieldKey) ?? '',
-          ) ??
-          defaults.starField,
-      twinkle: _boolAt(preferences, kTwinkleKey) ?? defaults.twinkle,
       focusDelaySec:
           _intAt(preferences, kFocusDelaySecKey) ?? defaults.focusDelaySec,
       selahLengthSec:
@@ -322,15 +301,15 @@ final class SettingsLocalDataSource {
 
   /// Replaces the stored preferences.
   ///
-  /// ## THE **TWENTY-NINE** WRITES, AND WHY **NONE** OF THEM IS A `remove`
+  /// ## THE **TWENTY-TWO** WRITES, AND WHY **NONE** OF THEM IS A `remove`
   ///
-  /// The six older keys and the twenty-three new ones are written the same way:
+  /// The six older keys and the sixteen new ones are written the same way:
   /// a `set*` per field, mirroring [read] field for field. **Only [kLanguageKey] is
   /// removed rather than written**, and that is because its default is *absent* —
   /// "follow the platform" is the absence of a stored value, and writing `''` would
   /// leave a key in a form no other code writes.
   ///
-  /// **None of the twenty-three new fields has an absent default.** Every one is a
+  /// **None of the sixteen new fields has an absent default.** Every one is a
   /// non-nullable `bool`, `int` or enum, so a plain write is the whole of the story
   /// and there is no `remove` arm for them. The class doc says so too, because the
   /// next field added to this store should have to answer the question rather than
@@ -338,7 +317,7 @@ final class SettingsLocalDataSource {
   ///
   /// ## AND **ONLY THE KEYS THAT CHANGED** ARE WRITTEN
   ///
-  /// Every one of the twenty-nine writes below is **conditional**, and the condition
+  /// Every one of the twenty-two writes below is **conditional**, and the condition
   /// is a comparison against the record this data source last wrote — [_lastWritten].
   /// A save that changes one setting performs **one** preference write; a save that
   /// changes nothing performs **none**.
@@ -346,7 +325,7 @@ final class SettingsLocalDataSource {
   /// **The final stored state is identical either way.** The first write is a full
   /// write — there is no base to diff against, so every key is "changed" — and every
   /// later write restores the same invariant: after a successful write, the store
-  /// holds exactly the record it was given, for the twenty-nine keys this class
+  /// holds exactly the record it was given, for the twenty-two keys this class
   /// owns. The proof is a differential test that runs the same sequence of records
   /// through the old unconditional path and through this one and compares the two
   /// resulting preference maps — `test/features/settings/data/
@@ -467,38 +446,6 @@ final class SettingsLocalDataSource {
       if (previous == null || previous.dotVeil != settings.dotVeil) {
         await preferences.setBool(kDotVeilKey, settings.dotVeil);
       }
-      if (previous == null || previous.starsOn != settings.starsOn) {
-        await preferences.setBool(kStarsOnKey, settings.starsOn);
-      }
-      if (previous == null ||
-          previous.constellationsOn != settings.constellationsOn) {
-        await preferences.setBool(
-          kConstellationsOnKey,
-          settings.constellationsOn,
-        );
-      }
-      if (previous == null || previous.starCount != settings.starCount) {
-        await preferences.setInt(kStarCountKey, settings.starCount);
-      }
-      if (previous == null ||
-          previous.starBrightness != settings.starBrightness) {
-        await preferences.setInt(kStarBrightnessKey, settings.starBrightness);
-      }
-      if (previous == null || previous.starShape != settings.starShape) {
-        await preferences.setString(
-          kStarShapeKey,
-          settings.starShape.storedValue,
-        );
-      }
-      if (previous == null || previous.starField != settings.starField) {
-        await preferences.setString(
-          kStarFieldKey,
-          settings.starField.storedValue,
-        );
-      }
-      if (previous == null || previous.twinkle != settings.twinkle) {
-        await preferences.setBool(kTwinkleKey, settings.twinkle);
-      }
       if (previous == null ||
           previous.focusDelaySec != settings.focusDelaySec) {
         await preferences.setInt(kFocusDelaySecKey, settings.focusDelaySec);
@@ -593,18 +540,13 @@ const String kVeilWitnessesKey = 'eva.communion.veil_witnesses';
 const String kShowPodiumKey = 'eva.communion.show_podium';
 
 // ---------------------------------------------------------------------------
-// Task 5.7 — the Workshop's twenty-three new keys.
+// Task 5.7 — the Workshop's sixteen new keys.
 //
 // ## EVERY KEY IS `eva.`-PREFIXED AND **NAMESPACED BY ITS GROUP**
 //
-// The four prefixes are `eva.shader.*` (ten), `eva.sky.pref.*` (seven),
-// `eva.ritual.*` (six) — and the `eva.communion.*` pair above, which Task 5.5
-// wrote and this task adds nothing to.
-//
-// The sub-namespace in `eva.sky.pref.*` is load-bearing: `eva.sky.order` and
-// `eva.sky.entries` are the **star-record store's** keys
-// (`sky_local_data_source.dart`), and a developer poking at the store has to be
-// able to tell a *preference* from a *record*.
+// The three prefixes are `eva.shader.*` (ten), `eva.ritual.*` (six) — and the
+// `eva.communion.*` pair above, which Task 5.5 wrote and this task adds nothing
+// to.
 //
 // ## AND EVERY DEFAULT BELOW IS THE **PROTOTYPE'S LITERAL**
 //
@@ -667,46 +609,6 @@ const String kWhiteCoresKey = 'eva.shader.white';
 ///
 /// `eva.shader.dots` — the Dot veil switch. `eva/redesign.html:665`.
 const String kDotVeilKey = 'eva.shader.dots';
-
-/// The preferences key holding [UserSettings.starsOn].
-///
-/// `eva.sky.pref.stars_on` — the Stars switch. `eva/redesign.html:667`, `checked`.
-const String kStarsOnKey = 'eva.sky.pref.stars_on';
-
-/// The preferences key holding [UserSettings.constellationsOn].
-///
-/// `eva.sky.pref.constellations` — the Constellations switch.
-/// `eva/redesign.html:668`, `checked`.
-const String kConstellationsOnKey = 'eva.sky.pref.constellations';
-
-/// The preferences key holding [UserSettings.starCount].
-///
-/// `eva.sky.pref.count` — the Star count slider. `eva/redesign.html:669`,
-/// `value="44"`.
-const String kStarCountKey = 'eva.sky.pref.count';
-
-/// The preferences key holding [UserSettings.starBrightness].
-///
-/// `eva.sky.pref.brightness` — the Star brightness slider. `eva/redesign.html:670`,
-/// `value="100"`.
-const String kStarBrightnessKey = 'eva.sky.pref.brightness';
-
-/// The preferences key holding [UserSettings.starShape]'s `storedValue`.
-///
-/// `eva.sky.pref.shape` — the Star shape segment. `eva/redesign.html:672-673`,
-/// `data-v="s-dot"`.
-const String kStarShapeKey = 'eva.sky.pref.shape';
-
-/// The preferences key holding [UserSettings.starField]'s `storedValue`.
-///
-/// `eva.sky.pref.field` — the Star field segment. `eva/redesign.html:677-678`,
-/// `data-v="crown"`.
-const String kStarFieldKey = 'eva.sky.pref.field';
-
-/// The preferences key holding [UserSettings.twinkle].
-///
-/// `eva.sky.pref.twinkle` — the Twinkle switch. `eva/redesign.html:681`, `checked`.
-const String kTwinkleKey = 'eva.sky.pref.twinkle';
 
 /// The preferences key holding [UserSettings.focusDelaySec].
 ///

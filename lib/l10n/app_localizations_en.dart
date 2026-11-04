@@ -474,30 +474,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDotVeil => 'Dot veil';
 
   @override
-  String get settingsSkyGroup => 'witness sky';
-
-  @override
-  String get settingsStars => 'Stars';
-
-  @override
-  String get settingsConstellations => 'Constellations';
-
-  @override
-  String get settingsStarCount => 'Star count';
-
-  @override
-  String get settingsStarBrightness => 'Star brightness';
-
-  @override
-  String get settingsStarShape => 'Star shape';
-
-  @override
-  String get settingsStarField => 'Star field';
-
-  @override
-  String get settingsTwinkle => 'Twinkle';
-
-  @override
   String get settingsRitualGroup => 'focus & ritual';
 
   @override
@@ -601,9 +577,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingListen => 'listen';
 
   @override
-  String get readingSky => 'sky';
-
-  @override
   String get readingBookmarkOn => 'bookmarked';
 
   @override
@@ -626,15 +599,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journeyRingAccuracy => 'accuracy';
-
-  @override
-  String get journeySky => 'sky';
-
-  @override
-  String get journeyStarsLit => 'stars lit';
-
-  @override
-  String get journeyConstellations => 'constellations';
 
   @override
   String get journeyMedals => 'medals';

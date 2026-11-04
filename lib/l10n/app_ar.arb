@@ -135,14 +135,6 @@
   "settingsRayCombing": "تمشيط الأشعة",
   "settingsWhiteCores": "قلوب بيضاء",
   "settingsDotVeil": "حجاب النقاط",
-  "settingsSkyGroup": "السماء الشاهدة",
-  "settingsStars": "النجوم",
-  "settingsConstellations": "الأبراج",
-  "settingsStarCount": "عدد النجوم",
-  "settingsStarBrightness": "سطوع النجوم",
-  "settingsStarShape": "شكل النجوم",
-  "settingsStarField": "موضع النجوم",
-  "settingsTwinkle": "وميض",
   "settingsRitualGroup": "التركيز والطقس",
   "settingsFocusDelay": "تأخير التركيز",
   "settingsSelahLength": "مدة سِلاه",
@@ -207,10 +199,6 @@
   "@readingListen": {
     "description": "`:965` — `listen:[\"listen\",\"استمع\"]`. The pill's last button (`#listen`, `:559`)."
   },
-  "readingSky": "سماء",
-  "@readingSky": {
-    "description": "`:968` — `sky:[\"sky\",\"سماء\"]`. The crumb's third clause (`` `${tr('sky')} ${N(skyN)}` ``, `:1346`) — the count of lit stars, which is `SkyState.count`."
-  },
   "readingBookmarkOn": "تم الحفظ",
   "@readingBookmarkOn": {
     "description": "`:974` — `bmk:[\"✦ bookmarked\",\"✦ تم الحفظ\"]`, and the leading `✦` is **deliberately dropped**: U+2726 is in no bundled family (measured — `arabic_typography_test.dart` failed with `[10022]` on the selah glyph before it became a painted star), so a toast carrying it would ship a tofu box. The glyph is decoration on a transient label; the word is the information. `readingBookmark` keeps the button's own name, which `:544` writes as `title=\"bookmark\"` with no glyph at all."
@@ -225,9 +213,6 @@
   "journeyRingVerses": "آيات",
   "journeyRingQuizzes": "اختبارات",
   "journeyRingAccuracy": "دقة",
-  "journeySky": "سماء",
-  "journeyStarsLit": "نجوم مضاءة",
-  "journeyConstellations": "أبراج",
   "journeyMedals": "الأوسمة",
   "journeyMedalFirstLight": "أول نور",
   "journeyMedalPsalmist": "مرنّمة",

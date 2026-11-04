@@ -11,18 +11,18 @@ import 'counting_shared_preferences.dart';
 ///
 /// ## WHAT THIS FILE IS FOR
 ///
-/// `write` used to write **all twenty-nine keys on every save**. On Linux,
+/// `write` used to write **all twenty-two keys on every save**. On Linux,
 /// `shared_preferences_linux` re-encodes the whole map and does a **synchronous
 /// whole-file write** per `setValue`, on the platform thread — and
 /// `EvaRangeSlider` reports a new value on **every pointer update**, so one drag
-/// of the hue slider was up to **105 saves × 29 keys = 3,045 whole-file writes**,
-/// twenty-eight hundred and sixteen of which wrote a value that had not changed.
+/// of the hue slider was up to **105 saves × 22 keys = 2,310 whole-file writes**,
+/// twenty-two hundred and five of which wrote a value that had not changed.
 ///
 /// So `write` now keeps the record it last wrote and writes only the keys that
 /// differ from it. **Two gates hold that claim, and both are here:
 ///
 /// 1. **THE WRITE COUNT.** A save that changes one setting performs **one**
-///    preference write, not twenty-nine. The store is instrumented — see
+///    preference write, not twenty-two. The store is instrumented — see
 ///    `counting_shared_preferences.dart` — and the count is *measured*, not
 ///    asserted from the code's shape.
 /// 2. **THE STORED STATE.** The state left in the store after any sequence of
@@ -59,10 +59,10 @@ void main() {
 
         expect(
           counting.writeCount,
-          29,
+          22,
           reason:
               'there is no previous record to diff against, so the first write must '
-              'write all twenty-nine keys — the same twenty-nine the old path '
+              'write all twenty-two keys — the same twenty-two the old path '
               'wrote. A first write that skipped a key would leave the store '
               'half-written, and a reader would lose that setting on the next '
               'launch.',
@@ -70,8 +70,7 @@ void main() {
         expect(
           counting.writtenKeys.toSet(),
           _allKeys.toSet(),
-          reason:
-              'and it must be the twenty-nine the store owns, and no others',
+          reason: 'and it must be the twenty-two the store owns, and no others',
         );
       },
     );
@@ -90,7 +89,7 @@ void main() {
         1,
         reason:
             'one changed field, one preference write. This is the number the old '
-            'path paid twenty-nine times over, and it is the whole of the fix.',
+            'path paid twenty-two times over, and it is the whole of the fix.',
       );
       expect(counting.writes, <String>[
         'setInt:$kHueKey',
@@ -111,7 +110,7 @@ void main() {
         0,
         reason:
             'the record is the one the store already holds, so there is nothing to '
-            'write. The old path wrote all twenty-nine keys for a save that '
+            'write. The old path wrote all twenty-two keys for a save that '
             'changed nothing at all.',
       );
     });
@@ -155,7 +154,7 @@ void main() {
       expect(counting.writes, <String>['setString:$kLanguageKey']);
     });
 
-    test('and a FULL DRAG costs 133 writes, where the old path cost 3,045', () async {
+    test('and a FULL DRAG costs 126 writes, where the old path cost 2,310', () async {
       // The measured shape of a drag, from the widgets' own numbers:
       // `EvaRangeSlider.trackWidth` is 120 and `thumbSize` is 15, so the thumb
       // travels 105 px, and the hue range is 0–360 — so **every pixel of the drag
@@ -167,17 +166,17 @@ void main() {
 
       expect(
         before,
-        3045,
+        2310,
         reason:
-            'the old path wrote all twenty-nine keys on each of the 105 saves. This '
+            'the old path wrote all twenty-two keys on each of the 105 saves. This '
             'number is measured by the same instrument as the one below, so the '
             'two are comparable.',
       );
       expect(
         after,
-        133,
+        126,
         reason:
-            'the first save still writes all twenty-nine keys — there is no '
+            'the first save still writes all twenty-two keys — there is no '
             'previous record to diff against — and each of the remaining 104 '
             'saves writes the one key that changed.',
       );
@@ -277,13 +276,6 @@ Future<void> legacyWrite(
   await preferences.setBool(kRayCombingKey, settings.rayCombing);
   await preferences.setBool(kWhiteCoresKey, settings.whiteCores);
   await preferences.setBool(kDotVeilKey, settings.dotVeil);
-  await preferences.setBool(kStarsOnKey, settings.starsOn);
-  await preferences.setBool(kConstellationsOnKey, settings.constellationsOn);
-  await preferences.setInt(kStarCountKey, settings.starCount);
-  await preferences.setInt(kStarBrightnessKey, settings.starBrightness);
-  await preferences.setString(kStarShapeKey, settings.starShape.storedValue);
-  await preferences.setString(kStarFieldKey, settings.starField.storedValue);
-  await preferences.setBool(kTwinkleKey, settings.twinkle);
   await preferences.setInt(kFocusDelaySecKey, settings.focusDelaySec);
   await preferences.setInt(kSelahLengthSecKey, settings.selahLengthSec);
   await preferences.setBool(kBreathGuideKey, settings.breathGuide);
@@ -366,7 +358,7 @@ List<UserSettings> _hueDrag(int steps) => <UserSettings>[
     UserSettings(hue: (step * 360) ~/ steps),
 ];
 
-/// The twenty-nine keys the store owns.
+/// The twenty-two keys the store owns.
 const List<String> _allKeys = <String>[
   kThemeModeKey,
   kFontStepKey,
@@ -384,13 +376,6 @@ const List<String> _allKeys = <String>[
   kRayCombingKey,
   kWhiteCoresKey,
   kDotVeilKey,
-  kStarsOnKey,
-  kConstellationsOnKey,
-  kStarCountKey,
-  kStarBrightnessKey,
-  kStarShapeKey,
-  kStarFieldKey,
-  kTwinkleKey,
   kFocusDelaySecKey,
   kSelahLengthSecKey,
   kBreathGuideKey,
@@ -452,8 +437,6 @@ _sequences = <({String name, List<UserSettings> records})>[
         glow: 111,
         touchGlow: 12,
         hue: 200,
-        starCount: 12,
-        starBrightness: 140,
         haptics: false,
       ),
     ],

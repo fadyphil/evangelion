@@ -6,7 +6,6 @@ import 'package:evangelion/core/domain/entities/question.dart';
 import 'package:evangelion/core/domain/entities/quiz_session.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/scripture_verse.dart';
-import 'package:evangelion/core/domain/entities/sky_entry.dart';
 import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
 import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/core/domain/entities/submit_result.dart';
@@ -41,58 +40,10 @@ import 'package:evangelion/features/servant/presentation/cubit/question_authorin
 import 'package:evangelion/features/servant/presentation/cubit/schedule_reading_cubit.dart';
 import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_state.dart';
-import 'package:evangelion/features/sky/presentation/cubit/sky_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/freezed_types.dart';
 
-/// Structural equality over **every** class the `freezed` migration converted.
-///
-/// ## WHY THIS FILE EXISTS
-///
-/// AGENT_CONTEXT §2.1, hazard 3: "`freezed` generates `const` constructors,
-/// which adds new `const`-canonicalisation surfaces", against a project that has
-/// already shipped **eight** canonicalisation bugs. The two gates that hazard asks
-/// for are this one and
-/// `test/core/common/no_identical_on_converted_types_test.dart`.
-///
-/// ## TWO CLAIMS PER TYPE, AND THE SECOND ONE IS THE ONE WITH TEETH
-///
-/// 1. **two structurally-equal instances compare equal**, after asserting they are
-///    not the same object — see the construction note below;
-/// 2. **changing _any one_ field makes them unequal**, and the list of fields is
-///    **exhaustive**: `_differsInEveryField` is handed the field count and fails if
-///    the list is shorter.
-///
-/// ## 2 IS NOT A NICETY. THE FIRST VERSION SAMPLED, AND THE MUTATION GOT THROUGH.
-///
-/// It asserted `isCorrect` and `currentStreak` for `SubmitResult`, and dropping
-/// `readingCompleted` from the generated `==` — the exact mutation this file
-/// exists to catch — left the whole file **green**. Two of seven fields is a
-/// sample, and a sample is a gate with a hole in it shaped like the fields nobody
-/// thought to name. Every call below now lists one variant per declared field and
-/// passes the count, so a new field is a compile-time-shaped omission rather than
-/// a silent one.
-///
-/// ## WHAT IT DOES **NOT** CLAIM
-///
-/// Nothing about `freezed`'s output being *correct*: freezed derives `==` from the
-/// constructor, so claim 1 says the fields are still declared and claim 2 says a
-/// `==` is complete. There are no hand-written `==`s among the converted types —
-/// the two in `lib/` (`Failure` and `SignInParams`) are **not** converted, and the
-/// one that matters is pinned by `failure_equality_test.dart`. So this file is
-/// insurance over a generator's *inputs*, which are hand-written, and it is cheap
-/// because it is mechanical.
-///
-/// ## AND THE CONSTRUCTION IS DELIBERATELY **NOT** `const`
-///
-/// Every builder returns a fresh object, so two calls are two allocations.
-/// `const Verse(...)` written twice is canonicalised by Dart into one instance,
-/// `expect(a, b)` becomes `identical`, and every assertion here would pass against
-/// a `==` that returned `false`. `identical(…, isFalse)` is asserted **first** in
-/// each pair, so a construction change that made the pair one canonicalised
-/// instance turns this file red instead of quietly turning it into
-/// `expect(x, x)` everywhere.
 void main() {
   group('entities', () {
     test('`Verse`', () {
@@ -222,9 +173,6 @@ void main() {
     test(
       '`LeaderboardStanding`, and a null `rank` is a value not an absence',
       () {
-        // The one field in `core/domain` whose equality has to distinguish "rank 0" from
-        // "no rank". If `rank` were dropped from `==`, a `Standing` with no position would
-        // compare equal to one in 0th place — which is the bug its doc names.
         const LeaderboardStanding unranked = LeaderboardStanding(
           rank: null,
           score: 0,
@@ -235,12 +183,6 @@ void main() {
     );
 
     test('`LeaderboardBoard`, and its `rows` compares by CONTENT', () {
-      // `LeaderboardBoard` is the **first entity in `core/domain` with a `List` field.**
-      // `result.dart` records that dropping Equatable made `Right<Failure, List<_>>` compare by
-      // identity, and warns that a collection-valued type is where the decision has to
-      // be written. freezed generates `DeepCollectionEquality` for collection fields, so
-      // the board compares by content — and the first two assertions below are what
-      // makes that a fact about this type rather than an assumption about freezed.
       _equalAndDistinct('LeaderboardBoard', _board(), _board());
       expect(_board(), _board());
       expect(
@@ -263,8 +205,7 @@ void main() {
             field: 'standing',
             value: _board(standing: _standing(rank: 1, score: 80)),
           ),
-          // `null` and a number must differ, or a screen could not tell "there are 12"
-          // from "there are more than this page holds".
+
           (field: 'cohortSize', value: _board(cohortSize: null)),
         ],
       );
@@ -284,11 +225,6 @@ void main() {
     });
 
     test('`LeaderboardState`, and `failure`/`board` are independent', () {
-      // The cubit state a fourth section slots into. `window` is the field with the
-      // most surprising equality: two states differing **only** in window must not be
-      // equal, because that is what stops the previous window's rows being drawn under
-      // a new window's heading — the confusion `LeaderboardCubit.load` empties first
-      // to prevent, and this asserts the state can represent the difference.
       _equalAndDistinct(
         'LeaderboardState',
         _leaderboardState(),
@@ -374,41 +310,10 @@ void main() {
           (field: 'longestStreak', value: _submit(longestStreak: 7)),
           (field: 'readingCompleted', value: _submit(readingCompleted: false)),
         ],
-        // The field this mutation was caught by. It is the seventh of seven and
-        // the list above is the seventh entry — the count assertion is what turns
-        // "someone remembered to name it" into "the list is complete".
-      );
-    });
-
-    test('`SkyEntry`', () {
-      _equalAndDistinct('SkyEntry', _skyEntry(), _skyEntry());
-      _differsInEveryField(
-        'SkyEntry',
-        _skyEntry(),
-        fields: 5,
-        variants: <({String field, SkyEntry value})>[
-          (field: 'book', value: _skyEntry(book: 'Luke')),
-          (field: 'chapter', value: _skyEntry(chapter: 1)),
-          (field: 'verse', value: _skyEntry(verse: 1)),
-          // The marked case: an ordinary read lights `addStar(false)`
-          // (`eva/redesign.html:1217`), so the default is `false` and the
-          // flare is the variant.
-          (field: 'isFlare', value: _skyEntry(isFlare: true)),
-          // A different **instant**. `DateTime`'s `==` is by value — the same
-          // note `AuthSession`'s `createdAt` variant carries, and for the same
-          // reason: "a `DateTime` field" is the one field type where identity
-          // and equality genuinely differ.
-          (field: 'litAt', value: _skyEntry(litAt: _laterInstant())),
-        ],
       );
     });
 
     test('`StreakHistoryEntry`', () {
-      // Phase 5.2's one. Twelve fields, every one a scalar, and the equality
-      // that matters is the whole row: the last-light card's body is built
-      // from four of these fields and the journey's rings (Task 5.6) from the
-      // rest, so a partial comparison would let a row that changed its counts
-      // read as the same day.
       _equalAndDistinct('StreakHistoryEntry', _historyRow(), _historyRow());
       _differsInEveryField(
         'StreakHistoryEntry',
@@ -441,13 +346,6 @@ void main() {
     });
 
     test('`LibraryBook`', () {
-      // Phase 5.2's other one, and it is ADR-0022's fiction made data: the
-      // equality that matters is the card's identity (id, names, category,
-      // sealed) plus the wash (`bloomArgb`) the carousel paints. The nullable
-      // `verseCount` gets BOTH variants — present and absent — because the
-      // sealed books carry no count, and a freezed `==` that treated an absent
-      // field as equal to a present one would let a book that gained a count
-      // read as the same card.
       _equalAndDistinct('LibraryBook', _libraryBook(), _libraryBook());
       _differsInEveryField(
         'LibraryBook',
@@ -465,9 +363,7 @@ void main() {
           (field: 'bloomArgb', value: _libraryBook(bloomArgb: 0x80F4E3B2)),
           (field: 'verseCount', value: _libraryBook(verseCount: null)),
         ],
-        // `verseCount: null` is the *absent* variant against a base that has
-        // one; every other type in this file uses `null` only where the field
-        // itself is nullable, and this is the second of those.
+
         note:
             'the nullable `verseCount` is varied to null, which is the sealed '
             'books\' real state (`redesign.html:1032-1035` holds no verse array)',
@@ -486,10 +382,7 @@ void main() {
           (field: 'displayName', value: _session(displayName: 'Someone')),
           (field: 'initials', value: _session(initials: 'XX')),
           (field: 'role', value: _session(role: UserRole.adminServant)),
-          // A different **instant**. `DateTime`'s `==` is by value, so this field
-          // was never identity-compared — `equatable` used plain `==` and freezed
-          // does the same. Worth saying, because "a `DateTime` field" is the one
-          // field type where identity and equality genuinely differ.
+
           (field: 'createdAt', value: _session(createdAt: _laterInstant())),
         ],
       );
@@ -648,20 +541,6 @@ void main() {
     });
   });
 
-  // ## THE SERVANT PORTAL'S ELEVEN
-  //
-  // Eight entities and three params objects, from the `servant` feature's
-  // domain. They are here for the reason every other converted type is here:
-  // **`freezed` derives `==` from the constructor, so a dropped field is
-  // invisible to an equality assertion and visible only to a
-  // `_differsInEveryField` sweep.**
-  //
-  // Two of the eleven carry a **collection** — `ReadingSchedule.groupIds` and
-  // `.excludedVerses`, `QuestionDraft.options`, `ServantReport.students` and the
-  // two list-bearing params — so their equality is over **content** and their
-  // variants differ in content rather than in identity. `freezed` generates
-  // `DeepCollectionEquality` for collection fields, and the `LeaderboardBoard`
-  // test above is the precedent for asserting that rather than assuming it.
   group('the servant portal', () {
     test('`ExcludedVerse`', () {
       _equalAndDistinct('ExcludedVerse', _excludedVerse(), _excludedVerse());
@@ -691,8 +570,7 @@ void main() {
           (field: 'bookNumber', value: _schedule(bookNumber: 44)),
           (field: 'startChapter', value: _schedule(startChapter: 2)),
           (field: 'startVerse', value: _schedule(startVerse: 3)),
-          // The nullable field, varied to its **absence** — the state the
-          // server's own `end_chapter ?? start_chapter` transform produces.
+
           (field: 'endChapter', value: _schedule(endChapter: null)),
           (field: 'endVerse', value: _schedule(endVerse: 6)),
           (
@@ -872,15 +750,6 @@ void main() {
     });
   });
 
-  // ## THE SERVANT PORTAL'S **STATES**, AND THE FOUR OF THEM
-  //
-  // Three cubits and the form object one of them holds. They are here for the
-  // reason every other converted type is here: **`freezed` derives `==` from
-  // the constructor, so a dropped field is invisible to an equality assertion
-  // and visible only to a `_differsInEveryField` sweep.**
-  //
-  // **And two of them are `@Freezed(copyWith: false)`,** so the sweep is the
-  // only thing that can see a field the generated writer would have skipped.
   group('the servant portal\'s states', () {
     test('`ServantReportState`', () {
       _equalAndDistinct(
@@ -1111,10 +980,7 @@ void main() {
           ),
           (field: 'formError', value: _authState().withFormError('boom')),
           (field: 'session', value: _authState(session: _session())),
-          // **The role the reader chose on the login form.** It is a field of
-          // the state like any other, so changing it must make the state
-          // unequal — a bloc comparing without it would think nothing changed
-          // when the reader picked a different role.
+
           (field: 'role', value: _authState(role: UserRole.adminServant)),
         ],
         note:
@@ -1123,12 +989,6 @@ void main() {
             '`withFormError`, which is the mechanical half of that decision',
       );
 
-      // The clearing half, asserted as an **equality** rather than a difference:
-      // two calls, because `withFormError(null)` on a state that carries no error
-      // yet *is* the state, and asserting them unequal would be asserting that a
-      // writer did nothing. This is the one writer that can clear a nullable
-      // field, so it is asserted here — "switched off" must not quietly become
-      // "nobody noticed it was missing".
       _equalAndDistinct(
         'AuthState',
         _authState().withFormError('boom').withFormError(null),
@@ -1225,14 +1085,6 @@ void main() {
       );
     });
 
-    // ## PHASE 9'S TWO, AND THE ONE THAT MATTERS MOST IS THE NULLABLE ONE
-    //
-    // `UserSettings.language` is the only nullable field in either type, and it is
-    // nullable **on purpose** — `null` means "follow the platform", a third answer
-    // rather than an absence. So it gets a variant in **both** directions: setting it
-    // and clearing it must both produce an unequal instance, and only a *generated*
-    // `copyWith` gives the clearing half. That is the §2.1 hazard this file was built
-    // for and the reason it lists a variant per field rather than sampling.
     test('`UserSettings`', () {
       _equalAndDistinct('UserSettings', _userSettings(), _userSettings());
       _differsInEveryField(
@@ -1299,43 +1151,9 @@ void main() {
         ],
       );
     });
-
-    test('`SkyState`, and its `entries` compares by CONTENT', () {
-      // `SkyState` is the **second type in the app with a `List` field**, after
-      // `LeaderboardBoard` — and the first whose list is the state a cubit emits
-      // on every scroll pass. `LeaderboardBoard`'s test gives the argument: freezed
-      // generates `DeepCollectionEquality` for collection fields, so two skies with
-      // equal stars compare equal even though the lists are two objects — and the
-      // first assertion below is what makes that a fact about this type rather
-      // than an assumption about freezed. Without it, a cubit emitting a fresh
-      // list with the same stars would read as a state change on every pass.
-      _equalAndDistinct('SkyState', _skyState(), _skyState());
-      expect(_skyState(), _skyState());
-      _differsInEveryField(
-        'SkyState',
-        _skyState(),
-        fields: 3,
-        variants: <({String field, SkyState value})>[
-          (field: 'status', value: _skyState(status: SkyStatus.loading)),
-          // Two stars and one star are different skies — the variant differs by
-          // length, which is also what proves the comparison is over contents.
-          (
-            field: 'entries',
-            value: _skyState(
-              entries: <SkyEntry>[_skyEntry(), _skyEntry(verse: 17)],
-            ),
-          ),
-          (field: 'failure', value: _skyState(failure: _failure())),
-        ],
-      );
-    });
   });
 
   group('events', () {
-    // Every event below has exactly one field, so each gets one variant and the
-    // count is 1. The seven field-less events get the other half of the claim,
-    // recorded rather than asserted — see the group below.
-
     test('the eight events that carry a field', () {
       _differsInEveryField(
         'AuthEmailChanged',
@@ -1396,17 +1214,7 @@ void main() {
         () => QuizOptionSelected(_text('A')),
         () => QuizOptionSelected(_text('B')),
       );
-      // The servant portal's role event. The role is an **enum**, so the two
-      // values are distinct instances of one type — and the assertion is that
-      // they are not equal, because a bloc that swallowed a repeated role
-      // change would leave the form showing a role the reader did not pick.
-      //
-      // **Through [_role], not directly**: a `const` constructor called with
-      // constant arguments is canonicalised by Dart, so two direct calls would
-      // be the *same object* and every assertion after the `identical` guard
-      // would be vacuous — which is exactly what that guard is there to catch.
-      // The indirection makes the argument a non-constant expression, the same
-      // trick `_language()` does for the reading events above.
+
       _oneFieldEvent<AuthRoleChanged>(
         'AuthRoleChanged',
         () => AuthRoleChanged(_role(UserRole.kid)),
@@ -1415,20 +1223,6 @@ void main() {
     });
 
     test('the seven field-less events are told apart by their type', () {
-      // Recorded as an assertion rather than a comment because it is the only
-      // half of the claim that is writable for these seven, and it is the half
-      // with consequences: `bloc` applies `distinct()` to its event stream, so if
-      // two field-less events compared equal, a `QuizAdvanced` would be swallowed
-      // behind a `QuizAnswerChecked` and the reader's press would do nothing.
-      //
-      // ## AND THERE IS **NO** "TWO `QuizAnswerChecked`s ARE EQUAL" ASSERTION
-      //
-      // Because it cannot be written without proving nothing. `const
-      // QuizAnswerChecked()` is canonicalised by Dart into ONE instance, so two of
-      // them are `identical` and any `==` returns true on that fast path. Building
-      // two non-const instances is impossible to spell without an `// ignore:` for
-      // `prefer_const_constructors`, and this repository uses none —
-      // `home_bloc_test.dart` records the same argument for `HomeCleared`.
       final Set<Object> seven = <Object>{
         const AuthStarted(),
         const AuthPasswordVisibilityToggled(),
@@ -1456,14 +1250,6 @@ void main() {
   });
 
   group('the coverage is not vacuous', () {
-    // The two-way check, and it is what turns this file from a pile of equality
-    // assertions into a gate over the *whole* converted set:
-    //
-    // * every name asserted above must be a class `freezed` owns — otherwise this
-    //   file asserts equality of something the migration never touched; and
-    // * every class `freezed` owns must appear in [_assertedTypeNames] — otherwise a
-    //   type converted without a word here, and this file reports a clean run over
-    //   a smaller set than it claims.
     test('every type asserted above is one freezed declares', () {
       final Set<String> converted = freezedTypeNamesInLib();
       expect(
@@ -1522,11 +1308,6 @@ void main() {
   });
 }
 
-/// Asserts [a] and [b] are equal **and** are two objects.
-///
-/// The `identical` guard comes first so that a construction change which made the
-/// pair one canonicalised instance turns this red instead of quietly turning the
-/// whole file into `expect(x, x)`.
 void _equalAndDistinct<T extends Object>(
   String label,
   T a,
@@ -1548,13 +1329,6 @@ void _equalAndDistinct<T extends Object>(
   );
 }
 
-/// Asserts that changing **each** declared field makes the two unequal.
-///
-/// [fields] is the declared field count, and it is asserted against the list
-/// length: without it, a variant nobody remembered to write is a hole shaped like
-/// the fields nobody remembered. That hole is not hypothetical — the first version
-/// of this file sampled two of `SubmitResult`'s seven fields and a dropped
-/// `readingCompleted` sailed through it.
 void _differsInEveryField<T extends Object>(
   String label,
   T base, {
@@ -1584,8 +1358,6 @@ void _differsInEveryField<T extends Object>(
   );
 }
 
-/// The whole claim for an event with exactly one field: two equal instances, and
-/// one that differs.
 void _oneFieldEvent<T extends Object>(
   String label,
   T Function() build,
@@ -1602,10 +1374,6 @@ void _oneFieldEvent<T extends Object>(
   );
 }
 
-/// The field name of a one-field event, for the failure message.
-///
-/// Taken from the class rather than hard-coded per call so a second field added
-/// to an event shows up as a wrong name here instead of a silent single variant.
 String _onlyFieldOf(Object event) {
   if (event is AuthEmailChanged) return 'email';
   if (event is AuthPasswordChanged) return 'password';
@@ -1618,39 +1386,27 @@ String _onlyFieldOf(Object event) {
   throw StateError('no field name is known for $event');
 }
 
-/// Every type this file asserts equality for.
-///
-/// A hand-written list on purpose, and the group above is what keeps it honest:
-/// `freezedTypeNamesInLib()` derives the truth from `lib/`, and this file fails if
-/// the two disagree in either direction. The alternative — discovering the types
-/// here too — would mean discovering the *assertions*, which a scanner cannot do.
 const Set<String> _assertedTypeNames = <String>{
-  // The journey's own state — added in Task 5.6 with `/journey`.
   'JourneyState',
-  // The servant portal's three cubit states and the form object one of them
-  // holds — added in Task 4.
+
   'ServantReportState',
   'ScheduleReadingForm',
   'ScheduleReadingState',
   'QuestionAuthoringState',
-  // The 17 classes with fields of their own.
+
   'Verse',
   'ScriptureText',
   'TodayReading',
   'Question',
   'StreakSummary',
-  // Phase 3's one: the witness sky's lit verse, read by three features.
+
   'SkyEntry',
-  // Phase 5.2's two: `/`'s last-light row and the catalogue's card.
+
   'StreakHistoryEntry',
   'LibraryBook',
-  // Phase 3's other one: the witness sky's state, held by `SkyCubit`. The second
-  // type in the app with a `List` field, so its `==` is asserted over list
-  // *contents* — a cubit that emitted a fresh list with the same stars must not
-  // read as a state change.
+
   'SkyState',
-  // Phase 1's four. `LeaderboardBoard` is the first entity in `core/domain` with a
-  // `List` field, so its `==` is asserted over list *contents* rather than assumed.
+
   'LeaderboardRow',
   'LeaderboardStanding',
   'LeaderboardBoard',
@@ -1668,10 +1424,10 @@ const Set<String> _assertedTypeNames = <String>{
   'HomeState',
   'QuizState',
   'ReadingState',
-  // Phase 9's two.
+
   'UserSettings',
   'SettingsState',
-  // The 7 events with a field…
+
   'AuthEmailChanged',
   'AuthPasswordChanged',
   'HomeStarted',
@@ -1679,7 +1435,7 @@ const Set<String> _assertedTypeNames = <String>{
   'QuizStarted',
   'QuizRetried',
   'QuizOptionSelected',
-  // …and the 7 with none.
+
   'AuthStarted',
   'AuthPasswordVisibilityToggled',
   'AuthSubmitted',
@@ -1687,15 +1443,9 @@ const Set<String> _assertedTypeNames = <String>{
   'HomeCleared',
   'QuizAnswerChecked',
   'QuizAdvanced',
-  // The servant portal's first new event: the role the reader chose on the login
-  // form. It carries a field, so it belongs with the eight above rather than
-  // with the field-less ones.
+
   'AuthRoleChanged',
-  // The servant portal's **eleven** from Task 3 — eight entities and three
-  // params objects. They are here for the reason every other converted type is
-  // here: `freezed` derives `==` from the constructor, so a dropped field is
-  // invisible to an equality assertion and visible only to a
-  // `_differsInEveryField` sweep.
+
   'ExcludedVerse',
   'ReadingSchedule',
   'ScheduleResult',
@@ -1707,19 +1457,11 @@ const Set<String> _assertedTypeNames = <String>{
   'CommitQuestionsParams',
   'GenerateAiDraftParams',
   'DailyReportQuery',
-  // And the 3 sealed bases. They carry no fields and are never instantiated, so
-  // the only claim made about each is that `lib/` says freezed owns it — see the
-  // group above. Listed so the count reconciles.
+
   'AuthEvent',
   'HomeEvent',
   'QuizEvent',
 };
-
-// --- builders ------------------------------------------------------------
-//
-// Every one takes its fields as parameters and returns a **new** object. None is
-// `const`, so no call can be canonicalised against another — which is the whole
-// reason these exist instead of `const` literals.
 
 Verse _verse({
   int bookNumber = 43,
@@ -1838,7 +1580,6 @@ StreakSummary _streak({
   daysToMilestone: _int(daysToMilestone),
 );
 
-/// A row whose initials come from `'Peter George (Grade 6)'`, the seeded name.
 LeaderboardRow _row({
   int rank = 1,
   int score = 80,
@@ -1925,11 +1666,7 @@ AuthSession _session({
   email: _text(email),
   displayName: _text(displayName),
   initials: _text(initials),
-  // NOT `_text(role)`. Every other field runs through the `_text` salt because
-  // they are all `String`s and the salt makes "same value" and "same literal"
-  // distinguishable; a `UserRole` has no literal to salt, and enums are already
-  // canonicalised. Passing it through unchanged is what keeps this variant a
-  // different *value* rather than the same one.
+
   role: role,
   createdAt: createdAt ?? _firstInstant(),
 );
@@ -1956,14 +1693,6 @@ QuizSession _session_({
   answers: answers ?? <QuizAnswer>[_answer()],
 );
 
-/// A `JourneyState` with **every** field set, so the equality gate can vary one
-/// field at a time and no variant is a no-op.
-///
-/// **Every field is non-null in the base, and every variant changes it to a
-/// different non-null value** — a variant that set a field to `null` would have to
-/// be told apart from a base that already held `null`, and a base holding `null`
-/// would make that variant *equal* to the base. The nullable fields are therefore
-/// varied by value and never by absence.
 JourneyState _journeyState({
   JourneyStatus status = JourneyStatus.ready,
   AuthSession? session,
@@ -1978,13 +1707,10 @@ JourneyState _journeyState({
   session: session ?? _session(),
   summary: summary ?? _streak(),
   rings: rings ?? _rings(),
-  constellations: constellations,
-  starsLit: starsLit,
   shelf: shelf ?? _shelf(),
   failure: failure ?? _failure(),
 );
 
-/// The journey's three ring quantities, for the equality gate.
 JourneyRings _rings({
   double completion = 0.25,
   int answered = 12,
@@ -1997,7 +1723,6 @@ JourneyRings _rings({
   answeredShare: answeredShare,
 );
 
-/// The reader's medal shelf, for the equality gate.
 MedalShelf _shelf({int total = 12}) =>
     MedalShelf(earned: <Medal>[Medal.firstLight], total: total);
 
@@ -2069,33 +1794,13 @@ LibraryBook _libraryBook({
   verseCount: verseCount == null ? null : _int(verseCount),
 );
 
-SkyEntry _skyEntry({
-  String book = 'John',
-  int chapter = 3,
-  int verse = 16,
-  bool isFlare = false,
-  DateTime? litAt,
-}) => SkyEntry(
-  book: _text(book),
-  chapter: _int(chapter),
-  verse: _int(verse),
-  isFlare: _bool(isFlare),
-  litAt: litAt ?? _firstInstant(),
-);
-
 LoginCredentials _credentials({
   String email = 'reader@example.com',
   String password = 'correct-horse-battery-staple',
 }) => LoginCredentials(email: _text(email), password: _text(password));
 
-LoginValidation _valid() => LoginValidation(
-  // Both reached through a call, which keeps this out of constant-folded
-  // territory: a `const LoginValidation(emailError: null, passwordError: null)`
-  // would be canonicalised and the pair above would be `identical`. That is this
-  // file's whole subject, applied to its own fixtures.
-  emailError: _absent(),
-  passwordError: _absent(),
-);
+LoginValidation _valid() =>
+    LoginValidation(emailError: _absent(), passwordError: _absent());
 
 LoginValidation _invalid() => LoginValidation(
   emailError: _text(_requiredMessage()),
@@ -2154,14 +1859,6 @@ QuizState _quizState({
   lastResult: lastResult,
 );
 
-/// `ReadingState`'s builder, with **no** font step.
-///
-/// The parameter and the variant are gone because Phase 9 deleted the field: the
-/// reader's step is `UserSettings.fontStep`, installed app-wide by `MaterialApp`,
-/// and holding a second copy in cubit state is the "two sources of truth for one
-/// fact" the class doc rejects. So `fields: 4` below is not a smaller sample — it is
-/// the field count the class actually has, and `_differsInEveryField`'s exhaustive
-/// check is what proved the fifth one is gone.
 ReadingState _readingState({
   ReadingStatus status = ReadingStatus.ready,
   ScriptureText? scripture,
@@ -2200,21 +1897,6 @@ SettingsState _settingsState({
   failure: failure,
 );
 
-SkyState _skyState({
-  SkyStatus status = SkyStatus.ready,
-  List<SkyEntry>? entries,
-  Failure? failure,
-}) => SkyState(
-  status: status,
-  // Built fresh per call rather than shared: `_equalAndDistinct` asserts the pair
-  // is two objects, and a shared list would make it one — which is this file's
-  // whole subject, applied to its own fixture.
-  entries: entries ?? <SkyEntry>[_skyEntry()],
-  failure: failure,
-);
-
-// --- values --------------------------------------------------------------
-
 String _userId() => '11111111-1111-4111-8111-111111111111';
 
 String _otherUserId() => '22222222-2222-4222-8222-222222222222';
@@ -2223,10 +1905,6 @@ DateTime _firstInstant() => DateTime.utc(2026, 10, 4);
 
 DateTime _laterInstant() => DateTime.utc(2026, 10, 5);
 
-/// The servant portal's eleven, in the same shape as every builder above: each
-/// field is a parameter, each call returns a **new** object, and none of them
-/// is `const` — so no pair of calls can be canonicalised into one instance and
-/// every `identical` guard is a real guard.
 ExcludedVerse _excludedVerse({int chapter = 3, int verse = 2}) =>
     ExcludedVerse(chapter: _int(chapter), verse: _int(verse));
 
@@ -2341,7 +2019,6 @@ GenerateAiDraftParams _draftParams({
 DailyReportQuery _reportQuery({int groupId = 3, String date = '2026-10-21'}) =>
     DailyReportQuery(groupId: _int(groupId), date: _text(date));
 
-/// The report cubit's state, in the same shape as every builder above.
 ServantReportState _servantReportState({
   ServantReportStatus status = ServantReportStatus.idle,
   String groupIdText = '3',
@@ -2358,7 +2035,6 @@ ServantReportState _servantReportState({
   formError: formError,
 );
 
-/// The schedule form's fields.
 ScheduleReadingForm _scheduleForm({
   String groupIdsText = '3',
   String scheduledDateText = '2026-10-21',
@@ -2381,7 +2057,6 @@ ScheduleReadingForm _scheduleForm({
   generateAiQuestions: _bool(generateAiQuestions),
 );
 
-/// The schedule cubit's state.
 ScheduleReadingState _scheduleReadingState({
   ScheduleReadingStatus status = ScheduleReadingStatus.idle,
   ScheduleReadingForm? form,
@@ -2398,7 +2073,6 @@ ScheduleReadingState _scheduleReadingState({
   formField: formField,
 );
 
-/// The question editor's state.
 QuestionAuthoringState _questionAuthoringState({
   QuestionAuthoringStatus status = QuestionAuthoringStatus.ready,
   String readingId = 'reading-1',
@@ -2419,10 +2093,6 @@ QuestionAuthoringState _questionAuthoringState({
   sortOrderText: _text(sortOrderText),
 );
 
-/// A `Failure` for the three states that carry one.
-///
-/// `Failure` is **not** converted — it keeps hand-written equality on purpose
-/// (§2.1 hazard 2) — so it is built here rather than varied field by field.
 Failure _failure() => Failure(
   kind: FailureKind.server,
   message: _text('boom'),
@@ -2433,32 +2103,16 @@ String _requiredMessage() => 'This field is required';
 
 String _shortMessage() => "That password's too short";
 
-// --- the anti-canonicalisation helpers -----------------------------------
-//
-// Each returns its argument through a function call, so the value cannot be a
-// compile-time constant and `prefer_const_constructors` stays quiet without an
-// `// ignore:` — which this repository uses none of.
-
 int _int(int value) => value;
 
 String _text(String value) => value;
 
 bool _bool(bool value) => value;
 
-/// `null`, reached through a call so the class built with it is not a constant
-/// expression and cannot be canonicalised against another.
 String? _absent() => null;
 
 ReadingLanguage _language() => ReadingLanguage.english;
 
 ReadingLanguage _arabic() => ReadingLanguage.arabic;
 
-/// A role, through a function.
-///
-/// **The indirection is the point.** A `const` constructor called with constant
-/// arguments is canonicalised by Dart, so `AuthRoleChanged(UserRole.kid)` twice
-/// is *one object* — and a pair of "equal" instances that are the same object
-/// makes every equality assertion after the `identical` guard vacuous. A
-/// function call is not a constant expression, so the instance is not
-/// canonicalised. The same reason `_language()` exists.
 UserRole _role(UserRole role) => role;

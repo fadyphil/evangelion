@@ -1145,74 +1145,6 @@ abstract class AppLocalizations {
   /// **'Dot veil'**
   String get settingsDotVeil;
 
-  /// The witness sky group's header. Transcribed: `eva/redesign.html:666` writes `witness sky` and `:955` carries the pair.
-  ///
-  /// **All seven controls under it are consumed**, by `/reading`'s `WitnessSky` and by the sky's cap. That is the one group in the Workshop whose switches change what is on screen today.
-  ///
-  /// In en, this message translates to:
-  /// **'witness sky'**
-  String get settingsSkyGroup;
-
-  /// The Stars row's title. Transcribed: `eva/redesign.html:667` writes `Stars` and `:955` carries the pair.
-  ///
-  /// **OFF HIDES THE SKY; IT DOES NOT DELETE IT.** The prototype's Stars-off calls `clearStars()` (`:1483`), but the prototype has no persistence — its stars are DOM elements — while this client's sky is a reader's own record of what they have read. The divergence is recorded at the control.
-  ///
-  /// In en, this message translates to:
-  /// **'Stars'**
-  String get settingsStars;
-
-  /// The Constellations row's title. Transcribed: `eva/redesign.html:668` writes `Constellations` and `:955` carries the pair.
-  ///
-  /// The prototype **removes the constellation's `svg` outright** (`:1484-1485`) rather than hiding it, and `WitnessSky` has the same shape: the `showConstellation` switch decides whether the line is drawable at all.
-  ///
-  /// In en, this message translates to:
-  /// **'Constellations'**
-  String get settingsConstellations;
-
-  /// The Star count row's title. Transcribed: `eva/redesign.html:669` writes `Star count` and `:956` carries the pair.
-  ///
-  /// The slider runs 0-60 with a default of 44 — the prototype's `starCap=44` (`:1131`). **This is the sky's CAP, not a paint parameter**: it decides how many lit verses the store keeps.
-  ///
-  /// In en, this message translates to:
-  /// **'Star count'**
-  String get settingsStarCount;
-
-  /// The Star brightness row's title. Transcribed: `eva/redesign.html:670` writes `Star brightness` and `:956` carries the pair.
-  ///
-  /// The slider runs 30-150 with a default of 100. The prototype writes `--starB = v/100` (`:1488`) and `WitnessSky.brightness` takes 0.3-1.5, so the conversion is `/100`.
-  ///
-  /// In en, this message translates to:
-  /// **'Star brightness'**
-  String get settingsStarBrightness;
-
-  /// The Star shape row's title. Transcribed: `eva/redesign.html:671` writes `Star shape` and `:957` carries the pair.
-  ///
-  /// **THE SEGMENT'S FOUR LABELS ARE THE PROTOTYPE'S OWN UNTRANSLATED ENGLISH** — `dot`, `star`, `cross`, `gem` at `:673` — and they are kept as they are, because they are widget literals and not ARB keys. Putting them in this file would force them into `app_localizations_test.dart`'s `mustBeIdentical` set, and that set is the gate that catches an untranslated string. The Arabic typography gate declares the runs as they render.
-  ///
-  /// **AND THE ROW HAS THE SAME TWO DIVERGENCES AS THE CURTAIN SHAPE'S** — the label above the control, and the wide geometry where the prototype's `:672` is a plain `.segp`. See `settingsCurtainShape` for both.
-  ///
-  /// In en, this message translates to:
-  /// **'Star shape'**
-  String get settingsStarShape;
-
-  /// The Star field row's title. Transcribed: `eva/redesign.html:676` writes `Star field` and `:957` carries the pair.
-  ///
-  /// **THE SEGMENT'S THREE LABELS ARE THE PROTOTYPE'S OWN UNTRANSLATED ENGLISH** — `crown`, `high`, `full` at `:678` — and they are kept as they are, for `settingsStarShape`'s reason.
-  ///
-  /// **AND THE ROW HAS THE SAME TWO DIVERGENCES AS THE CURTAIN SHAPE'S** — the label above the control, and the wide geometry where the prototype's `:677` is a plain `.segp`. See `settingsCurtainShape` for both.
-  ///
-  /// In en, this message translates to:
-  /// **'Star field'**
-  String get settingsStarField;
-
-  /// The Twinkle row's title. Transcribed: `eva/redesign.html:681` writes `Twinkle` and `:957` carries the pair.
-  ///
-  /// **COMBINED WITH REDUCE MOTION, NEVER INSTEAD OF IT.** The prototype's handler sets `notwinkle` when the switch is off **or** reduce motion is on (`:1489`), and the client combines the reader's preference with the platform's the same way.
-  ///
-  /// In en, this message translates to:
-  /// **'Twinkle'**
-  String get settingsTwinkle;
-
   /// The focus & ritual group's header. Transcribed: `eva/redesign.html:682` writes `focus & ritual` and `:958` carries the pair.
   ///
   /// **SIX OF THE SEVEN CONTROLS UNDER IT ARE READ TODAY, AND THE COUNT WAS “SIX ARE READ BY NOTHING” UNTIL PHASE 7 SHIPPED.**
@@ -1483,12 +1415,6 @@ abstract class AppLocalizations {
   /// **'listen'**
   String get readingListen;
 
-  /// `:968` — `sky:["sky","سماء"]`. The crumb's third clause (`` `${tr('sky')} ${N(skyN)}` ``, `:1346`) — the count of lit stars, which is `SkyState.count`.
-  ///
-  /// In en, this message translates to:
-  /// **'sky'**
-  String get readingSky;
-
   /// `:974` — `bmk:["✦ bookmarked","✦ تم الحفظ"]`, and the leading `✦` is **deliberately dropped**: U+2726 is in no bundled family (measured — `arabic_typography_test.dart` failed with `[10022]` on the selah glyph before it became a painted star), so a toast carrying it would ship a tofu box. The glyph is decoration on a transient label; the word is the information. `readingBookmark` keeps the button's own name, which `:544` writes as `title="bookmark"` with no glyph at all.
   ///
   /// In en, this message translates to:
@@ -1550,28 +1476,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'accuracy'**
   String get journeyRingAccuracy;
-
-  /// `eva/redesign.html:968` — the i18n row `sky`, rendered by `:596`.
-  ///
-  /// In en, this message translates to:
-  /// **'sky'**
-  String get journeySky;
-
-  /// `eva/redesign.html:968` — the i18n row `stars`, rendered by `:596`.
-  ///
-  /// **Real.** `SkyRepository.count()` — the port's own doc already names `journey` as the consumer of it, and the prototype's `jSkyN` (`:596`) is written by `updateSkyWidget` (`:1186-1187`) from the same live star set.
-  ///
-  /// In en, this message translates to:
-  /// **'stars lit'**
-  String get journeyStarsLit;
-
-  /// `eva/redesign.html:968` — the i18n row `consts`, rendered by `:596`.
-  ///
-  /// **The prototype's own meaning is "books whose final verse was lit"** (`constDone`, `:1132`, set at `:1156-1157`). This client has no book-completion record, so the count is a **proxy** — the distinct books among the completed scheduled days — and the proxy is recorded at the derivation with what it gives up.
-  ///
-  /// In en, this message translates to:
-  /// **'constellations'**
-  String get journeyConstellations;
 
   /// `eva/redesign.html:936` — the i18n row `medals`, rendered by `:597`'s `.car-label`.
   ///
