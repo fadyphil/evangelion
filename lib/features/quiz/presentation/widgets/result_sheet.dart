@@ -6,6 +6,7 @@ import 'package:evangelion/features/quiz/presentation/result_l10n.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 /// The graded answer, as a **card over a veil** — the redesign's result modal.
 ///
@@ -536,7 +537,7 @@ class ResultSheet extends StatelessWidget {
     final EvaColors colors = context.colors;
     final bool dark = Theme.of(context).brightness == Brightness.dark;
 
-    return DecoratedBox(
+    final Widget cardContent = DecoratedBox(
       decoration: BoxDecoration(
         // `:444` — `background:rgba(12,14,24,.94)`; `:66` — the light arm's
         // `rgba(255,255,255,.95)`. The class doc's colour table has the token
@@ -559,6 +560,52 @@ class ResultSheet extends StatelessWidget {
           child: Padding(padding: ResultSheet.padding, child: _body(context)),
         ),
       ),
+    );
+
+    // **§14: REDUCED MOTION GETS THE END STATE, AND THE GUARD IS THE WHOLE
+    // OF IT.**
+    //
+    // The chain below is a raw `flutter_animate` one and reads no
+    // accessibility flag — `eva_animate.dart`'s class doc records that the
+    // package has no `disableAnimations` reference at all, which is why
+    // [EvaAnimate] exists. This surface keeps its own timings (300ms
+    // fade+scale, the 500ms wrong-answer shake), so it keeps the chain and
+    // takes the flag here: when motion is reduced the card is returned with
+    // **no** wrapper, which is the end state of all three effects — full
+    // size, full opacity, at rest.
+    //
+    // The check is on the **card**, not only on the modal: `ResultSheet.show`
+    // already zeroes the veil's `transitionDuration`, but the card's scale is
+    // its own declaration (`:444-446`) and the route's zero could not reach
+    // it. `result_sheet_test.dart`'s "scale-in JUMPS to the end state" is the
+    // assertion, and it reads the burst's **painted** width for exactly this
+    // reason.
+    if (MediaQuery.disableAnimationsOf(context)) return cardContent;
+
+    // Micro-interaction: color pulse for correct/incorrect result.
+    final Widget animatedCard = cardContent
+        .animate()
+        .fadeIn(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        )
+        .scale(
+          begin: const Offset(0.95, 0.95),
+          end: const Offset(1.0, 1.0),
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+    if (!result.isCorrect) {
+      return animatedCard.animate().shake(
+        duration: const Duration(milliseconds: 500),
+        hz: 4,
+        curve: Curves.easeInOut,
+      );
+    }
+    return animatedCard.animate().fadeIn(
+      duration: const Duration(milliseconds: 400),
+      delay: const Duration(milliseconds: 100),
+      curve: Curves.easeOut,
     );
   }
 
