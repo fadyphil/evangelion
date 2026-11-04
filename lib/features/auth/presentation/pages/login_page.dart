@@ -734,10 +734,23 @@ class _LoginFormState extends State<_LoginForm>
                             child: EvaButton(
                               label: strings.authEnterTheWord,
                               labelFamily: LoginPage.ctaFamilyFor(language),
-                              onPressed: () => _submit(
-                                context.read<AuthBloc>(),
-                                formIsValid: state.canSubmit,
-                              ),
+                              // **The bloc's `signingIn` arm, rendered.** The
+                              // state doc has always said "a sign-in is in
+                              // flight; the form is disabled", and the page
+                              // never read `isBusy` — so the one moment the
+                              // reader needs an answer ("did my tap land?")
+                              // looked exactly like every other frame.
+                              // `EvaButton`'s disabled face is the 45% wash it
+                              // already owns; no new widget, no new string.
+                              // The bloc drops a duplicate submit while
+                              // `signingIn` (`_onSubmitted`), so this is the
+                              // visible half of a rule that already holds.
+                              onPressed: state.isBusy
+                                  ? null
+                                  : () => _submit(
+                                      context.read<AuthBloc>(),
+                                      formIsValid: state.canSubmit,
+                                    ),
                             ),
                           );
                         },
