@@ -17,6 +17,7 @@ import 'package:evangelion/features/leaderboard/presentation/widgets/communion_y
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Rebuilt `/communion` (the cohort's board) against `eva/redesign.html:612-636`
@@ -215,15 +216,17 @@ class _CommunionBodyState extends State<_CommunionBody> {
                       selectedWindow: state.window,
                       selectedMetric: state.metric,
                       onWindowChanged: (LeaderboardWindow window) {
+                        HapticFeedback.lightImpact();
                         _requested = window;
                         context.read<LeaderboardCubit>().load(window);
                       },
                       onMetricChanged: (LeaderboardMetric metric) {
+                        HapticFeedback.lightImpact();
                         context.read<LeaderboardCubit>().selectMetric(metric);
                       },
                     ),
                     const SizedBox(height: EvaSpacing.md),
-                    _content(context, state, settings),
+                    _animatedContent(context, state, settings),
                   ],
                 ),
               ),
@@ -297,6 +300,27 @@ class _CommunionBodyState extends State<_CommunionBody> {
       );
     },
   );
+
+  Widget _animatedContent(
+    BuildContext context,
+    LeaderboardState state,
+    CommunionSettings settings,
+  ) {
+    Widget content = _content(context, state, settings);
+    if (state.status == LeaderboardStatus.ready) {
+      // The board arriving. The raw `flutter_animate` chain this replaces read
+      // no accessibility flag — `eva_animate.dart`'s whole argument — and
+      // stamped literal `350ms`/`easeOut` on both effects. [EvaAnimate] is the
+      // wrapper that checks `MediaQuery.disableAnimationsOf`, and
+      // [MotionMoment.screen] is the moment whose duration and curve this
+      // arrival already was.
+      content = EvaAnimate(
+        effects: MotionMoment.screen.entrance(const Offset(0, 12)),
+        child: content,
+      );
+    }
+    return content;
+  }
 
   Widget _content(
     BuildContext context,
