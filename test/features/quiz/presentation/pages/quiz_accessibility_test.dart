@@ -57,8 +57,9 @@ void main() {
   /// of them wrapped. A suite that built its own `SubmitResult` for the wrong arm
   /// would be a fourth transcription of a shape two already exist in, and the two
   /// copies could disagree about which numbers a wrong answer moves.
-  final Result<SubmitResult> wrongSubmission =
-      const Right<Failure, SubmitResult>(contractWrongAnswerFixture);
+  const Result<SubmitResult> wrongSubmission = Right<Failure, SubmitResult>(
+    contractWrongAnswerFixture,
+  );
 
   group('no unlabeled interactive node', () {
     /// Sweeps one state.
@@ -276,11 +277,12 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('and the feedback banner is a live region', (
+    testWidgets('and the graded card is a live region', (
       WidgetTester tester,
     ) async {
-      // The banner arrives after the screen has settled, so without
+      // The verdict arrives after the screen has settled, so without
       // `liveRegion` a screen-reader user learns about it only by exploring.
+      // The retired banner carried the flag; the graded card inherited it.
       final SemanticsHandle handle = tester.ensureSemantics();
       await gradeTheAnsweredOption(tester, submission: defaultSubmission);
 

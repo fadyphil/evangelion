@@ -109,14 +109,14 @@ forbids and which would be the wrong dependency regardless. Declaring it once
 in `core/domain/` is what lets three features share one implementation without
 sharing a feature.
 
-Verified contents: **30 `.dart` files** under `lib/core/domain/`, of which
-**5** are ports, **1** is `usecase/usecase.dart`, and **24** are entities —
-15 hand-written plus **9** generated `.freezed.dart` companions.
+Verified contents: **39 `.dart` files** under `lib/core/domain/`, of which
+**7** are ports, **1** is `usecase/usecase.dart`, and **31** are entities —
+20 hand-written plus **11** generated `.freezed.dart` companions.
 
 ```tree
 core/domain/
-  entities/    15 hand-written files, 9 generated .freezed.dart companions
-  repositories/ 5 files, 5 abstract interface classes
+  entities/    20 hand-written files, 11 generated .freezed.dart companions
+  repositories/ 7 files, 7 abstract interface classes
   usecase/     usecase.dart — UseCase<In, Out>, NoParamsUseCase<Out>
 ```
 
@@ -125,6 +125,19 @@ Two entries in this tree differ from AGENT_CONTEXT §3. That section lists
 `entities/app_theme_mode.dart:32`, and `UserRole` is a third entity file at
 `entities/user_role.dart:97` that §3 does not list at all. The entity list has
 grown past the table that describes it.
+
+**Task 5.7 added three more, and they are the first ones that had to MOVE.**
+`CurtainShape`, `SkyStarShape` and `SkyStarField` are enums the design system
+draws with and `UserSettings` holds — and `UserSettings` is in
+`core/domain/`, which **Gate 1 holds Flutter-free**. `SkyStarShape` and
+`SkyStarField` were declared inside
+`core/design_system/widgets/witness_sky.dart` until Task 5.7 and had to move
+out, because a `core/domain/` entity cannot name a type declared beside a
+Flutter widget. **They are imported by path, not re-exported through the
+design-system barrel** — `barrel_test.dart` holds the barrel to re-exporting
+nothing from a domain, and a re-export through a design-system file makes the
+analyzer report that file's own imports as `unnecessary_import`, because the
+barrel already provides the enums through that very file.
 
 ## The ports and their adapters
 
@@ -275,10 +288,11 @@ no spelling of "register this bloc" that keeps Flutter out of the closure.
 
 The cost of that is five registrations written by hand instead of generated,
 and the file says so plainly at line 58 rather than leaving it to be
-discovered. There are **8** `@module` files in `lib/app/di/modules/`, not six as
-AGENT_CONTEXT states; `result_module.dart` is deliberately empty and emits no
-registration, and the record of what the graph actually contains is the
-committed `injection.config.dart`, not the file names.
+discovered. There are **9** `@module` files in `lib/app/di/modules/`, not six as
+AGENT_CONTEXT states, and the record of what the graph actually contains is the
+committed `injection.config.dart`, not the file names. **`result_module.dart` is
+gone**: the result is a modal over the quiz, so it belongs to the `quiz` feature
+and contributes no type to the graph at all.
 
 ### The lifetime rule, and why it is not taste
 
@@ -288,11 +302,11 @@ committed `injection.config.dart`, not the file names.
 A factory or lazy singleton whose construction re-ran would hand out a
 *second* bloc with its own state. That sounds like a small problem until you
 look at `QuizState.lastResult`: it is the only holder of the submit response,
-because `features/result/` cannot import `QuizBloc` across the feature boundary.
-A second `QuizBloc` would have a `null` `lastResult` for ever, and a reader who
-answered three questions and pressed "See results" would land on `/result`,
-which cannot be built without a graded answer. The failure is not a wrong score;
-it is a screen that never appears, with nothing in the log.
+because the result renders the response and nothing can re-fetch it. A second
+`QuizBloc` would have a `null` `lastResult` for ever, and a reader who
+answered three questions and pressed "See results" would open a result card
+with nothing in it. The failure is not a wrong score; it is a card that never
+appears, with nothing in the log.
 
 `AppRouter` is the mirror-image case. A factory guarantees a second router with
 its own `navigatorKey` and no `Navigator` behind it, and nothing about either
@@ -330,16 +344,48 @@ blank frame — left green.
 
 ## Routing
 
-Navigation is `auto_route`, and `AppRouter` declares **8 entries**: seven
-`AutoRoute`s (`/login`, `/`, `/reading`, `/quiz`, `/result`, `/settings`,
-`/leaderboard`) and a `RedirectRoute` for `*`, at `app_router.dart:242-264`.
-`app_routes.dart` declares **9** route constants — the seven, plus `/servant`,
-which is deliberately declared but not routed, plus the `*` fallback. Gate 4
-verifies all nine are plain string literals, which is what makes the invariants
+Navigation is `auto_route`, and `AppRouter` declares the shell, the screens and
+a `RedirectRoute` for `*`. **`/result` is not one of them**: the result is a
+modal over the quiz, so it is presented with `showGeneralDialog` and never
+appears in the route table. `app_routes.dart` declares **12** route constants —
+the seven screens, the portal's four (`/servant` and its three siblings, all of
+them routed), plus the `*` fallback. Gate 4
+verifies all twelve are plain string literals, which is what makes the invariants
 in `app_routes_test.dart` assert anything at all.
 
 The wildcard must be listed **last**. `auto_route` matches in declaration order,
 so a `*` at the front swallows every real route; moving it turns 46 tests red.
+
+### `/` is a SHELL, and three of the screens are its tabs
+
+The redesign's navigation is a **five-slot dock**
+(`eva/redesign.html:702-708`), and `AppRouter` registers it as an
+`AutoTabsRouter`: the route at `/` is `DockShellPage`, and its **children** are
+the three real tabs — home (`''`), communion (`'communion'`) and journey
+(`'journey'`). The other two dock slots are **push actions**, not tabs: "Read"
+opens `/reading` and "Today" opens `/quiz`, and both are root routes pushed
+**over** the shell, which is what hides the dock on them.
+
+The child paths are **relative** — auto_route rejects a child path that begins
+with a slash — and they are **derived** from the absolute ones
+(`AppRoutes.communionTab => communion.substring(1)`), so `/communion` is still
+the URL and there is one source of truth for it.
+
+**The shell lives in `lib/app/`, not in a feature.** It names three features'
+routes, and AGENT_CONTEXT §3 forbids a feature importing another; `lib/app/` is
+the one directory the architecture exempts, because wiring features together is
+the composition root's whole job. The **dock widget** is a feature of its own
+(`features/dock/`) and knows nothing about routing.
+
+### The observer is ONE instance, and it has to be
+
+`AppRouter.config()`'s `navigatorObservers` is a **builder**, and auto_route
+calls it once for the root `Navigator` and again for the list the dock shell's
+tabs router **inherits**. A builder that answers `AutoRouteObserver()` builds a
+*new* observer per call, and then the observer watching the root navigator is
+not the one the pages inside the shell subscribe to — which silently kills
+every "re-read when the screen above me is popped" trigger. The observer is
+therefore built **once**, on the router, and every call hands back that object.
 
 ### The guard depends on a one-member interface, not a bloc
 
@@ -362,14 +408,21 @@ them (`auth_status.dart:33-40`). The guard protects navigation flow and nothing
 else, which is why failing closed *silently* would buy no security and would
 cost diagnosability.
 
-### `/result` is not deep-linkable, on purpose
+### The result is a modal, and it is not deep-linkable
 
-`ResultRoute` takes its `result` as a required constructor parameter, so
-`pushPath('/result')` cannot build the page. This is correct rather than
-accidental: the submit response is the only artifact the screen renders and
-there is nothing to re-fetch it from. `test/app/router/app_router_test.dart:442`
-asserts the failure deliberately, in the failing direction, so the property
-cannot rot silently.
+`/result` **is not a route**. It is a card over a veil, presented over the quiz
+(`eva/redesign.html:718-727`), and `AppRoutes.result` no longer exists. The
+submit response is the only artifact the card renders and there is nothing to
+re-fetch it from, so the card cannot be a destination at all — which is the
+same property ADR-0015 recorded for the route, with the route gone.
+
+The card is built by `QuizPage` and presented by
+`ResultSheet.show`, and the response reaches it as a required constructor
+parameter: `ResultSheet(result: …)`. There is no `ResultRoute`, so there is
+nothing for `pushPath` to fail on, and the failure ADR-0015's
+`app_router_test.dart` group asserted has nothing left to assert — the
+invariant it pinned died with the route, and the group was deleted rather than
+weakened.
 
 ### The router overrides `config()`
 
@@ -466,27 +519,27 @@ lib/
       injection.dart               @InjectableInit; stays Flutter-free
       injection.config.dart        GENERATED, committed — 30 registrations
       navigation_injection.dart    hand-written Flutter half — 10 regs
-      modules/                     8 @module files (result is empty)
+      modules/                     9 @module files
     router/
-      app_router.dart              7 AutoRoutes + 1 RedirectRoute
+      app_router.dart              AutoRoutes + 1 RedirectRoute
       app_router.gr.dart           GENERATED
       auth_guard.dart              depends on AuthStatus, not AuthBloc
   core/
-    common/                        Result<T>, Failure (12 kinds), AppConfig
+    common/                        Result<T>, Failure (12 kinds), AppConfig, ranges
     design_system/                 23 widgets, effects, motion, theme, tokens/
-    domain/                        THE SHARED KERNEL — 30 files, pure Dart
+    domain/                        THE SHARED KERNEL — 42 files, pure Dart
       entities/                    15 hand-written + 9 generated .freezed.dart
       repositories/                5 ports, 5 abstract interface classes
       usecase/                     UseCase<In, Out>, NoParamsUseCase<Out>
     navigation/                    AppRoutes, AuthStatus, landing/role access
     network/                       Dio client, error mapper, interceptors/
-  features/                        auth, home, leaderboard, quiz, reading,
-                                   result, settings — 7 features
-    <f>/domain/                    6 features have one; pure Dart, use cases only
-    <f>/data/                      4 features have one: auth, leaderboard,
-                                   reading, settings
+  features/                        auth, dock, home, journey, leaderboard, quiz,
+                                   reading, settings, sky — 9 features
+    <f>/domain/                    8 features have one; pure Dart, use cases only
+    <f>/data/                      7 features have one: auth, home, journey,
+                                   leaderboard, reading, settings, sky
     <f>/presentation/              bloc/cubit, pages, widgets
-  l10n/                            ARB + generated AppLocalizations (111 keys)
+  l10n/                            ARB + generated AppLocalizations (179 keys)
 
 tool/
   verify_all.sh                    gates 1-7 in cost order (+ --with-build)
@@ -496,10 +549,9 @@ tool/
   verify_linux_build.sh            opt-in: proves the app really builds
   verify_gates_selftest.sh         plants violations to prove gates fire
   fix_named_fold.py                the one-off Result migration fixup
-  gates/citation_check.py          every *.tsx:NNN claim resolves
+  gates/citation_check.py          every reference claim resolves
   gates/orphan_widget_check.py     every design-system widget is reachable
   baseline/gates.txt               the recorded coverage/test floor
-
 docs/
   ARCHITECTURE.md                  this file — the navigable map
   SEAMS.md                         the seven seams — read this for depth
@@ -541,12 +593,18 @@ lives in `tool/verify_all.sh` (gates 1–7) or `tool/verify_purity.sh` (the four
 architecture gates). Run `tool/verify_all.sh` for the seven fast ones and
 `--with-build` to add the eighth.
 
+**CI runs the same script**, in three jobs — gates 1–7, gate 8 on its own
+runner, and `tool/verify_gates_selftest.sh`, which plants one violation per
+gate and requires each gate to fail. A gate is never implemented twice: the
+workflow calls the script, so what CI checks and what a contributor checks are
+the same thing by construction.
+
 | # | Rule | Enforcing gate | A failure means |
 | --- | --- | --- | --- |
 | 1 | `lib`, `test`, `tool` are `dart format`-clean | `dart format --output=none --set-exit-if-changed` | Nothing else is meaningful until this passes. |
 | 2 | Types, lints and deprecated APIs | `dart analyze --fatal-infos --fatal-warnings` | One command enforces all three. It is the real gate for the forbidden-API table, which is only a seed. |
 | 3 | Purity, feature independence, generated files, route inventory | `tool/verify_purity.sh` | One of four named gates failed; each prints its own scope. |
-| 4 | Prototype citations resolve; widgets are reachable | `tool/gates/citation_check.py`, `orphan_widget_check.py` | A `*.tsx:NNN` claim points at a line that changed, or a widget is built and tested but no page instantiates it. |
+| 4 | Prototype citations resolve; widgets are reachable | `tool/gates/citation_check.py`, `orphan_widget_check.py` | A claim points at a line of the design reference that changed, or a widget is built and tested but no page instantiates it. |
 | 5 | No deprecated or lint-fixable API remains | `dart fix --dry-run` | **Read the output, not the exit code.** This command exits `0` even when it has work to do. |
 | 6 | Behaviour unchanged | `flutter test` | A behaviour changed, or a test is flaky. Use `flutter test`, never `dart test` — the plain Dart VM has no `dart:ui`. |
 | 7 | Coverage and test count meet the recorded floor | `flutter test --coverage` vs `tool/baseline/gates.txt` | Coverage or test count fell below a floor that is only ever written by `--update-baseline`, so one bad run cannot permanently lower the bar. |

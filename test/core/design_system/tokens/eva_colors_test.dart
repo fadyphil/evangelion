@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
@@ -204,11 +205,33 @@ Map<String, Object> _snapshot(EvaColors c) => <String, Object>{
   'glassFill': c.glassFill.toARGB32(),
   'glassBorder': c.glassBorder.toARGB32(),
   'glassShadow': c.glassShadow.toARGB32(),
+  // Decision 153's three accent inks. They were **absent from this snapshot**
+  // while being present on the class, which is why `every token is reachable
+  // through copyWith` could not see them: the probe table below is checked
+  // against `snapshotKeys`, so a token missing from the snapshot is a token the
+  // walk silently does not cover. Found while adding the three `bloom` tokens.
+  'emberInk': c.emberInk.toARGB32(),
+  'okInk': c.okInk.toARGB32(),
+  'errInk': c.errInk.toARGB32(),
+  // Phase 4 — `GlassTier.bloom`'s palette, transcribed from `redesign.html`.
+  'seam': c.seam.toARGB32(),
+  'seamGlow': c.seamGlow.toARGB32(),
+  'bloom': c.bloom.toARGB32(),
+  // …and the light-mode dimmer `redesign.html:73` declares as `opacity:.55`.
+  // It is in the snapshot for the same reason the three accent inks above had to
+  // be: `t = 1 reproduces the other palette exactly` is a whole-map comparison,
+  // so a token missing here is a token that comparison silently cannot see.
+  'bloomOpacity': c.bloomOpacity,
+  // Phase 4 — `.segp .thumb`'s `inset 0 0 10px rgba(255,255,255,.28)`
+  // (`redesign.html:181`). In the snapshot for the same reason as `bloom`: it is
+  // one value in both palettes, and the shared-value inventory below names it as
+  // a stated exception.
+  'emberSheen': c.emberSheen.toARGB32(),
   for (final StickerSlot slot in StickerSlot.values)
     'sticker.${slot.name}': c.sticker[slot]!.toARGB32(),
 };
 
-/// The 24 names [_snapshot] produces — seventeen tokens plus the seven sticker
+/// The 32 names [_snapshot] produces — twenty-five tokens plus the seven sticker
 /// slots. If the snapshot and this list ever drift, a `copyWith` "nothing else
 /// changed" assertion would silently start comparing fewer fields than it claims
 /// to. The count is asserted where it matters; this list is the readable
@@ -231,6 +254,14 @@ const List<String> snapshotKeys = <String>[
   'glassFill',
   'glassBorder',
   'glassShadow',
+  'emberInk',
+  'okInk',
+  'errInk',
+  'seam',
+  'seamGlow',
+  'bloom',
+  'bloomOpacity',
+  'emberSheen',
   'sticker.sky',
   'sticker.lavender',
   'sticker.pink',
@@ -252,9 +283,20 @@ List<String> _changedKeys(
 
 void main() {
   // =========================================================================
+  // BYTE-PIN INVENTORY, RECORDED SO THE NEXT READER DOES NOT RECOUNT WRONG.
+  //
+  // The two spec tests below pin 42 colours as packed hexes — 18 per palette
+  // (canvas, surface, raised, ink, ink2, ink3, line, ember, emberDeep, onEmber,
+  // ok, err, glassFill, glassBorder, glassShadow, seam, seamGlow, bloom) plus
+  // the 6 Decision-153 ink pins (emberInk, okInk, errInk × dark/light). The 6
+  // opacity expects (orb/aurora/bloom × dark/light) bring the two tests to 48
+  // expect() calls. The plan's "34 hexes" counted total expect() calls (17 × 2:
+  // 15 colours + 2 opacities) and mislabelled them hexes; its "23 single-line +
+  // 9 split-line" breakdown reads 23 only because a repo-wide `expect(_hex`
+  // grep also catches the lerp interior test's 2.
   group('the dark palette', () {
     test('carries every dark token value from the spec', () {
-      final EvaColors dark = const EvaColors.dark();
+      const EvaColors dark = EvaColors.dark();
 
       expect(_hex(dark.canvas), _argb(0x05, 0x08, 0x1A), reason: 'canvas');
       expect(_hex(dark.surface), _argb(0x0D, 0x12, 0x24), reason: 'surface');
@@ -272,9 +314,35 @@ void main() {
       expect(_hex(dark.onEmber), _argb(0x0D, 0x0A, 0x04), reason: 'onEmber');
       expect(_hex(dark.ok), _argb(0x4E, 0xCC, 0xA3), reason: 'ok');
       expect(_hex(dark.err), _argb(0xFF, 0x6B, 0x6B), reason: 'err');
+      // Decision 153 — in dark the accent inks ARE the accents, pinned here so
+      // a future ink edit fails in the spec test, not just in the contrast gate.
+      expect(
+        _hex(dark.emberInk),
+        _argb(0xE8, 0xA3, 0x3D),
+        reason: 'emberInk — #E8A33D, the accent itself in dark',
+      );
+      expect(
+        _hex(dark.okInk),
+        _argb(0x4E, 0xCC, 0xA3),
+        reason: 'okInk — #4ECCA3, the accent itself in dark',
+      );
+      expect(
+        _hex(dark.errInk),
+        _argb(0xFF, 0x6B, 0x6B),
+        reason: 'errInk — #FF6B6B, the accent itself in dark',
+      );
 
       expect(dark.orbOpacity, 0.55, reason: 'orbOpacity');
       expect(dark.auroraOpacity, 0.18, reason: 'auroraOpacity');
+      // `redesign.html:73` dims the wash in **light only**, so dark is 1.0 — an
+      // absence of a rule, asserted rather than defaulted.
+      expect(
+        dark.bloomOpacity,
+        1.0,
+        reason:
+            'bloomOpacity — dark is undimmed; the .55 is light\'s, '
+            'redesign.html:73',
+      );
 
       expect(
         _hex(dark.glassFill),
@@ -290,6 +358,28 @@ void main() {
         _hex(dark.glassShadow),
         _argb(0x00, 0x00, 0x00, 0x59),
         reason: 'glassShadow — rgba(0,0,0,0.35)',
+      );
+
+      // Phase 4 — the `.hor` seam and the `.bloom` wash, from `redesign.html`.
+      // These are **not** `03-design-system.md` §5.1 values: §5.1 publishes
+      // fourteen tokens per brightness and names no seam and no wash. They are
+      // transcribed from the redesign reference, which is the design source of
+      // truth for the surfaces they paint, and each pin carries the line it came
+      // from so a wrong citation is a wrong number.
+      expect(
+        _hex(dark.seam),
+        _argb(0xFF, 0xFF, 0xFF, 0xD9),
+        reason: 'seam — rgba(255,255,255,.85), redesign.html:257',
+      );
+      expect(
+        _hex(dark.seamGlow),
+        _argb(0xFF, 0xFF, 0xFF, 0x99),
+        reason: 'seamGlow — rgba(255,255,255,.6), redesign.html:257',
+      );
+      expect(
+        _hex(dark.bloom),
+        _argb(0xE4, 0x57, 0xD6, 0x8C),
+        reason: 'bloom — rgba(228,87,214,.55), redesign.html:254',
       );
     });
 
@@ -315,7 +405,7 @@ void main() {
 
   group('the light palette', () {
     test('carries every light token value from the spec', () {
-      final EvaColors light = const EvaColors.light();
+      const EvaColors light = EvaColors.light();
 
       expect(_hex(light.canvas), _argb(0xF0, 0xEE, 0xFF), reason: 'canvas');
       expect(_hex(light.surface), _argb(0xFF, 0xFF, 0xFF), reason: 'surface');
@@ -339,6 +429,23 @@ void main() {
       );
       expect(_hex(light.ok), _argb(0x1A, 0x8C, 0x6A), reason: 'ok');
       expect(_hex(light.err), _argb(0xD6, 0x3B, 0x3B), reason: 'err');
+      // Decision 153 — in light these are darker than the fills, and they are
+      // the whole reason the tokens exist.
+      expect(
+        _hex(light.emberInk),
+        _argb(0x84, 0x56, 0x10),
+        reason: 'emberInk — #845610, the light gold ink',
+      );
+      expect(
+        _hex(light.okInk),
+        _argb(0x14, 0x6C, 0x52),
+        reason: 'okInk — #146C52, the light success ink',
+      );
+      expect(
+        _hex(light.errInk),
+        _argb(0xB7, 0x26, 0x26),
+        reason: 'errInk — #B72626, the light error ink',
+      );
 
       expect(light.orbOpacity, 0.18, reason: 'orbOpacity');
       expect(light.auroraOpacity, 0.10, reason: 'auroraOpacity');
@@ -358,11 +465,45 @@ void main() {
         _argb(0x12, 0x0E, 0x28, 0x1F),
         reason: 'glassShadow — rgba(18,14,40,0.12), NOT the brief’s #221C15',
       );
+
+      // Phase 4 — the light `.hor`, `redesign.html:72`:
+      // `linear-gradient(90deg,transparent,rgba(154,123,25,.8),transparent)`
+      // over `box-shadow:0 0 12px rgba(154,123,25,.5)`.
+      expect(
+        _hex(light.seam),
+        _argb(0x9A, 0x7B, 0x19, 0xCC),
+        reason: 'seam — rgba(154,123,25,.8), redesign.html:72',
+      );
+      expect(
+        _hex(light.seamGlow),
+        _argb(0x9A, 0x7B, 0x19, 0x80),
+        reason: 'seamGlow — rgba(154,123,25,.5), redesign.html:72',
+      );
+      // …and the wash is the SAME value light uses as dark, because
+      // `redesign.html:73` dims `.bloom` with `opacity:.55` and never re-hues
+      // it. The dimmer is `bloomOpacity` and it IS per-brightness — which is
+      // what makes the shared hue below correct rather than accidental.
+      expect(
+        _hex(light.bloom),
+        _argb(0xE4, 0x57, 0xD6, 0x8C),
+        reason:
+            'bloom — rgba(228,87,214,.55), redesign.html:254; light dims it '
+            'with opacity, redesign.html:73',
+      );
+      expect(
+        light.bloomOpacity,
+        0.55,
+        reason:
+            'bloomOpacity — `opacity:.55` on all four `.bloom`s, '
+            'redesign.html:73. NOT caller state: a caller-state dimmer that no '
+            'caller sets leaves the card family light-mode-wrong the moment it '
+            'lands',
+      );
     });
   });
 
   group('the two palettes are genuinely different', () {
-    test('every colour and opacity token differs, except the sticker map', () {
+    test('every colour and opacity token differs, except the stickers and the wash', () {
       final Map<String, Object> dark = _snapshot(const EvaColors.dark());
       final Map<String, Object> light = _snapshot(const EvaColors.light());
 
@@ -373,7 +514,26 @@ void main() {
           if (dark[key] == light[key]) key,
       ];
       expect(shared, <String>[
-        // The ONLY values permitted to match are the seven stickers: §5.1
+        // …and the bloom wash, for a DIFFERENT and stronger reason: the
+        // prototype's own light override (`redesign.html:73`) dims `.bloom`
+        // with `opacity:.55` and never touches the `--bh` colour, so light and
+        // dark wash the same hue. The dimmer is a **separate** token
+        // (`bloomOpacity`, 1.0 / 0.55) precisely because this one is not — so the
+        // exception below is about the hue alone and the light palette is not
+        // shipping the wash at full strength.
+        //
+        // It leads the list because that is `_snapshot`'s own key order, and the
+        // assertion compares the list — so a token added to `_snapshot` in the
+        // wrong place shows up here rather than being absorbed.
+        'bloom',
+        // The segmented picker's thumb sheen, and the SECOND stated exception.
+        // `redesign.html:178-191` is `.segp` in full and the light override at
+        // `:69` re-points only the track, so `.thumb`'s `inset …rgba(255,255,255,.28)`
+        // is one declaration in both modes — the same reason [bloom] leads, and
+        // the reason the thumb is not lit with [seamGlow] (which *is* re-hued to
+        // gold at `:72`, on a different element).
+        'emberSheen',
+        // The OTHER values permitted to match are the seven stickers: §5.1
         // publishes one palette with no light variant.
         'sticker.sky',
         'sticker.lavender',
@@ -383,7 +543,135 @@ void main() {
         'sticker.leaf',
         'sticker.sun',
       ], reason: 'a shared token means one theme ships the wrong colour');
-      expect(shared.length, 7);
+      expect(shared.length, 9);
+    });
+
+    // =====================================================================
+    // `bloomOpacity` — the light-mode wash dimmer, and the token this group
+    // exists for.
+    //
+    // It is the one per-brightness float whose **omission from `lerp` is
+    // invisible**: `EvaColors`'s constructor is `required`, but `this.bloomOpacity`
+    // satisfies a dropped argument, so the row compiles, the whole-suite green
+    // stays green, and the wash arrives in a light theme at full strength. The
+    // mutation below is the proof that the tests here can see it.
+    // =====================================================================
+    group('bloomOpacity is the prototype\'s light-mode dimmer', () {
+      test('1.0 dark / 0.55 light, and the .55 is redesign.html:73\'s', () {
+        // Read against the prototype rather than against a literal, so a change
+        // to `redesign.html` shows up here and not as a mysterious golden diff
+        // in `glass_surface_test.dart`.
+        final List<String> html = File('eva/redesign.html').readAsLinesSync();
+
+        expect(html[72], contains('.bloom{opacity:.55}'));
+        expect(const EvaColors.dark().bloomOpacity, 1.0);
+        expect(const EvaColors.light().bloomOpacity, 0.55);
+
+        // …and the token is a **number**, not a colour: the prototype's dimmer
+        // is `opacity:`, not a re-hued `--bh`, which is why `bloom` above is
+        // shared and this is not.
+        expect(
+          html[72],
+          contains('opacity:.55'),
+          reason: 'an opacity, not a hue',
+        );
+        expect(
+          html[72],
+          isNot(contains('--bh')),
+          reason:
+              'if the prototype ever re-hued the wash instead of dimming it, '
+              'the exception on `bloom` above would be wrong and the dimmer '
+              'would belong inside the colour',
+        );
+      });
+
+      test('and it is the THIRD per-brightness float, all three lerped', () {
+        // The claim `seamGlow`'s doc's corrected premise now rests on. Written
+        // as an inventory rather than as three hand-written expectations, so a
+        // fourth per-brightness float arriving without a doc update is visible
+        // here and not three months later in a review of that doc.
+        final Map<String, double> darkFloats = <String, double>{
+          'orbOpacity': const EvaColors.dark().orbOpacity,
+          'auroraOpacity': const EvaColors.dark().auroraOpacity,
+          'bloomOpacity': const EvaColors.dark().bloomOpacity,
+        };
+        final EvaColors mid = const EvaColors.dark().lerp(
+          const EvaColors.light(),
+          0.5,
+        );
+
+        for (final String key in darkFloats.keys) {
+          expect(
+            snapshotKeys,
+            contains(key),
+            reason: '$key must be snapshotted',
+          );
+        }
+        expect(
+          mid.bloomOpacity,
+          closeTo((darkFloats['bloomOpacity']! + 0.55) / 2, 1e-9),
+          reason: 'the third float is lerped like the first two',
+        );
+        expect(
+          mid.bloomOpacity,
+          greaterThan(const EvaColors.light().bloomOpacity),
+          reason:
+              'and lands strictly between the endpoints — 1.0 and 0.55 cannot '
+              'be interior at either, so this is what a `lerp` that kept '
+              '`this` cannot satisfy',
+        );
+      });
+
+      test('MUTATION PROOF — two mutations, and only one of them compiles', () {
+        // Not a runtime check; a record of what was done to prove the tests
+        // above are load-bearing. Both mutations were applied to `EvaColors`
+        // .lerp and `eva_colors_test.dart` was run.
+        //
+        // **1. Delete the `bloomOpacity:` row entirely.**
+        //
+        // ```text
+        // lib/core/design_system/tokens/eva_colors.dart:499:21: Error:
+        //   Required named parameter 'bloomOpacity' must be provided.
+        // ```
+        //
+        // A **compile error**, not a silent always-dark. The plan's Step 2 for
+        // this token says an `lerp` omission "makes the token silently
+        // always-dark", and that is **false for this class**: every field of
+        // `EvaColors`'s constructor is `required`, so a dropped row cannot
+        // compile. The premise holds for a class whose constructor defaults its
+        // fields, and `EvaColors` is explicitly the opposite — its own doc says
+        // "Every field is required rather than defaulted… a palette that
+        // silently picks up a default is a palette where 'which colour is
+        // this?' has two answers." So the compiler is already the gate here,
+        // and the instruction's fear is not this class's failure mode.
+        //
+        // **2. Keep the row but lerp it to itself** —
+        // `d(bloomOpacity, bloomOpacity)` instead of
+        // `d(bloomOpacity, other.bloomOpacity)`.
+        //
+        // This one **compiles**, and it is the real failure: the wash arrives in
+        // a light theme at 1.0. Red on `eva_colors_test.dart`:
+        //
+        // - `t = 1 reproduces the other palette exactly` — whole-map compare,
+        //   light's 0.55 vs the lerped 1.0.
+        // - `the midpoint sits genuinely between the endpoints` and `the
+        //   midpoint is strictly interior, not one endpoint in disguise` —
+        //   both name `bloomOpacity` explicitly.
+        // - `and it is the THIRD per-brightness float, all three lerped`.
+        //
+        // **Not** red, and worth recording: `the two palettes are genuinely
+        // different`, because that test reads two `EvaColors` constructors and
+        // never calls `lerp`. "These two palettes differ" and "a transition
+        // between them interpolates" are different claims, and only the second
+        // is about `lerp`.
+        //
+        // Both mutations were reverted. `expect(snapshotKeys,
+        // contains('bloomOpacity'))` below is the standing reminder that the
+        // *snapshot* is what made mutation 2 observable at all: without the key,
+        // the `t = 1` comparison would have compared 30 fields and reported
+        // success.
+        expect(snapshotKeys, contains('bloomOpacity'));
+      });
     });
 
     test('both palettes carry the shared sticker map', () {
@@ -401,6 +689,86 @@ void main() {
           reason: 'a slot missing from one palette throws during lerp',
         );
       }
+    });
+  });
+
+  // =========================================================================
+  group("GlassTier.bloom's palette — seam, seamGlow, bloom", () {
+    // These three are not `03-design-system.md` §5.1 tokens. §5.1 publishes
+    // fourteen per brightness and names no seam and no wash; they are
+    // transcribed from `eva/redesign.html`, which is the design source of truth
+    // for the cards they paint. Their values are pinned above; what this group
+    // asserts is the *reason* the palette looks the way it does, because a
+    // well-formed hex nobody can account for is a colour that will be "tidied"
+    // by the next reader.
+
+    test('the seam is white in dark and gold in light, from two overrides', () {
+      // `redesign.html:257` (base) and `:72` (`[data-mode=light]`). The alpha is
+      // a separate claim from the hue, so both are stated: `.85`/`.8` for the
+      // seam and `.6`/`.5` for its glow.
+      expect(const EvaColors.dark().seam, const Color(0xD9FFFFFF));
+      expect(const EvaColors.light().seam, const Color(0xCC9A7B19));
+      expect(const EvaColors.dark().seamGlow, const Color(0x99FFFFFF));
+      expect(const EvaColors.light().seamGlow, const Color(0x809A7B19));
+      // The glow is a **lower** alpha than the seam it glows, in both palettes:
+      // `rgba(…, .6)` behind `rgba(…, .85)` and `rgba(…, .5)` behind `rgba(…, .8)`.
+      expect(
+        const EvaColors.dark().seamGlow.a,
+        lessThan(const EvaColors.dark().seam.a),
+      );
+      expect(
+        const EvaColors.light().seamGlow.a,
+        lessThan(const EvaColors.light().seam.a),
+      );
+    });
+
+    test('the wash is one hue in both palettes, because light dims it', () {
+      // The counterfactual matters: a test that only asserted equality would pass
+      // if the token were forgotten in the light constructor and defaulted to the
+      // dark value. `EvaColors.light()` is a required-parameter constructor with
+      // no defaults, so a forgotten field is a compile error — and this asserts
+      // the *value* the light palette declares rather than the dark one it
+      // happens to equal.
+      expect(const EvaColors.light().bloom, const Color(0x8CE457D6));
+      expect(const EvaColors.dark().bloom, const Color(0x8CE457D6));
+      // `rgba(228,87,214,.55)` — the `--bh` default in `redesign.html:254`.
+      expect(const EvaColors.dark().bloom.a, closeTo(0.55, 0.005));
+    });
+
+    test('a per-host `--bh` is a caller parameter, not a token', () {
+      // The claim that decides the widget's shape, asserted against the
+      // reference rather than against this repository's taste. `glass_surface_test`
+      // walks every `--bh` occurrence in the file; here the claim is only that
+      // the two host elements already disagree, so no single token can serve
+      // both.
+      final String html = File('eva/redesign.html').readAsStringSync();
+
+      // `#votdCard` (`:519`) and `#lastCard` (`:524`) are the two `.hcard`s.
+      expect(html, contains('id="votdCard" style="--bh:rgba(228,87,214,.55)"'));
+      expect(html, contains('id="lastCard" style="--bh:rgba(232,176,75,.35)"'));
+      // …and the medals: FOUR declarations, THREE new hues. `:600` is deliberately
+      // not asserted here, because it is not a new hue — `rgba(228,87,214,.5)`
+      // is the default's own hue at a lower alpha. That omission used to be
+      // papered over by a comment claiming "the four medals each carry their
+      // own", which is the same over-claim the doc above it makes and the same
+      // shape of error: four things declared, three asserted, the gap described
+      // as if it were not a gap.
+      expect(html, contains('class="medal" style="--bh:rgba(244,227,178,.5)"'));
+      expect(html, contains('class="medal" style="--bh:rgba(217,142,50,.5)"'));
+      expect(html, contains('class="medal" style="--bh:rgba(79,116,255,.5)"'));
+      // The fourth one IS in the file, and its absence from the three above is
+      // the point: it repeats `:254`'s hue, which is why a single `bloom` token
+      // cannot reach it at `.5`. So it is asserted as the *repeat* rather than
+      // as a fourth hue — which is a stronger claim, because it would fail if
+      // the prototype's fourth medal were given a hue of its own.
+      expect(html, contains('class="medal" style="--bh:rgba(228,87,214,.5)"'));
+      expect(
+        const EvaColors.dark().bloom,
+        const Color(0x8CE457D6),
+        reason:
+            'so `:600` differs from the token in **alpha only**, which is the '
+            'reason a caller parameter exists rather than a hue list',
+      );
     });
   });
 
@@ -673,7 +1041,7 @@ void main() {
   // =========================================================================
   group('copyWith replaces exactly what it is handed', () {
     test('with no arguments returns an equal, distinct instance', () {
-      final EvaColors dark = const EvaColors.dark();
+      const EvaColors dark = EvaColors.dark();
       final EvaColors copy = dark.copyWith();
 
       expect(_snapshot(copy), _snapshot(dark));
@@ -684,11 +1052,11 @@ void main() {
       );
     });
 
-    test('changes one token and leaves the other twenty-three untouched', () {
-      final EvaColors dark = const EvaColors.dark();
+    test('changes one token and leaves the other twenty-nine untouched', () {
+      const EvaColors dark = EvaColors.dark();
       // Built through a runtime expression so the replacement cannot be the
       // canonicalised `ink` object `dark.ink` already holds.
-      final Color replacement = const Color.fromARGB(0xFF, 0x11, 0x22, 0x33);
+      const Color replacement = Color.fromARGB(0xFF, 0x11, 0x22, 0x33);
       final EvaColors copy = dark.copyWith(ink: replacement);
 
       final Map<String, Object> before = _snapshot(dark);
@@ -800,7 +1168,7 @@ void main() {
       // exactly one changed key. A token that `copyWith` silently ignores — a
       // parameter the implementation declares but never consumes — shows up
       // here as a zero-length change list, which is the failure this catches.
-      final EvaColors base = const EvaColors.dark();
+      const EvaColors base = EvaColors.dark();
       final Map<String, Object> baseSnapshot = _snapshot(base);
 
       // A colour no palette entry uses, so "changed" cannot be confused with
@@ -823,12 +1191,28 @@ void main() {
         'glassFill': base.copyWith(glassFill: probe(0x1D)),
         'glassBorder': base.copyWith(glassBorder: probe(0x1E)),
         'glassShadow': base.copyWith(glassShadow: probe(0x1F)),
+        // Decision 153's three accent inks. Absent until Phase 4 added them to
+        // [_snapshot] — which is the point of the `snapshotKeys` equality below:
+        // it is the check that turns "a token nobody walks" into a red.
+        'emberInk': base.copyWith(emberInk: probe(0x20)),
+        'okInk': base.copyWith(okInk: probe(0x21)),
+        'errInk': base.copyWith(errInk: probe(0x22)),
+        // Phase 4's `.hor` / `.bloom` palette.
+        'seam': base.copyWith(seam: probe(0x23)),
+        'seamGlow': base.copyWith(seamGlow: probe(0x24)),
+        'bloom': base.copyWith(bloom: probe(0x25)),
         'orbOpacity': base.copyWith(orbOpacity: 0.11),
         'auroraOpacity': base.copyWith(auroraOpacity: 0.12),
+        // The third per-brightness float, and the one whose `lerp` omission is
+        // the easiest to write: `EvaColors`'s constructor is `required`, so a
+        // `lerp` that leaves the row out still compiles — `this.bloomOpacity`
+        // satisfies it — and the token would arrive in a light theme at 1.0.
+        'bloomOpacity': base.copyWith(bloomOpacity: 0.77),
+        'emberSheen': base.copyWith(emberSheen: probe(0x26)),
       };
 
-      // Seventeen mutable tokens: fifteen colours and the two opacities. The
-      // sticker map is covered by its own test above.
+      // Twenty-five mutable tokens: twenty-two colours and the three opacities.
+      // The sticker map is covered by its own test above.
       expect(
         probes.keys.toSet(),
         snapshotKeys.where((String key) => !key.startsWith('sticker.')).toSet(),
@@ -845,7 +1229,7 @@ void main() {
   // =========================================================================
   group('lerp interpolates rather than picking an endpoint', () {
     test('t = 0 reproduces this palette exactly', () {
-      final EvaColors dark = const EvaColors.dark();
+      const EvaColors dark = EvaColors.dark();
       final Map<String, Object> start = _snapshot(dark);
       final Map<String, Object> blended = _snapshot(
         dark.lerp(const EvaColors.light(), 0),
@@ -863,8 +1247,8 @@ void main() {
       // `t`, always returns `this`, or — the subtle one — a `lerp` that drops a
       // field from its constructor call. A dropped field keeps its value from
       // `this` and therefore *looks* right at t = 0 and wrong only here.
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
 
       expect(_snapshot(dark.lerp(light, 1)), _snapshot(light));
       expect(_snapshot(light.lerp(dark, 1)), _snapshot(dark));
@@ -876,8 +1260,8 @@ void main() {
       // `other.x` off an unsound path is the classic self-lerp crash, and with a
       // lerp that skipped work when `other == this` this proves the skip is
       // value-correct rather than merely fast.
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
 
       for (final EvaColors palette in <EvaColors>[dark, light]) {
         expect(
@@ -891,8 +1275,8 @@ void main() {
     });
 
     test('the midpoint sits genuinely between the endpoints', () {
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
       final EvaColors mid = dark.lerp(light, 0.5);
 
       for (final String name in <String>[
@@ -901,6 +1285,11 @@ void main() {
         'ember',
         'err',
         'glassShadow',
+        // Phase 4's `.hor` pair — the two tokens whose light values differ from
+        // their dark ones in BOTH hue and alpha, so a lerp that pinned either
+        // would show up here.
+        'seam',
+        'seamGlow',
       ]) {
         final Color from = _colorNamed(dark, name);
         final Color to = _colorNamed(light, name);
@@ -935,11 +1324,19 @@ void main() {
         mid.auroraOpacity,
         closeTo((dark.auroraOpacity + light.auroraOpacity) / 2, 1e-9),
       );
+      // The one whose omission is silent. `t = 1` above already catches a dropped
+      // row, but this states the *shape* of the claim — three per-brightness
+      // floats, all lerped — rather than leaving the reader to infer it from a
+      // whole-map comparison they have to trust.
+      expect(
+        mid.bloomOpacity,
+        closeTo((dark.bloomOpacity + light.bloomOpacity) / 2, 1e-9),
+      );
     });
 
     test('the midpoint is strictly interior, not one endpoint in disguise', () {
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
       final EvaColors mid = dark.lerp(light, 0.5);
 
       // `canvas`: dark #05081A → light #F0EEFF. A lerp that clamped, snapped or
@@ -953,16 +1350,21 @@ void main() {
       );
 
       // The doubles are the cheapest interior proof because they need no channel
-      // decoding: 0.55 → 0.18 cannot be interior at 0.55 or at 0.18.
+      // decoding: 0.55 → 0.18 cannot be interior at 0.55 or at 0.18. And 1.0 →
+      // 0.55 cannot be interior at either end, which is the case that would fail
+      // for a `lerp` that silently kept `this` — exactly what a dropped
+      // `bloomOpacity` row does.
       expect(mid.orbOpacity, greaterThan(light.orbOpacity));
       expect(mid.orbOpacity, lessThan(dark.orbOpacity));
       expect(mid.auroraOpacity, greaterThan(light.auroraOpacity));
       expect(mid.auroraOpacity, lessThan(dark.auroraOpacity));
+      expect(mid.bloomOpacity, greaterThan(light.bloomOpacity));
+      expect(mid.bloomOpacity, lessThan(dark.bloomOpacity));
     });
 
     test('t is honoured monotonically across the whole range', () {
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
 
       double opacityAt(double t) => dark.lerp(light, t).orbOpacity;
       expect(opacityAt(0), closeTo(dark.orbOpacity, 1e-12));
@@ -993,8 +1395,13 @@ void main() {
       // 255 — the default when `t` is applied per-channel on a 0xAARRGGBB int —
       // would render glass as an opaque slab mid-transition and pass every
       // opaque-colour assertion above.
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      //
+      // CORRECTED IN PHASE 4: they were **not** the only such tokens. `seam`,
+      // `seamGlow` and `bloom` are three more, and this test's own doc claimed
+      // exhaustiveness it did not have — the same defect class as a `_snapshot`
+      // missing a field, in a paragraph rather than in a table.
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
       final EvaColors mid = dark.lerp(light, 0.5);
 
       expect(
@@ -1010,6 +1417,27 @@ void main() {
         closeTo((dark.glassShadow.a + light.glassShadow.a) / 2, 0.01),
       );
       expect(mid.glassFill.a, lessThan(1.0), reason: 'not fully opaque');
+
+      // The six translucent tokens, walked rather than listed, so a seventh is
+      // covered by being added.
+      for (final String name in <String>[
+        'glassFill',
+        'glassBorder',
+        'glassShadow',
+        'seam',
+        'seamGlow',
+        'bloom',
+      ]) {
+        expect(
+          _colorNamed(mid, name).a,
+          closeTo(
+            (_colorNamed(dark, name).a + _colorNamed(light, name).a) / 2,
+            0.01,
+          ),
+          reason: '$name.a must interpolate, not snap',
+        );
+      }
+
       expect(
         dark.glassFill.a,
         closeTo(0x0D / 0xFF, 1e-9),
@@ -1023,8 +1451,8 @@ void main() {
     });
 
     test('interpolates every sticker slot into a map of its own', () {
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
       final EvaColors mid = dark.lerp(light, 0.5);
 
       expect(
@@ -1071,13 +1499,51 @@ void main() {
       expect(mid.sticker[StickerSlot.sun], const Color(0xFF00FF00));
     });
 
+    test('a custom bloom still interpolates, which is the only way to see it', () {
+      // **A GAP THIS GROUP HAD, FOUND BY MUTATION.** Both stock palettes declare
+      // the *same* `bloom` — `redesign.html:73` dims the wash with an opacity and
+      // never re-hues it — so on the stock pair `c(bloom, other.bloom)` and a bare
+      // `bloom` produce identical results at every `t`. Writing `bloom: bloom`
+      // into `lerp` therefore leaves **every other test in this file green**,
+      // including `t = 1 reproduces the other palette exactly` and the
+      // alpha-interpolation walk, because the field it drops is one that happens
+      // to agree with itself.
+      //
+      // The witness is a palette the caller built, which is exactly what
+      // `copyWith(bloom: …)` produces and the only shape in which the two
+      // spellings differ. Same mechanism as the sticker-map aliasing assertions
+      // above, and for the same reason: the palette is one palette, so a correct
+      // interpolation is indistinguishable from a dropped field by value.
+      final EvaColors custom = const EvaColors.dark().copyWith(
+        bloom: const Color(0xFF00FF00),
+      );
+      expect(custom.bloom, const Color(0xFF00FF00), reason: 'precondition');
+
+      final EvaColors mid = custom.lerp(const EvaColors.light(), 0.5);
+      expect(mid.bloom, isNot(custom.bloom), reason: 'the field never moved');
+      expect(mid.bloom, isNot(const EvaColors.light().bloom));
+      expect(
+        mid.bloom,
+        Color.lerp(const Color(0xFF00FF00), const EvaColors.light().bloom, 0.5),
+      );
+
+      // …and the stock pair still satisfies both spellings, which is why it is
+      // not the witness.
+      expect(
+        const EvaColors.dark().lerp(const EvaColors.light(), 0.5).bloom,
+        const EvaColors.dark().bloom,
+        reason:
+            'dark and light agree, so nothing here could ever distinguish them',
+      );
+    });
+
     test('a null other returns this unchanged at every t, including t = 1', () {
       // `lerp(null, t)` is how `ThemeData` asks for "no blend", and it is the
       // one path where an implementation can be sloppy about `t`. Returning a
       // *blend* would be impossible (there is nothing to blend toward) but
       // returning a `copyWith`-with-nulls copy is not — so assert on values
       // across the range, not just on non-nullness.
-      final EvaColors dark = const EvaColors.dark();
+      const EvaColors dark = EvaColors.dark();
       for (final double t in <double>[0, 0.25, 0.5, 0.75, 1]) {
         expect(_snapshot(dark.lerp(null, t)), _snapshot(dark), reason: 't=$t');
       }
@@ -1092,8 +1558,8 @@ void main() {
       // therefore the strongest claim that is actually true of the framework,
       // and it is still far stronger than "both are non-null": a lerp that
       // ignored `t`, clamped it, or always returned `this` is off by hundreds.
-      final EvaColors dark = const EvaColors.dark();
-      final EvaColors light = const EvaColors.light();
+      const EvaColors dark = EvaColors.dark();
+      const EvaColors light = EvaColors.light();
       final EvaColors forward = dark.lerp(light, 0.3);
       final EvaColors backward = light.lerp(dark, 0.7);
 
@@ -1212,6 +1678,12 @@ Color _colorNamed(EvaColors c, String name) => switch (name) {
   'onEmber' => c.onEmber,
   'ok' => c.ok,
   'err' => c.err,
+  'emberInk' => c.emberInk,
+  'okInk' => c.okInk,
+  'errInk' => c.errInk,
+  'seam' => c.seam,
+  'seamGlow' => c.seamGlow,
+  'bloom' => c.bloom,
   'glassFill' => c.glassFill,
   'glassBorder' => c.glassBorder,
   'glassShadow' => c.glassShadow,

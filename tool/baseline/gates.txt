@@ -12,5 +12,143 @@
 # the cut library, AGENT_CONTEXT §2 decision 1). The 36-test drop is that deleted
 # suite and its 8 goldens — no live test was lost, and coverage ROSE from 98.25% to
 # 98.39% over the same change.
-test_count      2507
-coverage_pct    98.25
+#
+# **2507 → 3591 and 98.25% → 98.74% in Phase 6 of the Lumen redesign** (the
+# dock, the shell, the three tabs, and the result as a modal). The floor had
+# drifted a thousand tests behind the suite, which made gate 6 **toothless**: a
+# run that lost a thousand tests would still have passed it. Re-recording it is a
+# **strengthening** — the run it was recorded from was green, and the floor now
+# sits at the suite's own size.
+#
+# **3591 → 3691 and 98.74% → 98.83% with Phase 7's ritual** (the selah timer,
+# the focus dim, the vespers auto-dim, the breath guide and the haptics), plus
+# the three regression tests a review asked for and the two gate closures.
+#
+# **3691 → 3744 and 98.83% → 98.85% with Phase 7's second pass** — the three
+# unplaced widgets PLACED (`GoldFlecks` on the quiz's correct option,
+# `EvaAnimate` on the option card's entrance, `EvaTypeScale` at
+# `MaterialApp.router.builder`), the ritual's three gaps (the quiz's answer
+# haptics, the amen's toast, the selah's flare recorded), the shader clock
+# HELD AT ZERO under reduced motion, the OS's reduce-motion switch honoured
+# MID-SESSION, the prototype's 128-row I18N table MEASURED, and the orphan
+# gate's inventory widened to all of `lib/` with its router DERIVED.
+#
+# **3744 → 3634 and 98.85% HELD with the old design's ORBS retired.** The count
+# FELL by 110, and the fall is the point: the orbs' three suites went with the
+# orbs they tested (41 + 51 + 11 tests), the motion suite lost its hue and
+# aurora clock assertions (13), and the token suite lost the twelve dead
+# members' assertions. **Coverage did not move**, because the code that went
+# and the tests that went were the same code.
+#
+# **3634 → 3633 and 98.85% HELD with the React prototype retired.** The count fell
+# by ONE, and the one is explained: the blur-radius test used to assert the
+# **prototype's** eight radii, one per case, and it now asserts the **redesign's**
+# seven — because the prototype's radii died with the prototype and the client
+# ships the redesign's. A test that asserted a design the app does not use was
+# counting against the suite for nothing.
+#
+# **The prototype actually had NINE radii, not eight** — `8, 12, 12, 16, 16, 20,
+# 20, 24, 24`, measured at nine sites in the deleted file — and **two documents
+# each listed eight** and disagreed about which one was missing. The median of
+# nine is 16, so the conclusion held and the lists did not; both are corrected.
+#
+# **The `--update-baseline` script REWROTE this file down to three lines, and
+# the history was put back by hand.** The file's own rule is that the old and
+# the new values are visible in the commit, and a running history is how a
+# reader tells a STRENGTHENING from a LOWERED floor: 2541 → 3691 → 3744 → 3634,
+# with coverage rising or holding at every step, and every re-recording taken
+# from a GREEN run. A bare `test_count` line cannot say that, and the next
+# re-recording would have had nothing to point at.
+#
+# ## `uncovered_lines` IS THE FLOOR, AND `coverage_pct` IS NOT
+#
+# The floor is now a **budget of uncovered lines** — an integer — and the
+# percentage beside it is a rendering of that budget at the tree's current
+# size, not the budget itself. The comparison gate 7 makes is
+# `uncovered <= uncovered_lines`, exactly.
+#
+# **WHY A PERCENTAGE WAS NOT ENOUGH, and this is not a story about rounding.**
+#
+# **A PERCENTAGE FLOOR WIDENS ITSELF AS THE CODE GROWS.** 98.85% of 8601
+# lines is 99 uncovered lines; 98.85% of 8701 lines is **100** — so adding a
+# hundred *covered* lines silently admitted one more uncovered line, without
+# anybody deciding to admit it. A budget of uncovered lines does not move when
+# the code grows, so "no new uncovered code" means the same thing on Tuesday
+# as it did when the floor was recorded.
+#
+# **AND THE MEASUREMENT IS A SAMPLE, SO A PERCENTAGE OF IT WAS A NUMBER NO
+# RUN PRODUCED.** `flutter test --coverage` collects from **one isolate per
+# isolate group** (`package:coverage` 1.15.1's `coveredIsolateGroups`),
+# because the VM shares program counters between the isolates of a group.
+# **A `const` CONSTRUCTOR IS NOT A PROGRAM COUNTER** — materialising a
+# canonical constant is a *per-isolate* event — so the line recording a
+# materialisation is reported as covered or **not** depending on which isolate
+# the collector sampled.
+#
+# **MEASURED, 2026-10-20, on one tree, one line** (`eva_motion.dart:1046`, the
+# `const EvaShake();` declaration):
+#
+#     16-core machine, default concurrency   4
+#     the same tree, --concurrency=2         2
+#     the CI runner                         0
+#
+# That single line was the **whole** of the difference between the runner's
+# 8501/8601 and the local 8503/8601, and it is why the runner measured 98.84%
+# against a floor of 98.85% for three consecutive runs — and why the floor was
+# compared with a ROUNDED percentage, which is the only reason a number no run
+# produced could pass at all.
+#
+# **THE FIX WAS NOT A TOLERANCE.** A tolerance is a floor that is not a floor,
+# and this file exists to stop that. The fix was that `EvaShake` — the
+# design system's own shake curve, `redesign.html:360`'s `@keyframes shake`,
+# used by `/login`'s `.cta.err` and the quiz's `.opt.wrong` — **had no test of
+# its own**. It was covered only incidentally, by whichever test happened to
+# build one of those two screens and run the animation, and nothing asserted
+# a single number about it. AGENT_CONTEXT §6 requires red-first for motion
+# tables, and a motion table with no test is a table nobody is holding up. It
+# has one now: the four waypoints, the two ends, the interpolation between
+# them, the duration, and the band.
+#
+# **3633 → 3639 tests, and 99 uncovered lines, with the floor's PERCENTAGE
+# UNCHANGED at 98.85.** The count rises to the suite's own size, which is a
+# **strengthening** — a run that lost a test is now red rather than merely
+# smaller. The coverage floor is **not** lowered: 99 uncovered lines is what
+# the CI runner measured on this tree, and the local machine measures 98, so
+# the floor admits both and is not one line wider than the worst of them.
+#
+# **3639 -> 4030 tests, and 98.85% -> 99.13%, with the servant/admin portal.**
+# The test-count floor sat **391 tests below the suite's own size**, which the
+# history above calls "toothless" - a run that lost three hundred tests would
+# still have passed gate 6. The portal brought its own suites (the servant
+# feature, the role mechanism, four new gates, and two reviews' fixes), and
+# this re-recording takes the floor up to the suite's size again. It is a
+# **strengthening**: the count rises to what the suite really is.
+#
+# **AND THE UNCOVERED-LINES BUDGET DID NOT MOVE, and that is the stronger
+# statement.** The portal added roughly nineteen hundred lines of new code and
+# the measurement came in at **89 uncovered** - *under* the existing budget of
+# 99, with the budget untouched. That is the budget working exactly as the
+# section above describes it: "a budget of uncovered lines does not move when
+# the code grows, so 'no new uncovered code' means the same thing on Tuesday as
+# it did when the floor was recorded."
+#
+# **THE ONE NUMBER MEASURED ON THE LOCAL MACHINE ALONE IS THE UNCOVERED COUNT,
+# AND THE LOCAL MACHINE IS THE OPTIMISTIC ONE.** This file's own measurement
+# above is that the CI runner covers *fewer* of the `const`-materialisation
+# lines than a local machine does - 16 covered hits locally at default
+# concurrency, 2 at `--concurrency=2`, **0 on the CI runner** - so the runner's
+# uncovered count is the **higher** one. The floor was written to the **worst**
+# of the two ("not one line wider than the worst of them"), and the local 89 is
+# the best of them.
+#
+# **And the portal made that gap bigger, not smaller.** It added eleven
+# `freezed` entities, three cubit states and a controlled field, and every one
+# of them is a `const` constructor whose materialisation is a per-isolate
+# event - the very thing the measurement above is about.
+#
+# So the budget stays at **99**. Writing 89 would be a tightening of eight lines
+# that no measurement on this tree supports, and it is exactly the mistake this
+# file's own history warns about.
+test_count      4030
+coverage_pct    99.13
+uncovered_lines 99

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:evangelion/core/common/failure.dart';
+import 'package:evangelion/core/common/result.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/scripture_verse.dart';
 import 'package:evangelion/core/domain/repositories/reading_repository.dart';
@@ -33,11 +36,13 @@ class _MockReadingRepository extends Mock implements ReadingRepository {}
 ///   The persistence claim this file used to refuse to make is now made, in
 ///   `test/core/domain/repositories/settings_repository_test.dart`.
 ///
-/// * **Verse numbers are still not state.** The prototype's reading screens draw a
-///   `<sup>` on every verse of both arms (`ReadingEnScreen.tsx:48`,
-///   `ReadingArScreen.tsx:49`) and draw **no control** for turning them off. Phase 9
-///   built `/settings`, whose prototype screen *does* have the switch
-///   (`SettingsScreen.tsx:92`), and still did not ship it — for a **scope** reason
+/// * **Verse numbers are still not state.** The reading screens draw a
+///   superscript number on every verse of both arms (`redesign.html:170` —
+///   `.vline i{vertical-align:super}` — and `:1362` puts the Arabic-Indic
+///   numerals in it) and draw **no control** for turning them off. Phase 9
+///   built `/settings`, and the redesign's workshop has no counterpart for the
+///   verse-number switch the superseded prototype's settings screen carried,
+///   and still did not ship one — for a **scope** reason
 ///   rather than a writer reason, recorded on `SettingsPage`: `ScriptureBlock` has no
 ///   `showVerseNumbers` parameter and its marker is load-bearing for four gates this
 ///   phase does not own.
@@ -193,6 +198,39 @@ void main() {
           .called(1);
     },
   );
+
+  test('a slower earlier load does not overwrite the later arm', () async {
+    // The dial moves its thumb synchronously, before any response lands, so
+    // two taps in flight can complete out of order. Whichever future
+    // finishes last must not be the one that wins: the screen would show the
+    // arm the reader already left, under the other arm's thumb.
+    final Completer<Result<ScriptureText>> englishGate =
+        Completer<Result<ScriptureText>>();
+    when(() => repository.todayScripture(language: ReadingLanguage.english))
+        .thenAnswer((_) => englishGate.future);
+    when(() => repository.todayScripture(language: ReadingLanguage.arabic))
+        .thenAnswer(
+          (_) async => const Right<Failure, ScriptureText>(liveArabicScripture),
+        );
+
+    final ReadingCubit c = build();
+    final Future<void> englishLoad = c.load(ReadingLanguage.english);
+    await c.load(ReadingLanguage.arabic);
+
+    expect(c.state.scripture?.language, ReadingLanguage.arabic);
+
+    englishGate.complete(
+      const Right<Failure, ScriptureText>(liveEnglishScripture),
+    );
+    await englishLoad;
+
+    expect(
+      c.state.scripture?.language,
+      ReadingLanguage.arabic,
+      reason: 'the superseded response is dropped, not emitted',
+    );
+    expect(c.state.status, ReadingStatus.ready);
+  });
 
   blocTest<ReadingCubit, ReadingState>(
     'a failure after a success does NOT keep the stale passage',

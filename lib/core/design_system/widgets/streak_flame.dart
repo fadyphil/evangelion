@@ -1,49 +1,28 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:flutter/material.dart';
 
-/// The streak flame that sits beside a day count.
-///
-/// ## THE PATH IS THE PROTOTYPE'S, CHARACTER FOR CHARACTER
-///
-/// `eva/src/components/ds.tsx:514` draws a `<svg viewBox="0 0 16 20">` with
-/// one `<path>` and no other element. The `d` attribute is transcribed into
-/// [flamePath] unchanged — every curve command, every coordinate. Re-deriving a
-/// flame shape from a description would be a different flame.
-///
-/// ## SIZE
-///
-/// [size] is the **height**, and the width follows the viewBox's `16:20` ratio,
-/// so the whole box scales uniformly and the path cannot be distorted. The
-/// prototype renders the svg at `width="14" height="18"`
-/// (`ds.tsx:514`) — 0.778 of its height rather than the viewBox's 0.8. The 2%
-/// difference is the viewBox's own horizontal padding (the path spans x 2…14 of
-/// a 16-wide box), and scaling the box uniformly rather than reproducing the
-/// element's pixel box is the choice that keeps the shape honest at any size.
-///
-/// ## SEMANTICS
-///
-/// The flame is not decoration: it is the icon for a streak, and it sits next to
-/// a number that means "days". It therefore carries a label, unlike
-/// [SunBurst] or [GoldFlecks]. The default is English because Phase 2 has no
-/// string table; Phase 3 and Phase 6 pass a localised one.
 class StreakFlame extends StatelessWidget {
-  /// A flame of [size] logical px tall, filled with `ember`.
   const StreakFlame({this.size = 18, this.semanticLabel = 'Streak', super.key});
 
-  /// Height in logical px. Width is [size] × `16 / 20`.
   final double size;
 
-  /// The accessible name. See the class doc for why this is not decoration.
   final String semanticLabel;
 
-  /// The prototype's box width-to-height ratio, `viewBox="0 0 16 20"`.
   static const double aspect = 16 / 20;
 
-  /// The width [size] implies.
   double get width => size * aspect;
+
+  static const double flameGlowBlur = 14;
+
+  static const double flameGlowSigma = flameGlowBlur / 2;
+
+  static const double flameGlowAlpha = 0.85;
+
+  static const double flameSolidAlpha = 0.25;
 
   @override
   Widget build(BuildContext context) {
+    final EvaColors colors = context.colors;
     return Semantics(
       image: true,
       label: semanticLabel,
@@ -51,17 +30,12 @@ class StreakFlame extends StatelessWidget {
       child: SizedBox(
         width: width,
         height: size,
-        child: CustomPaint(painter: _FlamePainter(context.colors.ember)),
+        child: CustomPaint(painter: _FlamePainter(colors.ember)),
       ),
     );
   }
 }
 
-/// The flame's outline, in the prototype's own viewBox units.
-///
-/// Transcribed from `ds.tsx:514`'s `d` attribute. Kept in viewBox units so the
-/// painter can scale the canvas rather than rescale 40 numbers — a rescale is
-/// where a transcription goes wrong.
 final Path flamePath = Path()
   ..moveTo(8, 0)
   ..cubicTo(8, 0, 4, 5, 4, 9)
@@ -88,6 +62,17 @@ class _FlamePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 16, size.height / 20);
+
+    canvas.drawPath(
+      flamePath,
+      Paint()
+        ..color = color.withValues(alpha: StreakFlame.flameGlowAlpha)
+        ..maskFilter = const MaskFilter.blur(
+          BlurStyle.normal,
+          StreakFlame.flameGlowSigma,
+        ),
+    );
+
     canvas.drawPath(flamePath, Paint()..color = color);
   }
 

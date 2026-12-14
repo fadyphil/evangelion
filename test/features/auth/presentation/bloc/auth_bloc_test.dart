@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:evangelion/core/common/failure.dart';
 import 'package:evangelion/core/common/result.dart';
 import 'package:evangelion/core/domain/entities/auth_session.dart';
+import 'package:evangelion/core/domain/entities/user_role.dart';
 import 'package:evangelion/core/domain/repositories/auth_repository.dart';
 import 'package:evangelion/features/auth/domain/login_credentials.dart';
 import 'package:evangelion/features/auth/domain/usecases/get_current_session.dart';
@@ -49,7 +50,10 @@ void main() {
 
   const String email = 'david@evangelion.app';
   const String goodPassword = 'correct horse';
-  const String shortPassword = 'short';
+  // Three characters: the redesign's minimum is 4 (`redesign.html:1306`),
+  // so a five-character fixture would *pass* and every short-password
+  // assertion below would be vacuous.
+  const String shortPassword = 'abc';
 
   /// The same bloc production builds: real use cases over a mocked port.
   AuthBloc build({Completer<Result<AuthSession>>? pending}) {
@@ -58,6 +62,7 @@ void main() {
         () => repository.signIn(
           email: any(named: 'email'),
           password: any(named: 'password'),
+          role: any(named: 'role'),
         ),
       ).thenAnswer((_) => pending.future);
     }
@@ -68,12 +73,20 @@ void main() {
     );
   }
 
+  setUpAll(() {
+    // `any(named: 'role')` cannot match a non-nullable enum without one of
+    // these. The value is never used — mocktail only needs *a* `UserRole` to
+    // know the type.
+    registerFallbackValue(UserRole.kid);
+  });
+
   setUp(() {
     repository = MockAuthRepository();
     when(
       () => repository.signIn(
         email: any(named: 'email'),
         password: any(named: 'password'),
+        role: any(named: 'role'),
       ),
     ).thenAnswer((_) async => Result<AuthSession>.of(session));
     when(repository.getCurrentSession).thenAnswer(
@@ -109,6 +122,36 @@ void main() {
       ],
       verify: (AuthBloc bloc) {
         expect(bloc.state.isSignedIn, isFalse);
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'and a REPEATED AuthStarted does not take the form with it',
+      // The login page dispatches `AuthStarted` from its **build**, and a build
+      // runs again on every rebuild of that page — so the event arrives more
+      // than once, and the reader's own choices have to survive the second one.
+      //
+      // **AND THEY DID NOT.** The no-session arm emitted a whole **new** state,
+      // so the address, the password and the **role** went back to their
+      // defaults. The role is the one that matters: it is what the sign-in
+      // carries into the session, so a reader who picked `admin_servant` and
+      // whose page rebuilt signed in as `kid` — and the client's own promise
+      // ("the client never claims `kid` while the UI says `admin_servant`")
+      // was a promise about a state the page could take away.
+      build: build,
+      seed: () => const AuthState(
+        status: AuthSessionStatus.signedOut,
+        email: 'david@evangelion.app',
+        role: UserRole.adminServant,
+      ),
+      act: (AuthBloc bloc) => bloc.add(const AuthStarted()),
+      // **NOTHING AT ALL IS EMITTED**, because the answer is the state that is
+      // already standing — a question that has been asked twice must not
+      // rebuild the screen either.
+      expect: () => <AuthState>[],
+      verify: (AuthBloc bloc) {
+        expect(bloc.state.role, UserRole.adminServant);
+        expect(bloc.state.email, 'david@evangelion.app');
       },
     );
 
@@ -172,7 +215,7 @@ void main() {
         const AuthState(
           email: 'd',
           emailTouched: true,
-          emailError: 'Enter a valid email address',
+          emailError: kInvalidEmailMessage,
         ),
       ],
     );
@@ -185,7 +228,7 @@ void main() {
         const AuthState(
           email: 'david@',
           emailTouched: true,
-          emailError: 'Enter a valid email address',
+          emailError: kInvalidEmailMessage,
         ),
       ],
     );
@@ -200,16 +243,24 @@ void main() {
         const AuthState(
           email: 'david@',
           emailTouched: true,
-          emailError: 'Enter a valid email address',
+          emailError: kInvalidEmailMessage,
         ),
         const AuthState(email: email, emailTouched: true),
       ],
     );
 
     blocTest<AuthBloc, AuthState>(
-      'a short password surfaces the prototype\'s own message, live',
-      // The Phase-5 verification line, and the direct replacement for
-      // `LoginScreen.tsx:52`'s hard-coded `error="That password's too short"`.
+      'a short password surfaces the design\'s own message, live',
+      // The Phase-5 verification line, and the direct replacement for the
+      // superseded React prototype's hard-coded
+      // `error="That password's too short"`. The message itself is the redesign's
+      // own row — `redesign.html:976`'s `pwErr` — applied by `:1306`'s one
+      // length test.
+      //
+      // **The name used to say "the prototype's own message", and the constant
+      // is the REDESIGN's row** — the prototype's was a different string
+      // entirely. The name and the value disagreed, and the name was the one
+      // that was wrong.
       build: build,
       act: (AuthBloc bloc) =>
           bloc.add(const AuthPasswordChanged(shortPassword)),
@@ -235,7 +286,7 @@ void main() {
         ..add(const AuthEmailChanged('')),
       expect: () => <AuthState>[
         const AuthState(email: email, emailTouched: true),
-        const AuthState(emailTouched: true, emailError: kRequiredMessage),
+        const AuthState(emailTouched: true, emailError: kInvalidEmailMessage),
       ],
     );
 
@@ -356,6 +407,7 @@ void main() {
           () => repository.signIn(
             email: '  $email  ',
             password: '  spaces matter  ',
+            role: UserRole.kid,
           ),
         ).called(1);
       },
@@ -368,6 +420,7 @@ void main() {
           () => repository.signIn(
             email: any(named: 'email'),
             password: any(named: 'password'),
+            role: any(named: 'role'),
           ),
         ).thenAnswer(
           (_) async => const Left<Failure, AuthSession>(
@@ -431,6 +484,7 @@ void main() {
           () => repository.signIn(
             email: any(named: 'email'),
             password: any(named: 'password'),
+            role: any(named: 'role'),
           ),
         ).thenAnswer(
           (_) async => const Left<Failure, AuthSession>(
@@ -461,6 +515,7 @@ void main() {
         () => repository.signIn(
           email: any(named: 'email'),
           password: any(named: 'password'),
+          role: any(named: 'role'),
         ),
       ),
     );
@@ -477,14 +532,14 @@ void main() {
         const AuthState(
           email: 'nope',
           emailTouched: true,
-          emailError: 'Enter a valid email address',
+          emailError: kInvalidEmailMessage,
         ),
         const AuthState(
           email: 'nope',
           emailTouched: true,
           passwordTouched: true,
-          emailError: 'Enter a valid email address',
-          passwordError: kRequiredMessage,
+          emailError: kInvalidEmailMessage,
+          passwordError: kShortPasswordMessage,
         ),
       ],
       verify: (AuthBloc bloc) {
@@ -529,6 +584,7 @@ void main() {
         () => repository.signIn(
           email: any(named: 'email'),
           password: any(named: 'password'),
+          role: any(named: 'role'),
         ),
       ).called(1),
     );
@@ -573,8 +629,9 @@ void main() {
     // there is no session.
     //
     // Reachable today only through the bloc, because `AuthSignedOut` is dispatched
-    // nowhere in `lib/` — the event exists for the sign-out control Phase 9 adds. So
-    // this is pinned now, while the answer is cheap, rather than discovered then.
+    // nowhere in `lib/` — the event exists for the sign-out control that **still
+    // has not landed**. So this is pinned now, while the answer is cheap, rather
+    // than discovered then.
     //
     // Without the fix, measured: `signOut` runs **once**, the bloc emits
     // `signedOut`, and then the pending sign-in resolves and overwrites it with
@@ -645,12 +702,116 @@ void main() {
     );
   });
 
+  group('the chosen role', () {
+    // ## THE ROLE IS CHOSEN ON THE LOGIN FORM, AND THIS IS WHERE IT LIVES
+    //
+    // There is no auth endpoint (AGENT_CONTEXT §2, decision 3), so the client
+    // cannot ask the server who anyone is: the role is the reader's own choice
+    // on `/login`, and this bloc is where that choice is held until the
+    // sign-in carries it into the session.
+
+    blocTest<AuthBloc, AuthState>(
+      'starts as a kid, because that is what the seed is',
+      build: build,
+      verify: (AuthBloc bloc) {
+        expect(bloc.state.role, UserRole.kid);
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'and an unchosen role is not a change',
+      build: build,
+      act: (AuthBloc bloc) => bloc.add(const AuthRoleChanged(UserRole.kid)),
+      expect: () => <AuthState>[],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'AuthRoleChanged moves the state to the role that was chosen',
+      build: build,
+      act: (AuthBloc bloc) =>
+          bloc.add(const AuthRoleChanged(UserRole.adminServant)),
+      expect: () => <AuthState>[const AuthState(role: UserRole.adminServant)],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'and the sign-in carries THAT role to the port',
+      build: build,
+      act: (AuthBloc bloc) => bloc
+        ..add(const AuthRoleChanged(UserRole.viewerServant))
+        ..add(const AuthEmailChanged(email))
+        ..add(const AuthPasswordChanged(goodPassword))
+        ..add(const AuthSubmitted()),
+      verify: (_) {
+        verify(
+          () => repository.signIn(
+            email: email,
+            password: goodPassword,
+            role: UserRole.viewerServant,
+          ),
+        ).called(1);
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'and the session it lands in agrees with the state that chose it',
+      // The one-session-one-role rule. A session whose role disagreed with the
+      // form that produced it would put `kid` on the wire while the reader was
+      // looking at `admin_servant` — the exact lie the live `X-User-Role`
+      // reader exists to prevent.
+      setUp: () {
+        when(
+          () => repository.signIn(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+            role: any(named: 'role'),
+          ),
+        ).thenAnswer(
+          (Invocation invocation) async => Result<AuthSession>.of(
+            session.copyWith(
+              role: invocation.namedArguments[#role]! as UserRole,
+            ),
+          ),
+        );
+      },
+      build: build,
+      act: (AuthBloc bloc) => bloc
+        ..add(const AuthRoleChanged(UserRole.adminServant))
+        ..add(const AuthEmailChanged(email))
+        ..add(const AuthPasswordChanged(goodPassword))
+        ..add(const AuthSubmitted()),
+      verify: (AuthBloc bloc) {
+        expect(bloc.state.role, UserRole.adminServant);
+        expect(bloc.state.session?.role, UserRole.adminServant);
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'and a restored session restores ITS role, not the default',
+      // A cold launch asks the port for the session it already holds, and that
+      // session carries the role it was signed in with. Restoring `kid` for an
+      // admin's session would put the wrong role on the wire from the first
+      // request.
+      setUp: () {
+        when(repository.getCurrentSession).thenAnswer(
+          (_) async => Result<AuthSession>.of(
+            session.copyWith(role: UserRole.adminServant),
+          ),
+        );
+      },
+      build: build,
+      act: (AuthBloc bloc) => bloc.add(const AuthStarted()),
+      verify: (AuthBloc bloc) {
+        expect(bloc.state.role, UserRole.adminServant);
+      },
+    );
+  });
+
   group('what the state will not do', () {
     test('never puts the password in its toString', () {
       // A bloc state is printed by `bloc_test` on every mismatch and by
       // `flutter_bloc`'s debug transition logging, so Equatable's default would
       // put the reader's secret in a build's console as a matter of course.
-      final AuthState state = const AuthState(
+      const AuthState state = AuthState(
         status: AuthSessionStatus.signingIn,
         email: email,
         password: 'hunter2-hunter2',

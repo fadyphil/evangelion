@@ -62,9 +62,6 @@ app.*.map.json
 .env.*
 !.env.example
 
-# Design prototype (eva/) is a React reference; keep source, drop its toolchain output
-eva/node_modules/
-eva/dist/
-eva/.figma/design-context/
-eva/.plugins/
-eva/.opencode-skills/
+# stuff
+.kilo
+skills-lock.json

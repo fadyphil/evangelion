@@ -20,9 +20,14 @@ export 'package:flutter/semantics.dart'
 ///
 /// Fixed, because a golden is only reproducible if the surface is. The default
 /// test surface is 800x600 logical at devicePixelRatio 3, which is neither a
-/// phone nor anything the orb offsets were authored for; 390x844 is the window
-/// `ORB_CONFIGS` positions its orbs for (`x: -160, y: 640`, `ds.tsx:77-80`), so
-/// the goldens show what the prototype showed.
+/// phone nor the size the prototype was drawn at; **390×844 is the
+/// prototype's own device frame** (`eva/redesign.html:43` —
+/// `.device{width:390px;height:844px;…}`), so a surface pinned to it shows
+/// what the prototype showed.
+///
+/// The old reason for the number — the window `ORB_CONFIGS` positioned its
+/// orbs for — died with the orbs, and the number stayed because the
+/// prototype's *screen* is still the reference.
 const Size kAmbientSurface = Size(390, 844);
 
 /// Pins the test surface and restores the framework's defaults afterwards.
@@ -50,14 +55,46 @@ void useAmbientSurface(WidgetTester tester, {Size size = kAmbientSurface}) {
 /// depend on the host's accessibility setting — a test that passes on one
 /// machine and paints nothing on another, which reads exactly like a broken
 /// golden. `neural_motion_test.dart` drives the default directly.
+/// A budget that **does not budget** — every tick notifies.
+///
+/// **And it is what a golden wants.** The ambient's budget decides *which
+/// tick* a frame is captured on, and a golden captures a **design** — so a
+/// budgeted scope would make the captured twinkle phase depend on the budget
+/// rather than on the design.
+const AmbientTickBudget kNoAmbientBudget = AmbientTickBudget(
+  paintEveryNTick: 1,
+  notifyEveryNTick: 1,
+);
+
 Widget evaAmbientHarness({
   required Widget child,
   ThemeData? theme,
   bool animationsEnabled = true,
   bool disableAnimations = false,
   Locale locale = const Locale('en'),
+  // **The ambient's budget, and a caller may pass one.**
+  //
+  // **`null` resolves it from the platform's display**, which is what the app
+  // does. A **golden** passes [kNoAmbientBudget] instead, because a golden
+  // captures a *design* and the budget decides *which tick* the design is
+  // captured on — so a budgeted scope would make the captured phase depend on
+  // the budget rather than on the design.
+  AmbientTickBudget? budget,
 }) => NeuralMotionScope(
   animationsEnabled: animationsEnabled,
+  budget: budget,
+  // ## THE FIXED HOUR, AND WHY IT IS **FIXED**
+  //
+  // The ambient's target carries the vespers factor
+  // (`eva/redesign.html:890` — `const vesp=vespersOn&&isNight()?0.78:1;`), so
+  // a scene built on the real wall clock would paint a **different aurora at
+  // 22:00** than at 09:00 — and any golden of the ambient is captured through
+  // this harness. The hour it was captured at is now a fact about the harness
+  // and not about the night the suite ran.
+  //
+  // **09:30 is outside the vespers window**, so an ambient captured here is
+  // captured at the prototype's plain ambient.
+  now: () => DateTime(2026, 10, 3, 9, 30),
   child: MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: theme ?? EvaThemeDark.theme,
@@ -80,33 +117,46 @@ Widget evaAmbientHarness({
   ),
 );
 
-/// A `NeuralBackground` filling its parent, the way `NeuralScaffold` will.
+/// The key of the harness's own `RepaintBoundary` around the ambient.
 ///
-/// The widget itself is a bare `CustomPaint` and sizes itself to nothing, which
-/// is correct — a background must not decide the page's layout — so every test
-/// has to give it a box. Doing that here means the fourteen goldens are all
-/// captured through one arrangement instead of fourteen ad-hoc `Stack`s.
-Widget ambientBackground({required NeuralVariant variant, NeuralTier? tier}) =>
-    Stack(
-      children: <Widget>[
-        Positioned.fill(
-          child: NeuralBackground(variant: variant, tier: tier),
-        ),
-      ],
-    );
+/// **A key rather than a positional finder**, because `MaterialApp`, `Scaffold`
+/// and `Stack` all insert `RepaintBoundary`s of their own, and "the first one
+/// in the tree" would silently start capturing a different layer the day any of
+/// them does. The key names the one the harness built, so the probe cannot be
+/// pointed at the wrong thing.
+const Key kAmbientBoundaryKey = Key('eva.ambient.boundary');
 
-/// Advances the three shared clocks to a known phase and settles.
+/// A `LumenBackground` filling its parent, the way `NeuralScaffold` will.
 ///
-/// Golden determinism depends on this: `AnimationController.value` is a pure
-/// function of elapsed time, so pumping a fixed duration puts every clock at an
-/// exact value. Without it a golden captures whatever fraction of a frame the
-/// test happened to stop on.
-Future<void> pumpAmbientPhase(WidgetTester tester, Duration elapsed) async {
-  await tester.pump();
-  await tester.pump(elapsed);
-}
+/// ## THE HARNESS'S OWN `RepaintBoundary`, AND WHY IT IS NOT DECORATION
+///
+/// The ambient's two shapes do not agree on their tree. The **aurora** is a
+/// `RepaintBoundary` around a `CustomPaint`; the **fallback** is a bare
+/// `ColoredBox` with no boundary anywhere near it. A probe that looked for a
+/// boundary *inside* the background would find one when the aurora paints and
+/// **nothing at all** when the fallback does — and the fallback is the half
+/// the pixel probe most has to reach, because it is the flat canvas every
+/// reduced-motion reader sees.
+///
+/// So the harness owns the boundary, wraps both shapes in it, and finds it by
+/// [kAmbientBoundaryKey].
+///
+/// The widget itself still sizes itself to nothing in the fallback case —
+/// a background must not decide the page's layout — so every test still has
+/// to give it a box, and doing that here means the ambient is captured
+/// through one arrangement instead of an ad-hoc `Stack` per suite.
+Widget ambientBackground({LumenShaderTier? tier}) => Stack(
+  children: <Widget>[
+    Positioned.fill(
+      child: RepaintBoundary(
+        key: kAmbientBoundaryKey,
+        child: LumenBackground(tier: tier),
+      ),
+    ),
+  ],
+);
 
-/// The raw RGBA bytes of the `NeuralBackground`'s own layer.
+/// The raw RGBA bytes of the ambient's own layer.
 ///
 /// ## WHY `toImageSync` AND NOT `toImage`
 ///
@@ -124,17 +174,23 @@ Future<void> pumpAmbientPhase(WidgetTester tester, Duration elapsed) async {
 ///
 /// The render object is fetched *before* `runAsync` on purpose: reading the
 /// element tree inside it is fine, but it must not be the thing being measured.
+///
+/// ## AND IT READS **BOTH** SHAPES
+///
+/// The harness's boundary wraps the whole ambient, so the same probe reads the
+/// aurora's shader output and the fallback's flat canvas. That is the point of
+/// the wrapper: the two are compared against each other in
+/// `lumen_background_test.dart`, and a probe that could only see one of them
+/// could not make that comparison.
 Future<Uint8List> backgroundPixels(WidgetTester tester) async {
   final RenderRepaintBoundary boundary = tester
-      .renderObject<RenderRepaintBoundary>(_backgroundBoundary(tester));
+      .renderObject<RenderRepaintBoundary>(_ambientBoundary(tester));
   final Uint8List? bytes = await tester.runAsync<Uint8List>(() async {
-    final ui.Image image = boundary.toImageSync(pixelRatio: 1.0);
-    final ByteData? data = await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    );
+    final ui.Image image = boundary.toImageSync();
+    final ByteData? data = await image.toByteData();
     image.dispose();
     if (data == null) {
-      throw StateError('the background layer produced no pixels');
+      throw StateError('the ambient layer produced no pixels');
     }
     return data.buffer.asUint8List();
   });
@@ -144,35 +200,8 @@ Future<Uint8List> backgroundPixels(WidgetTester tester) async {
   return bytes;
 }
 
-/// The `RepaintBoundary` §13.1 puts around the background.
-///
-/// Anchored as a descendant of `NeuralBackground` rather than as "the first
-/// `RepaintBoundary` in the tree": `MaterialApp`, `Scaffold` and `Stack` all
-/// insert their own, and "first" would silently start capturing the wrong layer
-/// the day any of them does.
-Finder _backgroundBoundary(WidgetTester tester) => find.descendant(
-  of: find.byType(NeuralBackground),
-  matching: find.byType(RepaintBoundary),
-);
-
-/// The `RepaintBoundary` widget instance `NeuralBackground.build` created.
-///
-/// **This is the rebuild counter.** `NeuralBackground` is a
-/// `StatelessWidget`, so its `build` re-running is the only way anything inside
-/// it can be rebuilt by Flutter; the `RepaintBoundary` it returns is a fresh
-/// object each time it runs, so `identical` across two samples means "did not
-/// rebuild". Counting instances would need a counter in production code;
-/// identity needs none.
-Widget backgroundBoundaryInstance(WidgetTester tester) =>
-    tester.widget(_backgroundBoundary(tester));
-
-/// The `CustomPaint` the `ListenableBuilder`'s closure produced.
-///
-/// The counterpart to [backgroundBoundaryInstance]: §13.1's `ListenableBuilder`
-/// *should* rebuild per frame, and this is how that is observed — a new painter
-/// each time the closure runs.
-CustomPaint backgroundPaintInstance(WidgetTester tester) =>
-    tester.widget<CustomPaint>(find.byType(CustomPaint));
+/// The harness's own `RepaintBoundary` around the ambient.
+Finder _ambientBoundary(WidgetTester tester) => find.byKey(kAmbientBoundaryKey);
 
 /// The viewport §14's text-scaling requirement is stated at: 320px wide.
 ///
@@ -192,15 +221,15 @@ const double kEvaRequiredTextScale = 1.22;
 /// | constant | size | what it was for |
 /// | --- | --- | --- |
 /// | `kNarrowSurface` | 320×568 | §14's overflow requirement, "text scales to 1.22× without overflow at 320px width" |
-/// | `kAmbientSurface` | 390×844 | the ambient goldens — "a phone at 390 so the orb offsets land where the prototype put them" |
-/// | `kGeometrySurface` | 430×932 | `/reading`'s and `/quiz`'s geometry suites, at the width `ds.tsx` was drawn at |
+/// | `kAmbientSurface` | 390×844 | the ambient — the prototype's own device frame (`eva/redesign.html:43`) |
+/// | `kGeometrySurface` | 430×932 | `/reading`'s and `/quiz`'s geometry suites — a width wide enough that the superseded prototype's own numbers can be compared without a wrap |
 ///
 /// So the three screens each had **one** viewport asserted against it, and no
 /// viewport had all six. `viewport_matrix_test.dart` is what turns three constants
 /// into a matrix, and it is the phase's verify line rather than a new property.
 ///
 /// [kNarrowSurface] and [kAmbientSurface] are here; `kGeometrySurface` lives in
-/// `reading_harness.dart` because §13.2's orb geometry is measured with it.
+/// `reading_harness.dart` because §13.2's geometry is measured with it.
 ///
 /// **Why the matrix is six screens by three sizes and not one screen by three.** The
 /// three numbers are the whole of "renders correctly" as a *reader* experiences it,
@@ -294,11 +323,10 @@ List<Object> drainOverflowErrors(WidgetTester tester) {
 
 /// Wraps [child] in the composition a Phase-3 primitive is pumped inside.
 ///
-/// Narrower than [kAmbientSurface] and deliberately so: the ambient goldens want
-/// a phone at 390 so the orb offsets land where the prototype put them, while
-/// §14's overflow requirement is at **320**. Using the ambient surface for a
-/// primitive golden would test the wrong width and every overflow test would be
-/// passing for the wrong reason.
+/// Narrower than [kAmbientSurface] and deliberately so: the ambient is captured
+/// at the prototype's own 390-wide screen, while §14's overflow requirement is
+/// at **320**. Using the ambient surface for a primitive golden would test the
+/// wrong width and every overflow test would be passing for the wrong reason.
 ///
 /// [textScale] is injected through [MediaQuery.textScalerOf], which is where a
 /// device puts it — not through `MaterialApp.builder`.
@@ -330,8 +358,12 @@ Widget evaPrimitiveHarness({
   Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
   List<Locale>? supportedLocales,
 }) => NeuralMotionScope(
+  // **The fixed hour**, for [evaAmbientHarness]'s reason: the ambient's target
+  // carries the vespers factor and a golden must not depend on the night it
+  // was captured on.
+  now: () => DateTime(2026, 10, 3, 9, 30),
   // OFF by default, and that is not a shortcut. A primitive test never paints a
-  // [NeuralBackground], so the three shared clocks tick forever over nothing —
+  // [LumenBackground], so the two shared clocks tick forever over nothing —
   // and a forever-ticking ticker makes `pumpAndSettle` time out, which silently
   // costs every test that wanted to settle a press animation. This is a
   // *different* switch from [disableAnimations]: that one is §14's reduced-motion
@@ -719,7 +751,9 @@ typedef InteractiveWidget = ({
 final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
   (
     widget: EvaButton,
-    name: 'ds.tsx ButtonPrimary / ButtonSecondary / ButtonText',
+    name:
+        'redesign.html:381 — the three button roles: .cta, .qnext (:363) and '
+        '.ghosts button (:388)',
     build: () => const EvaButton(
       labelFamily: EvaTypography.uiFamily,
       label: 'Sign in',
@@ -730,7 +764,9 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
   ),
   (
     widget: EvaTextField,
-    name: 'ds.tsx Input — defect #8 made this readOnly',
+    name:
+        'redesign.html:376 — the `.field input`; the prototype\'s defect #8 made '
+        'its own Input readOnly',
     // The `Material` is a `TextField` requirement, not decoration: its
     // `InputDecorator` asserts on one. A real screen gets it from `Scaffold`,
     // and this harness has no `Scaffold`.
@@ -763,7 +799,7 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
   ),
   (
     widget: EvaToggle,
-    name: 'SettingsScreen.tsx:14-26 — the local Toggle component',
+    name: 'redesign.html:423 — the `.tgl` switch',
     build: () => const EvaToggle(
       value: true,
       onChanged: _noopBool,
@@ -774,7 +810,7 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
   ),
   (
     widget: FontSizeStepper,
-    name: 'SettingsScreen.tsx:63-69 — the range input row',
+    name: 'redesign.html:693 — the "Type size" range row',
     build: () => const FontSizeStepper(
       step: 3,
       onChanged: _noopInt,
@@ -805,14 +841,16 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
   ),
   (
     widget: TextLink,
-    name: "LoginScreen.tsx:70-72 — the 'Create account' link",
+    name:
+        "the superseded prototype's 'Create account' link — the redesign has no "
+        'counterpart',
     build: () => const TextLink(label: 'Create account', onPressed: _noop),
     activation: SemanticsAction.tap,
     tappableLabel: 'Create account',
   ),
   (
     widget: SettingsTile,
-    name: 'ds.tsx SettingsTile, when the row itself is tappable',
+    name: 'redesign.html:419 — the `.srow`, when the row itself is tappable',
     build: () => const SettingsTile(
       title: 'Edit profile',
       trailing: SizedBox(width: 16, height: 16),
@@ -840,7 +878,9 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
     // `GlassSurface(onTap:)` is interactive and shipped without a focus node at
     // all, so Tab could not reach it.
     widget: GlassSurface,
-    name: 'Phase 2 — ds.tsx had eight glass surfaces, two of them tappable',
+    name:
+        'Phase 2 — the superseded prototype had eight glass surfaces, two of them '
+        'tappable',
     build: () => const GlassSurface(
       onTap: _noop,
       semanticLabel: "Today's reading",
@@ -849,6 +889,26 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
     ),
     activation: SemanticsAction.tap,
     tappableLabel: "Today's reading",
+  ),
+  (
+    // Task 5.7's slider. **THE ACTIVATION IS `increase`, NOT `tap`** — a slider is
+    // not a button, and §14's row for it is "a control the reader can operate",
+    // not "a control the reader can press". `Semantics(increase: …)` and
+    // `Semantics(decrease: …)` are what `Semantics(slider: true)` carries, and
+    // asserting `tap` here would have passed on a node that a reader could
+    // neither increase nor decrease.
+    widget: EvaRangeSlider,
+    name: 'Task 5.7 — the Workshop\'s range input (redesign.html:429-430)',
+    build: () => const EvaRangeSlider(
+      value: 42,
+      min: 18,
+      max: 110,
+      onChanged: _noopInt,
+      semanticLabel: 'Reach',
+      valueLabel: '42',
+    ),
+    activation: SemanticsAction.increase,
+    tappableLabel: 'Reach',
   ),
 ];
 
@@ -866,7 +926,9 @@ final List<InteractiveWidget> kInteractiveWidgets = <InteractiveWidget>[
 final List<InteractiveWidget> kDisabledWidgets = <InteractiveWidget>[
   (
     widget: EvaButton,
-    name: 'ds.tsx:245 — `opacity: disabled ? 0.45`',
+    name:
+        "the prototype's `opacity: disabled ? 0.45` — the redesign has no "
+        'counterpart',
     build: () =>
         const EvaButton(labelFamily: EvaTypography.uiFamily, label: 'Sign in'),
     activation: SemanticsAction.tap,
@@ -892,7 +954,7 @@ final List<InteractiveWidget> kDisabledWidgets = <InteractiveWidget>[
   ),
   (
     widget: SettingsTile,
-    name: 'ds.tsx:488 — every prototype row is inert; the control is tappable',
+    name: 'redesign.html:650 — the row is inert; the control in it is tappable',
     build: () => const SettingsTile(
       title: 'Notifications',
       trailing: SizedBox(width: 44, height: 24),

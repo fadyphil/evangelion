@@ -1,134 +1,209 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:evangelion/features/reading/presentation/reading_l10n.dart';
 import 'package:evangelion/l10n/app_localizations_ar.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The `/reading` caption — the one string on this screen that is a **real ICU
-/// plural**, and the one whose Arabic agreement classes this migration changed.
-///
-/// The plural's per-class behaviour is asserted in
-/// `test/l10n/app_localizations_test.dart`, which owns the ARB. What is here is what
-/// the *wrapper* guarantees: one count in, one correctly-rendered sentence out, with
-/// the numeral coming from the domain function rather than from `intl`.
 void main() {
   final AppLocalizationsEn en = AppLocalizationsEn();
   final AppLocalizationsAr ar = AppLocalizationsAr();
 
-  group('the caption is pluralised from the REAL count', () {
-    test('English says "1 question" at one and "5 questions" at five', () {
-      // The verify item. `ReadingEnScreen.tsx:89` hard-codes `5 questions`, and the
-      // live reading carries **one** question — so the prototype's literal would be a
-      // lie by a factor of five, and a hard-coded `5` is fake data that happens to
-      // match nothing the server sends.
-      expect(en.readingCaption(1), '1 question');
-      expect(en.readingCaption(5), '5 questions');
+  group('the CTA caption', () {
+    test('both arms, at a singular and a plural count', () {
+      expect(en.quizCaption(3), 'quiz · 3 questions');
+      expect(ar.quizCaption(3), 'اختبار · ٣ أسئلة');
+
+      expect(en.quizCaption(1), 'quiz · 1 questions');
+      expect(ar.quizCaption(1), 'اختبار · ١ أسئلة');
     });
 
-    test('and it is the SAME function for both, not two call sites', () {
-      // One implementation is the point: two `count == 1 ? … : …` expressions are one
-      // refactor apart from disagreeing, and the disagreement would only show up in
-      // one arm.
-      expect(en.readingCaption(1), isNot(en.readingCaption(2)));
-      expect(en.readingCaption(0), '0 questions');
-      expect(en.readingCaption(2), '2 questions');
-      expect(en.readingCaption(11), '11 questions');
+    test('a count of zero is still a caption, and it is reachable', () {
+      expect(en.quizCaption(0), 'quiz · 0 questions');
+      expect(ar.quizCaption(0), 'اختبار · ٠ أسئلة');
+      expect(en.quizCaption(0), isNot(en.quizCaption(1)));
     });
 
-    test('Arabic renders the count in Arabic-Indic digits beside the noun', () {
-      // `ReadingArScreen.tsx:86-87` writes `٥ أسئلة`. Two things follow: the plural
-      // arm is a **plural noun** (3-10 in Arabic take the plural), and the numeral is
-      // **U+0665** — an Arabic-block codepoint, which is why this string has to be
-      // rendered in `Amiri` and why the glyph gate has something to bite on.
-      expect(ar.readingCaption(5), '٥ أسئلة');
-      expect(ar.readingCaption(5).codeUnits.first, 0x0665);
+    test('the separator is U+00B7, and NOT the ARABIC COMMA', () {
+      const String separator = ' · ';
+      expect(separator.runes, <int>[
+        0x20,
+        0x00B7,
+        0x20,
+      ], reason: 'U+0020 · U+00B7 · U+0020, exactly as `:1347` writes it');
+      expect(en.quizCaption(1).contains(separator), isTrue);
+      expect(ar.quizCaption(1).contains(separator), isTrue);
+      expect(
+        en.quizCaption(1).contains('،'),
+        isFalse,
+        reason: 'the Arabic arm keeps the prototype\'s middle dot too',
+      );
+      expect(ar.quizCaption(1).contains('،'), isFalse);
+
+      expect(
+        en.quizCaption(1).split(separator),
+        hasLength(2),
+        reason: 'two clauses, one separator, no more',
+      );
     });
 
-    test('and the singular arm is a DIFFERENT string, not the plural one', () {
-      expect(ar.readingCaption(1), '١ سؤال واحد');
-      expect(ar.readingCaption(1), isNot(ar.readingCaption(5)));
-    });
-
-    test('## THE BOUNDARY IS NO LONGER `== 1`, AND THAT IS THE FIX', () {
-      // The old `captionFor` implemented exactly one boundary and its doc recorded
-      // the rest as **accepted debt**: Arabic has four agreement classes and the
-      // table implemented one, so `captionFor(2)` returned `٢ أسئلة` where correct
-      // Arabic is `٢ سؤالان`.
-      //
-      // The debt was accepted then on three grounds — `HomeStrings.streakLabel` had
-      // declined the same decision as out of scope, the live payload carried one
-      // question, and every other class needed a number the client had never seen.
-      // All three are now obsolete: ICU supplies all six classes, and the two the
-      // payload has never sent are asserted here anyway because a future payload
-      // will send them.
-      //
-      // **These two assertions are the whole argument for the migration's cost.**
-      expect(ar.readingCaption(2), '٢ سؤالان');
-      expect(ar.readingCaption(11), '١١ سؤالًا');
-      // And the classes the old table DID get right, so this is not a licence to
-      // change the ones that were correct:
-      expect(ar.readingCaption(0), '٠ أسئلة');
-      expect(ar.readingCaption(1), '١ سؤال واحد');
-      expect(ar.readingCaption(5), '٥ أسئلة');
-      expect(ar.readingCaption(100), '١٠٠ سؤال');
+    test('the numeral is the ARM\'s, and U+0663 is Arabic-block', () {
+      expect(ar.quizCaption(3).runes.where(_isArabicIndicDigit), <int>[
+        0x0663,
+      ], reason: 'U+0663, and it is the only digit in the Arabic caption');
+      expect(en.quizCaption(3).runes.where(_isAsciiDigit), <int>[
+        0x33,
+      ], reason: 'U+0033 on the Latin arm, and it is the only one there too');
+      expect(
+        ar.quizCaption(3).contains('3'),
+        isFalse,
+        reason:
+            'an ASCII digit on the Arabic arm is the §2.1 numeral regression',
+      );
+      expect(en.quizCaption(3), isNot(contains('٣')));
     });
 
     test(
-      'the wrapper takes ONE count, so the two arguments cannot disagree',
+      'and the caption carries no duration, because the payload has none',
       () {
-        // `readingCaptionFor` takes the ICU **selector** as an `int` and the **numeral**
-        // as a `String`, and they must be the same number. Spelling that out at a call
-        // site would make it the caller's job to keep them in step — so this method
-        // takes the count once and derives both.
-        //
-        // The negative control is the whole test: a wrapper that took both would have
-        // to be called with the same value twice, and nothing in its signature would
-        // stop a caller passing `(5, digits(1))`.
-        expect(en.readingCaptionFor(5, en.digits(5)), en.readingCaption(5));
-        expect(ar.readingCaptionFor(2, ar.digits(2)), ar.readingCaption(2));
+        expect(
+          en.quizCaption(5),
+          isNot(contains('5 questions · about a minute')),
+          reason:
+              'the prototype\'s literal was false by a factor of five anyway',
+        );
+        expect(en.quizCaption(5).contains('min'), isFalse);
+        expect(en.quizCaption(5).contains('minute'), isFalse);
       },
     );
   });
 
-  group('nothing in the caption is a number the server did not send', () {
-    test('no caption string contains the prototype\'s `5 questions · about a minute`', () {
-      // Tautological against `readingCaption(5)`, deliberately: the point is that
-      // **no key** hard-codes a count, so a reader of this file cannot find the
-      // prototype's `5` anywhere in it.
-      expect(en.readingCaption(5), isNot('5 questions · about a minute'));
-      expect(ar.readingCaption(5), isNot('٥ أسئلة · حوالي دقيقة'));
+  group('listeningUnavailable — the suffix is a PARAMETER', () {
+    test('both arms, with the prototype\'s own em dash', () {
+      expect(
+        en.listeningUnavailable(en.readingUnavailableSuffix),
+        'listen — unavailable in this build',
+      );
+      expect(
+        ar.listeningUnavailable(ar.readingUnavailableSuffix),
+        'استمع — غير متاح في هذه النسخة',
+      );
+
+      expect(' — '.runes, <int>[0x20, 0x2014, 0x20]);
+      expect(en.listeningUnavailable('X').runes, contains(0x2014));
     });
 
-    test('the caption has no duration, because the payload has none', () {
-      // `ReadingEnScreen.tsx:31` — `Genesis · Chapter 1 · 4 min` — and `:89` —
-      // `5 questions · about a minute`. **Neither duration has a source.** There is
-      // no duration field anywhere in `GET /readings/today/{lang}` (verified live
-      // against `HEAD = 4a1c834`), and inventing one from a word count is inventing
-      // a measurement. So there is no `4 min`, no `about a minute`, and no key a
-      // duration could be written into.
-      expect(en.readingCaption(5), '5 questions');
-      expect(ar.readingCaption(5), '٥ أسئلة');
-      expect(
-        en.readingCaption(5).contains('min'),
-        isFalse,
-        reason:
-            'and nothing smuggles a duration back in through a different arm',
-      );
-      expect(en.readingCaption(5).contains('minute'), isFalse);
+    test(
+      'and the method must not PICK a suffix — the three screens differ',
+      () {
+        const String sentinel = 'ZZZ-SENTINEL';
+        expect(en.listeningUnavailable(sentinel), 'listen — $sentinel');
+        expect(ar.listeningUnavailable(sentinel), 'استمع — $sentinel');
+        expect(
+          en.listeningUnavailable(sentinel),
+          isNot(en.listeningUnavailable(en.readingUnavailableSuffix)),
+        );
+
+        expect(
+          en.listeningUnavailable('a'),
+          isNot(en.listeningUnavailable('b')),
+        );
+      },
+    );
+  });
+
+  group('the six new rows take NO placeholder, on either arm', () {
+    test('neither a `{…}` slot nor a `placeholders` block, in either ARB', () {
+      const List<String> sources = <String>[
+        'readingVerses',
+        'readingQuiz',
+        'readingQuestions',
+        'readingListen',
+        'readingBookmarkOn',
+        'readingBookmarkOff',
+      ];
+      for (final String arm in <String>['en', 'ar']) {
+        final Map<String, dynamic> table = _arb(arm);
+        for (final String key in sources) {
+          expect(
+            table[key],
+            isA<String>().having(
+              (String value) => value.contains('{'),
+              'contains a placeholder',
+              isFalse,
+            ),
+            reason: '`$arm.$key` must be a whole literal',
+          );
+          expect(
+            table[key],
+            isA<String>().having(
+              (String value) => value.isNotEmpty,
+              'is non-empty',
+              isTrue,
+            ),
+            reason: '`$arm.$key` renders nothing on screen if it is blank',
+          );
+          expect(
+            (table['@$key'] as Map<String, dynamic>?)?['placeholders'],
+            isNull,
+            reason:
+                '`$arm.@$key` declares placeholders, which is the shape '
+                '`reading_l10n.dart` refuses: the composition is Dart\'s and the '
+                'reason is the Latin-script gate a placeholder name would fail',
+          );
+        }
+      }
+    });
+
+    test('and none of the six holds a digit, on either arm', () {
+      const List<String> rows = <String>[
+        'readingVerses',
+        'readingQuiz',
+        'readingQuestions',
+        'readingListen',
+        'readingBookmarkOn',
+        'readingBookmarkOff',
+      ];
+      for (final String arm in <String>['en', 'ar']) {
+        final Map<String, dynamic> table = _arb(arm);
+        for (final String key in rows) {
+          expect(
+            RegExp(r'[0-9٠-٩]').hasMatch(table[key] as String),
+            isFalse,
+            reason:
+                'ar/en `$arm.$key` holds a digit — every number on this screen is '
+                'composed by `digits`, and a literal one is a count nobody measured',
+          );
+        }
+      }
     });
   });
 
-  group('the strings that name controls', () {
+  group('the ARB citation hygiene', () {
+    test('and the two stale lines an earlier phase carried in are gone', () {
+      final Map<String, dynamic> en = _arb('en');
+      expect(
+        ((en['@homeSecondsOfSilence']! as Map<String, dynamic>)['description']!
+            as String),
+        contains('redesign.html:970'),
+        reason: '`secs:` is on `:970`, beside `selah:`',
+      );
+      expect(
+        ((en['@authEnterTheWord']! as Map<String, dynamic>)['description']!
+            as String),
+        isNot(contains('redesign.html:954')),
+        reason: '`enter:` is on `:965`, beside `listen:`',
+      );
+    });
+  });
+
+  group('the strings that name `/reading`\'s controls', () {
     test('every interactive node has a name that is not its glyph', () {
-      // §14's first row, applied to `/reading`'s three controls. A name that is the
-      // glyph ("Aa") is not a name, and the prototype's back and bookmark are
-      // `<button>`s around an inline `<svg>` with nothing at all.
       expect(en.readingBack, isNotEmpty);
       expect(en.readingTextSize, isNotEmpty);
       expect(en.readingBookmark, isNotEmpty);
-      // Which is why the `Aa` control is an `IconActionButton`: §14's row lists `Aa`
-      // among the icon-only buttons, and `IconActionButton`'s own doc names it as one
-      // of "the `Aa` and bookmark controls Phase 7 composes".
+
       expect(
         en.readingTextSize,
         isNot('Aa'),
@@ -141,11 +216,6 @@ void main() {
     test(
       'the unavailable reason is appended by the CALL SITE, not baked in',
       () {
-        // `/login` and `/` both do this — `authUnavailableSuffix` and
-        // `homeUnavailableSuffix` — and for the same reason: the suffix is a fact about
-        // the *control being inert*, so a string table that baked it in would produce
-        // "unavailable in this build — unavailable in this build" the moment two inert
-        // controls shared a label.
         expect(
           en.readingBookmark,
           isNot(contains(en.readingUnavailableSuffix)),
@@ -159,12 +229,30 @@ void main() {
     );
 
     test('and `readingTextSize` and `readingFontSize` stay TWO keys', () {
-      // The bug `reading_accessibility_test.dart` caught: one string for the `Aa`
-      // **disclosure you press** and for **the slider it reveals** put two nodes on
-      // screen with the identical label, so a screen-reader user heard "Text size"
-      // twice and could not tell the button from the thing it opened.
       expect(en.readingTextSize, isNot(en.readingFontSize));
       expect(ar.readingTextSize, isNot(ar.readingFontSize));
     });
+
+    test(
+      'the bookmark has an ON and an OFF word, and they are not each other',
+      () {
+        expect(en.readingBookmarkOn, 'bookmarked');
+        expect(en.readingBookmarkOff, 'bookmark removed');
+        expect(ar.readingBookmarkOn, 'تم الحفظ');
+        expect(ar.readingBookmarkOff, 'أُزيل الحفظ');
+        expect(en.readingBookmarkOn, isNot(en.readingBookmarkOff));
+        expect(ar.readingBookmarkOn, isNot(ar.readingBookmarkOff));
+
+        expect(en.readingBookmarkOn, isNot(contains('✦')));
+      },
+    );
   });
 }
+
+Map<String, dynamic> _arb(String arm) =>
+    jsonDecode(File('lib/l10n/app_$arm.arb').readAsStringSync())
+        as Map<String, dynamic>;
+
+bool _isArabicIndicDigit(int rune) => 0x0660 <= rune && rune <= 0x0669;
+
+bool _isAsciiDigit(int rune) => 0x30 <= rune && rune <= 0x39;

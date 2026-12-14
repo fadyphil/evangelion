@@ -1,6 +1,11 @@
 import 'dart:io';
 
 import 'package:evangelion/core/design_system/barrel.dart';
+// The curtain's shape moved to `core/domain/entities/curtain_shape.dart` in Task
+// 5.7 — see that file's doc for why the prototype's ONE `data-shape` attribute
+// (`:1463`) is one type rather than two. It is imported **by path**, the way
+// every shared-kernel entity is: the barrel re-exports nothing from a domain.
+import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,14 +41,16 @@ void main() {
   }
 
   NeuralScaffold scaffold({
-    NeuralVariant variant = NeuralVariant.home,
     bool scrollable = true,
     bool bottomFade = false,
+    CurtainShape curtain = CurtainShape.bottom,
+    LumenShaderTier? tier,
     Widget? child,
   }) => NeuralScaffold(
-    variant: variant,
     scrollable: scrollable,
     bottomFade: bottomFade,
+    curtain: curtain,
+    tier: tier,
     child: child ?? const SizedBox.shrink(),
   );
 
@@ -181,44 +188,69 @@ void main() {
     });
   });
 
-  group('D2 — the language is in the variant, and nothing re-derives it', () {
-    testWidgets('readingEn and readingAr paint different orb groups', (
+  group('D2 — the background does not vary by screen', () {
+    testWidgets('the ambient carries no screen, so it cannot vary by one', (
       WidgetTester tester,
     ) async {
+      // ## THE SURVIVING CLAIM, AND IT IS THE STRONGER ONE
+      //
+      // The claim this group used to make was that the two reading arms paint
+      // different orb groups — a claim about a **per-screen selection**. The
+      // redesign replaced that selection with **one canvas for every screen**
+      // (`eva/redesign.html:46`), and the orbs that carried it are retired, so
+      // the selection is gone.
+      //
+      // What is left is stronger than "the two arms match": there is no input
+      // left that could make the ambient vary. `LumenBackground`'s only
+      // optional parameter is the tier, so a screen cannot name itself to the
+      // ambient even if it wanted to — and a future one that adds a screen
+      // parameter has to come here and say why.
       expect(
-        orbGroups[orbGroupFor(NeuralVariant.readingEn)],
-        isNot(orbGroups[orbGroupFor(NeuralVariant.readingAr)]),
+        _constructorParametersOf(
+          path: 'lib/core/design_system/effects/lumen_background.dart',
+          className: 'LumenBackground',
+        ),
+        <String>{'tier', 'key'},
         reason:
-            'ds.tsx:83-86 (blue, no cyan) against ds.tsx:88-91 (violet + cyan). '
-            'If these ever matched, the language distinction would be dead and '
-            'no test of the scaffold would notice.',
+            'the ambient\'s whole parameter set. A screen-identifying '
+            'parameter here would put a second background in the design, and '
+            'the redesign gives every screen one canvas (`eva/redesign.html:46`)',
       );
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the scaffold paints the variant it was given', (
+    testWidgets('the scaffold passes its tier to the ambient unmodified', (
       WidgetTester tester,
     ) async {
-      for (final NeuralVariant variant in NeuralVariant.values) {
-        await pumpAt(tester, scaffold(variant: variant, scrollable: false));
-        expect(
-          tester
-              .widget<NeuralBackground>(find.byType(NeuralBackground))
-              .variant,
-          variant,
-          reason: '$variant must reach the background unmodified',
-        );
-      }
+      // The one knob the ambient does have, and the scaffold is its carrier.
+      // It is asserted **through the tree** rather than against the scaffold's
+      // own field, because a tier the scaffold holds and never forwards is a
+      // parameter that does nothing.
+      await pumpAt(
+        tester,
+        scaffold(tier: LumenShaderTier.noShafts, scrollable: false),
+      );
+      expect(
+        tester.widget<LumenBackground>(find.byType(LumenBackground)).tier,
+        LumenShaderTier.noShafts,
+        reason: 'the tier must reach the ambient unmodified',
+      );
+
+      // And `null` — the default — means "resolve one", not "off".
+      await pumpAt(tester, scaffold(scrollable: false));
+      expect(
+        tester.widget<LumenBackground>(find.byType(LumenBackground)).tier,
+        isNull,
+      );
     });
 
     testWidgets('the scaffold takes no language parameter of its own', (
       WidgetTester tester,
     ) async {
-      // A `ScriptureLanguage` field beside `variant` would be a second source of
-      // truth for one fact — the same hazard `orbGroupFor`'s doc records for
-      // `variant.index`, where a wrong answer is invisible to every golden.
-      // Read from the widget's own source, because Dart has no reflection and a
-      // hand-written list of parameter names would only assert that the list still
-      // compiles.
+      // A `ScriptureLanguage` field would be a second source of truth for one
+      // fact. Read from the widget's own source, because Dart has no reflection
+      // and a hand-written list of parameter names would only assert that the
+      // list still compiles.
       //
       // ## THE EXACT SET, NOT A SUBSTRING
       //
@@ -238,30 +270,42 @@ void main() {
       expect(
         _scaffoldConstructorParameters(),
         <String>{
-          'variant',
           'child',
           'scrollable',
           'padding',
           'bottomfade',
+          'curtain',
           'tier',
           'overlay',
           'key',
         },
         reason:
-            'D2 — the language arrives inside `variant`, not beside it, and every '
-            'parameter this widget accepts is listed. A new one is a deliberate '
+            'D2 — the background does not vary by screen, and every parameter '
+            'this widget accepts is listed. A new one is a deliberate '
             'act on the screen root: add it here with the reason it is allowed.\n\n'
-            '**`overlay` is the sixth, added for `SealFab`.** It is a viewport-fixed '
+            '**`variant` is GONE, and its absence is the point.** It used to be '
+            'the per-screen orb-group selector, and the orbs it selected are '
+            'retired, so a parameter whose reason had died is a parameter that '
+            'can only confuse the next reader. `eva/redesign.html:46` gives every '
+            'screen one canvas.\n\n'
+            '**`overlay` is the sixth, added for the `SealFab`.** It is a viewport-fixed '
             'widget placed above the content and below `bottomFade`\'s scrim, and the '
             'gate that caught it is the reason it is worth stating: the content is '
-            'inside a `SingleChildScrollView` on five of the six screens, so a caller '
+            'inside a `SingleChildScrollView` on four of the seven screens, so a caller '
             'placing a floating control in its own column produces one that scrolls '
             'away — which is not a floating control. The `Stack` this widget already '
-            'owns is the prototype\'s `position: absolute; inset: 0` container '
-            '(`ds.tsx:162`), so an overlay is the shape the prototype had rather than a '
-            'second mechanism invented for Flutter. `null` on the five screens that '
+            'owns is the design\'s `position: absolute; inset: 0` canvas layer '
+            '(`redesign.html:46`), so an overlay is the shape the design had rather than a '
+            'second mechanism invented for Flutter. `null` on the four screens that '
             'have none, and `bottomFade` still paints over it so a scrolling screen\'s '
-            'CTA gradient covers a bottom-right overlay instead of the other way round.',
+            'CTA gradient covers a bottom-right overlay instead of the other way round.\n\n'
+            '**`curtain` is the seventh, added with `:112-115`.** '
+            '`eva/redesign.html` '
+            'declares `.scrim` once and overrides its whole `background` per '
+            '`data-shape`, so a shape here is not a direction on one ramp — it picks '
+            'between two different ones, and `:115`\'s `.88`-at-both-edges / '
+            'nothing-in-the-middle is neither. A single `LinearGradient` hard-wired '
+            'to the CTA\'s would have been a ramp the prototype does not have.',
       );
       expect(
         _scaffoldConstructorParameters(),
@@ -273,12 +317,10 @@ void main() {
         isNot(contains(contains('locale'))),
         reason: 'nor for a locale',
       );
-      // `variant` and `child` are the two the constructor requires, so they are
-      // the two whose disappearance would break every call site in the suite
-      // loudly. Named explicitly anyway: they are what the D2 argument above is
-      // actually about, and a set assertion alone says nothing about which entries
-      // are load-bearing.
-      expect(_scaffoldConstructorParameters(), contains('variant'));
+      // `child` is the one the constructor requires, so it is the one whose
+      // disappearance would break every call site in the suite loudly. Named
+      // explicitly anyway: a set assertion alone says nothing about which
+      // entries are load-bearing.
       expect(_scaffoldConstructorParameters(), contains('child'));
       expect(tester.takeException(), isNull);
     });
@@ -304,12 +346,7 @@ void main() {
     testWidgets('light canvas gets dark status-bar icons', (
       WidgetTester tester,
     ) async {
-      await pumpAt(
-        tester,
-        scaffold(),
-        theme: EvaThemeLight.theme,
-        size: const Size(390, 844),
-      );
+      await pumpAt(tester, scaffold(), theme: EvaThemeLight.theme);
       final AnnotatedRegion<SystemUiOverlayStyle> region = tester
           .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
             find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
@@ -330,11 +367,147 @@ void main() {
       final BoxDecoration decoration = _scrimDecorations(tester).single;
       final LinearGradient gradient = decoration.gradient! as LinearGradient;
       expect(gradient.colors.first.a, 0);
-      expect(
-        gradient.colors.last,
-        const EvaColors.dark().canvas.withValues(alpha: 0.95),
+      // `eva/redesign.html:113` — `rgba(6,7,12,.30) 22%`, `.80 46%`, `.92 100%`.
+      // The superseded prototype's last stop was `.95` and the whole ramp was
+      // two stops; `:113` is four, and its peak is *lighter*, which is the point
+      // — a two-stop ramp that ends in a step paints a plate over the last verses.
+      expect(gradient.stops, <double>[0, 0.22, 0.46, 1]);
+      expect(gradient.colors, <Color>[
+        const EvaColors.dark().canvas.withValues(alpha: 0),
+        const EvaColors.dark().canvas.withValues(alpha: 0.30),
+        const EvaColors.dark().canvas.withValues(alpha: 0.80),
+        const EvaColors.dark().canvas.withValues(alpha: 0.92),
+      ]);
+      expect(gradient.colors.last.a, isNot(closeTo(0.95, 1e-9)));
+    });
+
+    testWidgets('the light ramp is `:61`\'s, and it is not the dark one', (
+      WidgetTester tester,
+    ) async {
+      // `eva/redesign.html:61` re-states `.scrim` under
+      // `.screen[data-mode=light]` with its own four alphas — `.35 / .82 / .94`
+      // against the dark ramp's `.30 / .80 / .92`. A per-brightness ramp is the
+      // prototype's own shape, so this is a transcription rather than an
+      // invention, and those three numbers are what distinguish it.
+      await pumpAt(
+        tester,
+        scaffold(bottomFade: true),
+        theme: EvaThemeLight.theme,
       );
-      expect(gradient.stops, <double>[0, 0.40]);
+      final LinearGradient gradient =
+          _scrimDecorations(tester).single.gradient! as LinearGradient;
+      expect(gradient.stops, <double>[0, 0.22, 0.46, 1]);
+      expect(
+        gradient.colors.map((Color color) => color.a).toList(),
+        orderedEquals(<Object>[
+          0.0,
+          closeTo(0.35, 1e-9),
+          closeTo(0.82, 1e-9),
+          closeTo(0.94, 1e-9),
+        ]),
+        reason: ':61 carries an alpha no other table has',
+      );
+    });
+
+    testWidgets('the substituted colour is `canvas`, and it says so', (
+      WidgetTester tester,
+    ) async {
+      // `:113` shades with `rgba(6,7,12,…)` and `:61` with
+      // `rgba(245,242,234,…)` — the prototype's own floor colours, beside a
+      // `#05081A` canvas and a `#F0EEFF` one, and **neither is a token**. They are
+      // substituted by `canvas` (`skyStarFill`'s precedent): the ramp's *shape* is
+      // the prototype's and the *pigment* is this design system's. The alphas
+      // above are the prototype's verbatim, which is why they are asserted.
+      for (final (String label, ThemeData theme) in kEvaThemes) {
+        await pumpAt(tester, scaffold(bottomFade: true), theme: theme);
+        final LinearGradient gradient =
+            _scrimDecorations(tester).single.gradient! as LinearGradient;
+        for (final Color color in gradient.colors) {
+          expect(
+            color.toARGB32() & 0x00FFFFFF,
+            theme.extension<EvaColors>()!.canvas.toARGB32() & 0x00FFFFFF,
+            reason: label,
+          );
+        }
+      }
+    });
+
+    testWidgets('the three shapes are three DIFFERENT ramps', (
+      WidgetTester tester,
+    ) async {
+      // `:113`/`:114` share a table and differ only in direction; `:115` has its
+      // own alphas (`.88`, not `.92`) and a flat transparent centre. Reading the
+      // enum as "a direction on one ramp" is the reading that gets `sides` wrong.
+      await pumpAt(tester, scaffold(bottomFade: true));
+      final LinearGradient bottom =
+          _scrimDecorations(tester).single.gradient! as LinearGradient;
+      expect(bottom.begin, Alignment.bottomCenter);
+      expect(bottom.end, Alignment.topCenter);
+
+      await pumpAt(
+        tester,
+        scaffold(bottomFade: true, curtain: CurtainShape.top),
+      );
+      final LinearGradient top =
+          _scrimDecorations(tester).single.gradient! as LinearGradient;
+      expect(top.begin, Alignment.topCenter);
+      expect(top.end, Alignment.bottomCenter);
+      expect(
+        top.stops,
+        bottom.stops,
+        reason: '`:113` and `:114` share a table',
+      );
+      expect(
+        top.colors.map((Color c) => c.a).toList(),
+        bottom.colors.map((Color c) => c.a).toList(),
+      );
+
+      await pumpAt(
+        tester,
+        scaffold(bottomFade: true, curtain: CurtainShape.sides),
+      );
+      final LinearGradient sides =
+          _scrimDecorations(tester).single.gradient! as LinearGradient;
+      expect(sides.stops, <double>[0, 0.2, 0.8, 1]);
+      expect(
+        sides.colors.map((Color c) => c.a).toList(),
+        <double>[0.88, 0, 0, 0.88],
+        reason:
+            '`:115` — `.88` at both edges and `transparent 20% 80%` between, '
+            'which Flutter spells as two stops of nothing',
+      );
+    });
+
+    testWidgets('the shape does NOT change the scrim\'s extent', (
+      WidgetTester tester,
+    ) async {
+      // `:112`'s `.scrim` is `position:absolute; inset:0` — the **full-screen**
+      // curtain, a different layer from the reader CTA's gradient block, and
+      // this widget paints the latter. The redesign does not restate that CTA's
+      // extent anywhere, so there is no counterpart for it. So the
+      // shape picks the ramp and [kNeuralScaffoldFadeHeight] still picks the
+      // height; a `sides` curtain that suddenly went full-bleed would be the other
+      // scrim arriving through this parameter.
+      double scrimHeight() => tester
+          .widget<Positioned>(
+            find.descendant(
+              of: find.byType(NeuralScaffold),
+              matching: find.byType(Positioned),
+            ),
+          )
+          .height!;
+
+      await pumpAt(tester, scaffold(bottomFade: true));
+      final double bottomHeight = scrimHeight();
+      await pumpAt(
+        tester,
+        scaffold(bottomFade: true, curtain: CurtainShape.sides),
+      );
+      expect(
+        scrimHeight(),
+        bottomHeight,
+        reason: 'the extent is the CTA block for every shape',
+      );
     });
 
     testWidgets('its height follows the viewport, not a constant', (
@@ -353,11 +526,7 @@ void main() {
           )
           .height!;
 
-      await pumpAt(
-        tester,
-        scaffold(bottomFade: true),
-        size: const Size(390, 844),
-      );
+      await pumpAt(tester, scaffold(bottomFade: true));
       final double narrow = scrimHeight();
       await pumpAt(
         tester,
@@ -395,8 +564,16 @@ void main() {
       //
       // The assertion is the RELATIONSHIP, not a number, so it holds at any width
       // and cannot be satisfied by re-deriving the same mistake.
-      const double contentReserve = 130; // ReadingEnScreen.tsx:26
-      const double opaqueFraction = 1 - 0.40; // stops: [0, 0.40]
+      // The superseded prototype's content reserve — its scroll div's
+      // `padding: '28px 24px 130px'` — and **the redesign has no counterpart for
+      // it**, so the number is carried as it stands.
+      const double contentReserve = 130;
+      // `eva/redesign.html:113`'s last rung is at 46%, so the shoulder begins
+      // `1 - 0.46 = 54%` of the scrim's height above the bottom edge. The old
+      // `stops: [0, 0.40]` made it `60%` — so `:113` moved the shoulder 6.2px
+      // earlier at 390 wide (56.2 rather than 62.4) AND lowered its peak from .95
+      // to .92. The relationship, not the number, is what is asserted here.
+      const double opaqueFraction = 1 - 0.46; // stops: [0, .22, .46, 1]
 
       for (final double width in <double>[320, 390, 430]) {
         await pumpAt(
@@ -428,8 +605,29 @@ void main() {
     ) async {
       await pumpAt(tester, scaffold());
       final Stack stack = tester.widget<Stack>(find.byType(Stack).first);
-      expect(stack.children.first, isA<NeuralBackground>());
+      // **The redesign's ambient**: the aurora is mounted in the screen root
+      // (`eva/redesign.html:46`, `.screen canvas`), and `LumenBackground` is
+      // what decides between it and the fallback.
+      expect(stack.children.first, isA<LumenBackground>());
       expect(stack.fit, StackFit.expand);
+
+      // And the **fallback** is what this harness paints, because it
+      // publishes no `LumenPreferencesScope` — an ambient with no choices
+      // published has no choices to paint with. The ambient is still first in
+      // the tree, and still behind the content.
+      expect(find.byType(LumenBackground), findsOneWidget);
+    });
+
+    testWidgets('the fallback fills the page, and it is the first thing', (
+      WidgetTester tester,
+    ) async {
+      await pumpAt(tester, scaffold());
+      // The background's own box is the page's box. The ambient sizes itself
+      // to nothing in the fallback case, so the *scaffold's* stack is what
+      // gives it a box — and the assertion is on the painted result, not on a
+      // widget's declared size.
+      final Size painted = tester.getSize(find.byType(LumenBackground));
+      expect(painted, const Size(390, 844));
     });
 
     testWidgets('reduced motion drops the ambient tier', (
@@ -437,17 +635,62 @@ void main() {
     ) async {
       await pumpAt(tester, scaffold(), disableAnimations: true);
       expect(
-        NeuralTiers.resolve(
+        LumenTiers.resolve(
           size: const Size(390, 844),
           animationsEnabled: false,
         ),
-        NeuralTier.low,
+        LumenShaderTier.off,
+        reason:
+            'reduced motion is the last word: `off` whatever the size says and '
+            'whatever the override says',
       );
-      // The visible consequence: no orbs are painted.
-      expect(orbsFor(NeuralVariant.home), isNotEmpty);
-      expect(NeuralTier.values, contains(NeuralTier.low));
+      // The visible consequence: the flat canvas paints and the aurora does
+      // not. The `LumenBackground` is still mounted — the fallback is a
+      // `ColoredBox` inside it, not a different widget.
+      expect(
+        find.descendant(
+          of: find.byType(LumenBackground),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+        reason: 'no aurora means no `CustomPaint` at all',
+      );
     });
   });
+
+  // The golden that actually sees the scrim. The two above pump `scaffold()`
+  // **without** `bottomFade`, so `:112-115`'s four-stop ramp is not in either of
+  // them — a restyle of the scrim is invisible in every other golden in this
+  // file, which is the kind of coverage that reads as coverage until the one
+  // change it cannot see is made. This one has the verses a shade would be
+  // painting over, so the ramp's shoulder is measured rather than asserted.
+  for (final (String theme, ThemeData data) in kEvaThemes) {
+    testWidgets('a golden of the scrim per theme — $theme', (
+      WidgetTester tester,
+    ) async {
+      await pumpAt(
+        tester,
+        scaffold(
+          scrollable: false,
+          bottomFade: true,
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: <Widget>[
+              Text('The Word was in the beginning.'),
+              Text('And the Word was with God.'),
+              SizedBox(height: 40),
+            ],
+          ),
+        ),
+        theme: data,
+      );
+      await tester.pump();
+      await expectLater(
+        find.byType(NeuralScaffold),
+        matchesGoldenFile('goldens/neural_scaffold_scrim_$theme.png'),
+      );
+    });
+  }
 
   for (final (String theme, ThemeData data) in kEvaThemes) {
     testWidgets('a golden per theme — $theme', (WidgetTester tester) async {
@@ -512,12 +755,25 @@ void _noop() {}
 /// `contains('child')` — the two parameters without defaults — and a `lang`
 /// substring that garbage does not contain. A reading that is wrong about four
 /// entries out of seven still satisfies every question that was asked of it.
-List<String> _scaffoldConstructorParameters() {
-  final File file = File.fromUri(
-    packageRoot.uri.resolve(
-      'lib/core/design_system/widgets/neural_scaffold.dart',
-    ),
-  );
+List<String> _scaffoldConstructorParameters() => _constructorParametersOf(
+  path: 'lib/core/design_system/widgets/neural_scaffold.dart',
+  className: 'NeuralScaffold',
+);
+
+/// A named constructor's parameter names, read off its own source, **lower
+/// cased**.
+///
+/// [path] is package-relative and [className] is the class whose `const`
+/// constructor is read. The two are parameters rather than two copies of the
+/// reader because the reader is the fragile half and there are now **two**
+/// subjects for it: this widget's own constructor and the ambient's — and the
+/// ambient's parameter set is what proves that the background cannot vary by
+/// screen.
+List<String> _constructorParametersOf({
+  required String path,
+  required String className,
+}) {
+  final File file = File.fromUri(packageRoot.uri.resolve(path));
   expect(
     file.existsSync(),
     isTrue,
@@ -525,7 +781,7 @@ List<String> _scaffoldConstructorParameters() {
   );
 
   final RegExpMatch? constructor = RegExp(
-    r'const NeuralScaffold\(\{([^}]*)\}\)',
+    'const ${RegExp.escape(className)}\\(\\{([^}]*)\\}\\)',
   ).firstMatch(withoutDartComments(file.readAsStringSync()));
   expect(
     constructor,

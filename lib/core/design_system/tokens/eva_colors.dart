@@ -1,35 +1,8 @@
 import 'package:evangelion/core/design_system/tokens/sticker_palette.dart';
 import 'package:flutter/material.dart';
 
-/// The Eva colour system as a [ThemeExtension].
-///
-/// WHY AN EXTENSION RATHER THAN A [ColorScheme]. `docs/plans/03-design-system.md`
-/// §5.1 names **fourteen** tokens per brightness — `canvas`, `surface`, `raised`,
-/// three inks, `line`, `ember`, `emberDeep`, `onEmber`, `ok`, `err`, plus the two
-/// opacity scalars and the three glass values. Material's `ColorScheme` has no
-/// field for a third surface, no field for a muted third ink, no field for a
-/// hairline that is not an outline, and no field for a translucent white fill on
-/// a coloured backdrop. A `ColorScheme` therefore cannot hold this system; the
-/// extension can, and `ColorScheme` is derived from these tokens in
-/// `theme/eva_theme.dart` so stock Material widgets still get sensible defaults.
-///
-/// Reads as `Theme.of(context).extension<EvaColors>()!` — see [EvaColorsX].
-///
-/// `@immutable` covers the *fields*, not what they point at: [sticker] is a
-/// `Map` and therefore mutable. The annotation is inherited from spec §5.4 and
-/// is accurate as far as it goes — nothing here reassigns a field — but it is
-/// not a deep-immutability claim. The map it does guard against sharing is
-/// handled where the hazard is: `EvaStickerPalette.colors` is unmodifiable, and
-/// `lerp` builds a fresh map rather than reusing an endpoint's, both of which
-/// are asserted in `eva_colors_test.dart`.
 @immutable
 class EvaColors extends ThemeExtension<EvaColors> {
-  /// Creates a palette from explicit values.
-  ///
-  /// Every field is required rather than defaulted. A default here would be a
-  /// token invented outside `03-design-system.md`, and a palette that silently
-  /// picks up a default is a palette where "which colour is this?" has two
-  /// answers.
   const EvaColors({
     required this.canvas,
     required this.surface,
@@ -51,15 +24,14 @@ class EvaColors extends ThemeExtension<EvaColors> {
     required this.glassFill,
     required this.glassBorder,
     required this.glassShadow,
+    required this.seam,
+    required this.seamGlow,
+    required this.bloom,
+    required this.bloomOpacity,
+    required this.emberSheen,
     required this.sticker,
   });
 
-  /// The dark palette — `03-design-system.md` §5.1, dark table.
-  ///
-  /// `canvas` #05081A · `surface` #0D1224 · `raised` #141A2E · `ink` #EAE8F5 ·
-  /// `ink2` #8A8FAD · `ink3` #424669 · `line` #1C2238 · `ember` #E8A33D ·
-  /// `emberDeep` #C77F1F · `onEmber` #0D0A04 · `ok` #4ECCA3 · `err` #FF6B6B ·
-  /// `orbOpacity` 0.55 · `auroraOpacity` 0.18.
   const EvaColors.dark()
     : canvas = const Color(0xFF05081A),
       surface = const Color(0xFF0D1224),
@@ -69,10 +41,7 @@ class EvaColors extends ThemeExtension<EvaColors> {
       ink3 = const Color(0xFF424669),
       line = const Color(0xFF1C2238),
       ember = const Color(0xFFE8A33D),
-      // Decision 153 — in **dark** the accent inks are the accents. `ember` already
-      // measures 6.97:1 on the worst dark surface, so a separate ink would be a second
-      // name for the same value. The tokens exist for the *light* theme, where the fill
-      // and the ink pull in opposite directions.
+
       emberInk = const Color(0xFFE8A33D),
       okInk = const Color(0xFF4ECCA3),
       errInk = const Color(0xFFFF6B6B),
@@ -85,29 +54,13 @@ class EvaColors extends ThemeExtension<EvaColors> {
       glassFill = const Color(0x0DFFFFFF),
       glassBorder = const Color(0x14FFFFFF),
       glassShadow = const Color(0x59000000),
+      seam = const Color(0xD9FFFFFF),
+      seamGlow = const Color(0x99FFFFFF),
+      bloom = const Color(0x8CE457D6),
+      bloomOpacity = 1.0,
+      emberSheen = const Color(0x47FFFFFF),
       sticker = EvaStickerPalette.colors;
 
-  /// The light palette — `03-design-system.md` §5.1, light table.
-  ///
-  /// `canvas` #F0EEFF · `surface` #FFFFFF · `raised` #E8E4FF · `ink` #120E28 ·
-  /// `ink2` #5A5480 · `ink3` #9B97B8 · `line` #D5D0EF · `ember` #D4891A ·
-  /// `emberDeep` #B56C0C · `ok` #1A8C6A · `err` #D63B3B ·
-  /// `orbOpacity` 0.18 · `auroraOpacity` 0.10.
-  ///
-  /// **`onEmber` is #3A1E00, NOT the spec's #FFF8EE.** This is the one token in
-  /// the file that deliberately diverges from `03-design-system.md`, and the
-  /// divergence was the user's ruling. The spec's value measures **2.69:1**
-  /// against this palette's own `ember` (#D4891A) — below WCAG AA (4.5:1) *and*
-  /// below AA-large (3:1), so it fails at every text size and is not a
-  /// large-text-only concession. Darkening it while it stays light makes it worse,
-  /// not better: the ratio falls monotonically to ~1.05:1 as the value approaches
-  /// `ember`'s own luminance (#D09040), then climbs back on the far side. It has
-  /// to cross over to a dark ink, which is also the role the token has in dark
-  /// mode (#0D0A04 is dark text on ember there too).
-  ///
-  /// The light glass shadow is `#120E28` at 12% — the built code's light `ink`.
-  /// The brief's `#221C15` is explicitly NOT used: that value belongs to the
-  /// discarded warm-paper palette (`01-source-analysis.md` §1.2).
   const EvaColors.light()
     : canvas = const Color(0xFFF0EEFF),
       surface = const Color(0xFFFFFFFF),
@@ -117,12 +70,7 @@ class EvaColors extends ThemeExtension<EvaColors> {
       ink3 = const Color(0xFF9B97B8),
       line = const Color(0xFFD5D0EF),
       ember = const Color(0xFFD4891A),
-      // Decision 153 — in **light** these are darker, and they are the whole reason the
-      // tokens exist. `ember` has to stay light enough for `onEmber` to read on it as a
-      // button fill, while the same hue has to be dark enough to read as *text* on a
-      // pale surface. One value cannot do both: `ember` at 2.05:1 and a fill dark enough
-      // for text would put `onEmber` at 2.70:1. So the roles get separate names, and
-      // only this theme's values differ.
+
       emberInk = const Color(0xFF845610),
       okInk = const Color(0xFF146C52),
       errInk = const Color(0xFFB72626),
@@ -135,116 +83,63 @@ class EvaColors extends ThemeExtension<EvaColors> {
       glassFill = const Color(0x0A000000),
       glassBorder = const Color(0x14000000),
       glassShadow = const Color(0x1F120E28),
+      seam = const Color(0xCC9A7B19),
+      seamGlow = const Color(0x809A7B19),
+      bloom = const Color(0x8CE457D6),
+      bloomOpacity = 0.55,
+      emberSheen = const Color(0x47FFFFFF),
       sticker = EvaStickerPalette.colors;
 
-  /// The page backdrop — the bottom-most layer of the three.
   final Color canvas;
 
-  /// The second layer. `03-design-system.md` §5.1 wires `surface`/`raised` to the
-  /// base layers of `GlassSurface`.
   final Color surface;
 
-  /// The third, most-forwarded opaque layer.
   final Color raised;
 
-  /// Primary ink — body and headline text.
   final Color ink;
 
-  /// Secondary ink — captions, de-emphasised labels.
   final Color ink2;
 
-  /// Tertiary ink — disabled text and the faintest decoration.
   final Color ink3;
 
-  /// The hairline colour. §5.1: "`line` becomes the hairline colour".
   final Color line;
 
-  /// The single accent. §5.1: "`onEmber` becomes `EvaButton.primary`'s
-  /// foreground; `emberDeep` is the pressed fill".
   final Color ember;
 
-  /// The pressed state of [ember].
   final Color emberDeep;
 
-  /// Legible ink on top of [ember], in both modes.
-  ///
-  /// Dark in **both** palettes — #0D0A04 in dark, #3A1E00 in light — because
-  /// `ember` is a light amber in each. Measured against WCAG 2.x relative
-  /// luminance, and asserted that way rather than restated here, in
-  /// `eva_colors_test.dart`:
-  ///
-  /// | palette | ember | onEmber | ratio |
-  /// | --- | --- | --- | --- |
-  /// | dark | #E8A33D | #0D0A04 | **9.17:1** |
-  /// | light | #D4891A | #3A1E00 | **5.41:1** |
-  ///
-  /// The light value is the one that diverges from `03-design-system.md` §5.1;
-  /// see the [EvaColors.light] doc for the measurement and the reasoning. The
-  /// ratios above are a record, not the guarantee — the guarantee is the test,
-  /// which recomputes them from the palette so a future edit to either colour
-  /// cannot quietly break the pairing.
   final Color onEmber;
 
-  /// The success semantic. §5.1: "`ok`/`err` are the quiz/feedback semantic
-  /// pair". Never the only signal — pair with an icon and a semantics label.
   final Color ok;
 
-  /// The error semantic, and the mirror of [ok].
   final Color err;
 
-  /// Peak alpha of a `NeuralBackground` orb. §5.1 marked this token "(was dead —
-  /// wire it)".
   final double orbOpacity;
 
-  /// Peak alpha of the aurora band. Also "(was dead — wire it)".
   final double auroraOpacity;
 
-  /// Translucent white on dark / translucent black on light — the tint behind a
-  /// glass panel.
+  final double bloomOpacity;
 
-  /// The accent as **ink** — for text, meaningful glyphs and focus rings.
-  ///
-  /// ## WHY THIS IS A SEPARATE TOKEN AND NOT A DARKER `ember`
-  ///
-  /// Because `ember` does two jobs that pull in opposite directions, and the
-  /// disagreement only appears in the light theme. As a **fill** it must stay light
-  /// enough that `onEmber` reads on it: `EvaButton`'s whole label is `onEmber` on
-  /// `ember`. As **text** on a pale surface it must be dark enough to clear 4.5:1, and
-  /// in light `ember` measures **2.05:1** — which is the reader's own name in the
-  /// greeting on `/`.
-  ///
-  /// There is no single value that does both. Darkening `ember` to reach the text floor
-  /// gives `#8E5C11`, and `onEmber` (`#3A1E00`) on that is **2.70:1** — the button label
-  /// becomes the illegible thing instead. That is not a tuning miss, it is two
-  /// contradictory requirements on one token.
-  ///
-  /// So: **`ember` fills, `emberInk` writes.** In **dark** the two are the same value,
-  /// because there the accent already clears 6.97:1 and nothing is being solved. In
-  /// **light** they differ, and that difference is the fix.
   final Color emberInk;
 
-  /// `ok` as ink — the same split as [emberInk], for "correct" text and glyphs.
-  ///
-  /// Light `ok` measures 3.39:1 as text, which reads as *dimmed* rather than *broken*,
-  /// which is exactly why nobody caught it by eye.
   final Color okInk;
 
-  /// `err` as ink — the same split as [emberInk], for error text and glyphs.
-  ///
-  /// Light `err` measures 3.73:1 as text: the error copy on `/login` and `/settings`,
-  /// and the "both arms" state of every text field.
   final Color errInk;
 
   final Color glassFill;
 
-  /// The glass panel's 1px rim.
   final Color glassBorder;
 
-  /// The glass panel's ambient shadow. This is the design system's *only*
-  /// shadow: see `eva_elevations.dart` for why every elevation is flat.
   final Color glassShadow;
 
-  /// The seven decorative sticker slots, keyed by slot.
+  final Color seam;
+
+  final Color seamGlow;
+
+  final Color bloom;
+
+  final Color emberSheen;
+
   final Map<StickerSlot, Color> sticker;
 
   @override
@@ -269,6 +164,11 @@ class EvaColors extends ThemeExtension<EvaColors> {
     Color? glassFill,
     Color? glassBorder,
     Color? glassShadow,
+    Color? seam,
+    Color? seamGlow,
+    Color? bloom,
+    double? bloomOpacity,
+    Color? emberSheen,
     Map<StickerSlot, Color>? sticker,
   }) => EvaColors(
     canvas: canvas ?? this.canvas,
@@ -291,29 +191,20 @@ class EvaColors extends ThemeExtension<EvaColors> {
     glassFill: glassFill ?? this.glassFill,
     glassBorder: glassBorder ?? this.glassBorder,
     glassShadow: glassShadow ?? this.glassShadow,
+    seam: seam ?? this.seam,
+    seamGlow: seamGlow ?? this.seamGlow,
+    bloom: bloom ?? this.bloom,
+    bloomOpacity: bloomOpacity ?? this.bloomOpacity,
+    emberSheen: emberSheen ?? this.emberSheen,
     sticker: sticker ?? this.sticker,
   );
 
   @override
   EvaColors lerp(covariant EvaColors? other, double t) {
-    // `covariant` is required, not stylistic. `ThemeExtension.lerp` declares
-    // `ThemeExtension<EvaColors>?`, and narrowing a parameter type is only legal
-    // on a covariant parameter. The spec's reference implementation omits the
-    // keyword; with it, the class does not override the base method.
     if (other == null) return this;
     Color c(Color a, Color b) => Color.lerp(a, b, t)!;
     double d(double a, double b) => a + (b - a) * t;
-    // `this.sticker` is read through `EvaStickerPalette.of` rather than by
-    // force-unwrapping `sticker[slot]!`. `of` is the exhaustive switch that makes
-    // a missing entry a compile error rather than a null, and using it here is
-    // what gives it a caller: an unused public function with an exhaustive switch
-    // behind it looks like a completeness guarantee and is not one, because
-    // nothing walks it. `other.sticker` is a caller-supplied map and can genuinely
-    // be partial, so its `!` is the one place here that can still throw — a
-    // `copyWith(sticker: …)` handed a map missing a slot throws at the next
-    // theme transition rather than rendering a transparent sticker. That is the
-    // intended outcome and `eva_colors_test.dart` asserts the key set on both
-    // stock palettes so a gap in a shipped palette cannot reach it.
+
     return EvaColors(
       canvas: c(canvas, other.canvas),
       surface: c(surface, other.surface),
@@ -323,8 +214,7 @@ class EvaColors extends ThemeExtension<EvaColors> {
       ink3: c(ink3, other.ink3),
       line: c(line, other.line),
       ember: c(ember, other.ember),
-      // Decision 153 — the inks interpolate with the palette they belong to, so an
-      // animated theme transition carries them rather than snapping at the end.
+
       emberInk: c(emberInk, other.emberInk),
       okInk: c(okInk, other.okInk),
       errInk: c(errInk, other.errInk),
@@ -337,6 +227,13 @@ class EvaColors extends ThemeExtension<EvaColors> {
       glassFill: c(glassFill, other.glassFill),
       glassBorder: c(glassBorder, other.glassBorder),
       glassShadow: c(glassShadow, other.glassShadow),
+      seam: c(seam, other.seam),
+      seamGlow: c(seamGlow, other.seamGlow),
+      bloom: c(bloom, other.bloom),
+
+      bloomOpacity: d(bloomOpacity, other.bloomOpacity),
+
+      emberSheen: c(emberSheen, other.emberSheen),
       sticker: {
         for (final StickerSlot slot in StickerSlot.values)
           slot: c(EvaStickerPalette.of(slot), other.sticker[slot]!),
@@ -345,12 +242,6 @@ class EvaColors extends ThemeExtension<EvaColors> {
   }
 }
 
-/// Reads the Eva palette off the ambient [Theme].
-///
-/// `Theme.of(context)` rather than a `BuildContext` extension getter on a
-/// nullable: a missing extension is a programming error (Phase 1 installs it on
-/// both themes), so the assertion is the correct answer rather than a null the
-/// whole widget tree has to thread.
 extension EvaColorsX on BuildContext {
   EvaColors get colors {
     final ThemeData theme = Theme.of(this);

@@ -7,19 +7,25 @@ import 'package:evangelion/app/router/app_router.dart';
 // them: through the generated library, not through the six pages.
 import 'package:evangelion/app/router/app_router.gr.dart';
 import 'package:evangelion/app/router/auth_guard.dart';
+import 'package:evangelion/app/router/role_guard.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:evangelion/core/domain/entities/submit_result.dart';
+import 'package:evangelion/core/domain/entities/user_role.dart';
 import 'package:evangelion/core/navigation/app_routes.dart';
+import 'package:evangelion/core/navigation/dock_tabs.dart';
+import 'package:evangelion/core/navigation/role_access.dart';
 import 'package:evangelion/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:evangelion/features/auth/presentation/pages/login_page.dart';
 import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
 import 'package:evangelion/features/home/presentation/pages/home_page.dart';
-import 'package:evangelion/features/result/presentation/pages/result_page.dart';
+import 'package:evangelion/features/servant/presentation/pages/schedule_reading_page.dart';
+import 'package:evangelion/features/servant/presentation/pages/servant_home_page.dart';
+import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/settings_harness.dart';
 
 /// A signal nothing ever writes to.
 ///
@@ -33,25 +39,19 @@ final class _SilentAuthChanges extends ReevaluateListenable {}
 /// Built directly rather than resolved from the locator, so a test can state what
 /// the session is without touching the object graph. `AppRouter`'s registration
 /// is exercised in `navigation_injection_test.dart`.
+///
+/// [roleAccess] is the third parameter, and it is **the portal's** answer to
+/// "may this reader be offered this screen?". A suite that is not about the
+/// portal gets a `kid` — which is refused every portal route, and is therefore
+/// the right default for a suite that never goes there.
 AppRouter routerFor(
   FakeAuthStatus status, {
   ReevaluateListenable? authChanges,
-}) => AppRouter(status, authChanges ?? _SilentAuthChanges());
-
-/// A graded answer for the router suite.
-///
-/// **A transcription, not a capture** — §5 trap 10 records that no successful submit
-/// has ever been observed against this backend, so `contract_payloads.dart` is where
-/// the shape comes from. The router suite needs *a* `SubmitResult` to push `/result`
-/// with, and this is the one the rest of the phase agrees on.
-const SubmitResult kAContractSubmitResult = SubmitResult(
-  questionId: 'question-group-3',
-  isCorrect: true,
-  pointsEarned: 10,
-  currentTotalPoints: 40,
-  currentStreak: 4,
-  longestStreak: 6,
-  readingCompleted: true,
+  RoleAccess? roleAccess,
+}) => AppRouter(
+  status,
+  authChanges ?? _SilentAuthChanges(),
+  roleAccess ?? testRoleAccess(),
 );
 
 void main() {
@@ -64,7 +64,11 @@ void main() {
     // `AppRoutes`' values are pinned by `app_routes_test.dart` and every path
     // below is read off `AppRoutes` rather than re-spelled, so what is left is the
     // one thing a per-path assertion cannot see: that `*` is *last*.
-    final AppRouter router = AppRouter(FakeAuthStatus(), _SilentAuthChanges());
+    final AppRouter router = AppRouter(
+      FakeAuthStatus(),
+      _SilentAuthChanges(),
+      testRoleAccess(),
+    );
     late List<AutoRoute> routes;
 
     setUp(() {
@@ -85,12 +89,21 @@ void main() {
         routes.map((AutoRoute route) => route.path),
         <String>[
           AppRoutes.login,
+          // **The dock shell**, and it owns the root path. Its three children —
+          // home, communion and journey — are the real tabs, and their paths are
+          // *relative* (auto_route rejects a child path that begins with a
+          // slash), so they are asserted separately below.
           AppRoutes.home,
           AppRoutes.reading,
           AppRoutes.quiz,
-          AppRoutes.result,
           AppRoutes.settings,
-          AppRoutes.leaderboard,
+          // **The portal's four**, and they are **root-level absolute paths** —
+          // the hub is a page rather than an `AutoTabsRouter`, so it has no
+          // children for a path to be relative to.
+          AppRoutes.servant,
+          AppRoutes.servantReport,
+          AppRoutes.servantSchedule,
+          AppRoutes.servantQuestions,
           // `*` last, always. Moving it to the front turns every path into `/` —
           // measured at 46 tests when it was tried.
           AppRoutes.fallback,
@@ -101,25 +114,72 @@ void main() {
       );
     });
 
+    test('the shell has exactly three tabs, in the order DockTabs names', () {
+      // The tab order is load-bearing — it is the order the dock's three real
+      // slots switch in — and `DockTabs` is the pure-Dart holder both the shell
+      // and the features read. So the two are pinned against each other here.
+      final AutoRoute shell = routes.firstWhere(
+        (AutoRoute route) => route.path == AppRoutes.home,
+      );
+
+      expect(
+        shell.children!.map((AutoRoute route) => route.page.name),
+        <String>[HomeRoute.name, CommunionRoute.name, JourneyRoute.name],
+        reason: 'home, communion, journey — the redesign\'s three real tabs',
+      );
+      expect(
+        shell.children!.map((AutoRoute route) => route.path),
+        <String>[
+          AppRoutes.homeTab,
+          AppRoutes.communionTab,
+          AppRoutes.journeyTab,
+        ],
+        reason:
+            'the child paths are relative, and they are the absolute ones '
+            'without the root\'s slash',
+      );
+      expect(DockTabs.home, 0);
+      expect(DockTabs.communion, 1);
+      expect(DockTabs.journey, 2);
+    });
+
     test('the wildcard is a redirect to /, not a page', () {
       final RedirectRoute fallback = routes.last as RedirectRoute;
 
       expect(fallback.redirectTo, AppRoutes.home);
       // The wildcard carries auto_route's own "no builder" sentinel rather than a
-      // null page, so the claim is made against the six real page names instead of
+      // null page, so the claim is made against the real page names instead of
       // against `null` — which would have been an assertion about the framework's
       // internals that could change without anything here breaking.
       expect(
         fallback.page.name,
+        // **`isIn` and not `anyOf`.** `anyOf` takes a fixed number of
+        // positional arguments — seven — so the eighth screen did not fit and
+        // the file would have had to drop one route from the check to
+        // compile. A list matcher has no such ceiling, and the shape of the
+        // claim is unchanged: the wildcard's page is not any of the real
+        // screens'.
         isNot(
-          anyOf(
+          isIn(<String>[
             LoginRoute.name,
-            HomeRoute.name,
+            // The shell, which is the root route now.
+            DockShellRoute.name,
             ReadingRoute.name,
             QuizRoute.name,
-            ResultRoute.name,
             SettingsRoute.name,
-          ),
+            // And the three tabs, which are the shell's children.
+            HomeRoute.name,
+            CommunionRoute.name,
+            JourneyRoute.name,
+            // **And the portal's four**, for the same reason: the wildcard has
+            // no page to build either, and a portal route that matched the
+            // wildcard would be a route the reader could reach but the app
+            // could not name.
+            ServantHomeRoute.name,
+            ServantReportRoute.name,
+            ScheduleReadingRoute.name,
+            QuestionAuthoringRoute.name,
+          ]),
         ),
         reason: 'the bare asterisk has no page to build; it redirects',
       );
@@ -134,16 +194,18 @@ void main() {
 
       expect(realRoutes.map((AutoRoute route) => route.page.name), <String>[
         LoginRoute.name,
-        HomeRoute.name,
+        // **The dock shell**, which replaced the home screen as a *root* route.
+        // `/` is still the home tab's URL — the shell's own path — so nothing a
+        // reader can type has changed.
+        DockShellRoute.name,
         ReadingRoute.name,
         QuizRoute.name,
-        ResultRoute.name,
         SettingsRoute.name,
-        // **Phase 1 added the seventh**, and the `sublist` above is why this line is
-        // the only edit: the count was never written down, precisely so that adding a
-        // screen would not mean renumbering a `take`. The route goes last among the
-        // real ones because `*` must stay after it.
-        LeaderboardRoute.name,
+        // **The portal's four**, in the order the route table lists them.
+        ServantHomeRoute.name,
+        ServantReportRoute.name,
+        ScheduleReadingRoute.name,
+        QuestionAuthoringRoute.name,
       ], reason: 'the locked screens, in route-table order');
     });
 
@@ -159,11 +221,25 @@ void main() {
         AppRoutes.home,
         AppRoutes.reading,
         AppRoutes.quiz,
-        AppRoutes.result,
         AppRoutes.settings,
-        AppRoutes.leaderboard,
       ]) {
         expect(guardCounts[guarded], 1, reason: '$guarded is behind the guard');
+      }
+      // **AND THE PORTAL'S FOUR CARRY **TWO** GUARDS EACH** — the auth gate and
+      // the role gate. A portal route with one guard would be reachable by a
+      // `kid`, and a portal route with three would be a gate that answers a
+      // question nothing asks.
+      for (final String guarded in <String>[
+        AppRoutes.servant,
+        AppRoutes.servantReport,
+        AppRoutes.servantSchedule,
+        AppRoutes.servantQuestions,
+      ]) {
+        expect(
+          guardCounts[guarded],
+          2,
+          reason: '$guarded is behind the auth gate AND the role gate',
+        );
       }
       expect(
         guardCounts[AppRoutes.fallback],
@@ -172,6 +248,21 @@ void main() {
             'unguarded on purpose: an unknown path redirects to /, which bounces '
             'through AuthGuard and lands on login when there is no session',
       );
+
+      // **And the three tabs are guarded too**, even though their shell is
+      // guarded as well. A guard removed from a child would leave the deep link
+      // to that child unguarded if the shell's guard were ever moved, and the
+      // cost of the belt is one line.
+      final AutoRoute shell = routes.firstWhere(
+        (AutoRoute route) => route.path == AppRoutes.home,
+      );
+      for (final AutoRoute child in shell.children!) {
+        expect(
+          child.guards.length,
+          1,
+          reason: 'the ${child.path} tab is behind the guard as well',
+        );
+      }
     });
 
     test('every guard reads the one session, not a snapshot of it', () {
@@ -179,12 +270,25 @@ void main() {
       // captured a *copy* of the session instead of the object, the two halves of
       // this test would disagree — and the symptom in the app would be "some
       // routes redirect and some do not", which is a miserable bug to diagnose.
+      //
+      // **AND THE `RoleGuard`s ARE FILTERED OUT RATHER THAN CAST.** The route
+      // table now carries two kinds of guard, and the cast this used to do
+      // would throw on the portal's four routes — which is the failure mode
+      // this repository keeps recording: a check that stops matching because
+      // the thing it checked grew a second kind. The claim is about the
+      // **auth** guards, so the role guards are excluded explicitly and the
+      // exclusion is asserted, so a route that grew a third kind of guard
+      // would not slip through the filter unnoticed.
       final FakeAuthStatus status = FakeAuthStatus(authenticated: false);
-      final AppRouter live = AppRouter(status, _SilentAuthChanges());
+      final AppRouter live = AppRouter(
+        status,
+        _SilentAuthChanges(),
+        testRoleAccess(),
+      );
 
       List<GuardDecision> decisionsOf(AppRouter subject) => subject.routes
           .expand((AutoRoute route) => route.guards)
-          .cast<AuthGuard>()
+          .whereType<AuthGuard>()
           .map((AuthGuard guard) => guard.decide())
           .toList();
 
@@ -198,6 +302,14 @@ void main() {
       expect(decisionsOf(live).toSet(), <GuardDecision>{
         GuardDecision.allow,
       }, reason: 'flipping the shared session must flip every guard at once');
+
+      // **AND THE ROLE GUARDS ARE THERE TOO**, one per portal route — so the
+      // filter above is filtering something real rather than nothing.
+      final List<AutoRouteGuard> roleGuards = live.routes
+          .expand((AutoRoute route) => route.guards)
+          .whereType<RoleGuard>()
+          .toList();
+      expect(roleGuards, hasLength(4), reason: 'the portal\'s four routes');
     });
   });
 
@@ -207,12 +319,34 @@ void main() {
     // order, takes the first config that matches, and follows a `RedirectRoute`
     // by re-matching its target. So a `*` at the front turns EVERY match into a
     // redirect to `/`, and these assertions are what notice.
-    final AppRouter router = AppRouter(FakeAuthStatus(), _SilentAuthChanges());
+    final AppRouter router = AppRouter(
+      FakeAuthStatus(),
+      _SilentAuthChanges(),
+      testRoleAccess(),
+    );
 
     String? resolve(String rawPath) {
-      final List<RouteMatch>? matches = router.matcher.match(rawPath);
+      final List<RouteMatch<dynamic>>? matches = router.matcher.match(rawPath);
       expect(matches, isNotNull, reason: 'nothing matched $rawPath at all');
-      return matches!.single.path;
+      return matches!.last.path;
+    }
+
+    /// The **deepest** match for [rawPath] — the route the URL actually names.
+    ///
+    /// A **nested** route is matched as a parent *with children*, not as a flat
+    /// list (`route_matcher.dart:83` — `match.copyWith(children: children)`),
+    /// so `/communion` matches **one** entry — the shell, whose path is `/` — and
+    /// the board's tab is inside it. The shell's own path is therefore the
+    /// wrong thing to assert for a tab, and the **name** of the deepest match
+    /// is the right one.
+    RouteMatch<dynamic> deepest(String rawPath) {
+      final List<RouteMatch<dynamic>>? matches = router.matcher.match(rawPath);
+      expect(matches, isNotNull, reason: 'nothing matched $rawPath at all');
+      RouteMatch<dynamic> match = matches!.last;
+      while (match.children?.isNotEmpty ?? false) {
+        match = match.children!.last;
+      }
+      return match;
     }
 
     // THE MUTATION THIS WHOLE GROUP EXISTS FOR, measured against the full suite:
@@ -224,18 +358,38 @@ void main() {
     // ("nine", which is what the commit message claimed, was wrong in both
     // direction and magnitude; `app_routes.dart` carries the measured number too,
     // so the record is in the repository and not only in git history.)
-    test('each of the six routes resolves to itself, not to /', () {
+    test('each of the real routes resolves to itself, not to /', () {
       expect(resolve(AppRoutes.login), AppRoutes.login);
       expect(resolve(AppRoutes.home), AppRoutes.home);
       expect(resolve(AppRoutes.reading), AppRoutes.reading);
       expect(resolve(AppRoutes.quiz), AppRoutes.quiz);
-      expect(resolve(AppRoutes.result), AppRoutes.result);
       expect(resolve(AppRoutes.settings), AppRoutes.settings);
+      // **AND THE PORTAL'S FOUR**, which is the assertion the whole portal's
+      // navigation rests on: a declared-but-unrouted path is swallowed by the
+      // wildcard and resolves to `/` — the shape `landing_route.dart` records
+      // for the pre-registration state, measured through the live matcher as
+      // `name=HomeRoute, path=/, redirectedFrom=*`.
+      expect(resolve(AppRoutes.servant), AppRoutes.servant);
+      expect(resolve(AppRoutes.servantReport), AppRoutes.servantReport);
+      expect(resolve(AppRoutes.servantSchedule), AppRoutes.servantSchedule);
+      expect(resolve(AppRoutes.servantQuestions), AppRoutes.servantQuestions);
       //
       // This used to be a second test, "the wildcard does not swallow the six
       // real routes", which iterated the same six paths and made the same six
       // assertions. One of the two was always redundant, and reading them
       // together suggested two independent checks where there is one.
+    });
+
+    test('the two nested tabs resolve to the TAB, not to the shell', () {
+      // **The shell's own path is `/`**, so "does not resolve to `/`" is not the
+      // claim for a tab — the claim is that the URL names **the tab**, so the
+      // board's deep link lands on the board and not on the home tab that
+      // happens to share the shell.
+      expect(deepest(AppRoutes.communion).name, CommunionRoute.name);
+      expect(deepest(AppRoutes.journey).name, JourneyRoute.name);
+      // And the shell's own URL is still the **home** tab, not the shell's
+      // empty-path child.
+      expect(deepest(AppRoutes.home).name, HomeRoute.name);
     });
 
     test('an unknown path resolves to / through the wildcard', () {
@@ -292,20 +446,27 @@ void main() {
   });
 
   group('the global transition', () {
-    test('is RouteType.custom over EvaMotion.fadeSlide and EvaMotion.screen', () {
+    test('is RouteType.custom over EvaMotion.goneSlide and the prototype\'s '
+        '400ms', () {
       final RouteType type = AppRouter(
         FakeAuthStatus(),
         _SilentAuthChanges(),
+        testRoleAccess(),
       ).defaultRouteType;
 
       expect(type, isA<CustomRouteType>());
       final CustomRouteType custom = type as CustomRouteType;
-      expect(custom.transitionsBuilder, same(EvaMotion.fadeSlide));
+      // **The redesign's own builder, and the redesign's own duration.**
+      // `eva/redesign.html:128` — `.route{…transition:transform .4s
+      // var(--e-light),opacity .4s var(--e-light)}` — and the two poses the
+      // builder plays are `gone-left` (`:129`) and `gone-right` (`:130`).
+      expect(custom.transitionsBuilder, same(EvaMotion.goneSlide));
       expect(
         custom.duration,
-        EvaMotion.screen,
+        EvaMotion.routeTransition,
         reason:
-            'not a new `screenDuration` — the existing token IS the duration, and '
+            'the prototype\'s own 400ms (`eva/redesign.html:128`), and not a new '
+            'constant for it — `EvaMotion.routeTransition` IS the duration, and '
             'two constants for one number is two things to keep in step',
       );
       // THE POP DIRECTION, WHICH IS THE ONE USERS FEEL MOST.
@@ -321,10 +482,10 @@ void main() {
       // in a design review is the one that ships.
       expect(
         custom.reverseDuration,
-        EvaMotion.screen,
+        EvaMotion.routeTransition,
         reason:
-            'a back navigation must run the same §5.3 `screen` token as the '
-            'push, not auto_route\'s 300ms fallback',
+            'a back navigation must run the same token as the push, not '
+            'auto_route\'s 300ms fallback',
       );
     });
 
@@ -333,7 +494,11 @@ void main() {
       // indistinguishable, and swapping in `RouteType.material()` would leave the
       // assertion above green.
       expect(
-        AppRouter(FakeAuthStatus(), _SilentAuthChanges()).defaultRouteType,
+        AppRouter(
+          FakeAuthStatus(),
+          _SilentAuthChanges(),
+          testRoleAccess(),
+        ).defaultRouteType,
         isNot(const RouteType.material()),
       );
     });
@@ -439,96 +604,128 @@ void main() {
     });
   });
 
-  group('a cold push of /result', () {
-    // Phase 4's second verification line: "a router test that a cold push of
-    // `/result` renders `EmptyState` rather than calling the API".
-    //
-    // **BOTH HALVES OF THAT SENTENCE ARE NOW FALSE, AND BOTH ARE PROGRESS.**
-    //
-    // `/result` is no longer the Phase-0c stub (`Scaffold` + `AppBar` + a `Text`);
-    // `08-build-phases.md` Phase 8 built it, so the `EmptyState` assertion Phase 4
-    // left behind as a tripwire has fired and this is the swap it was watching for.
-    //
-    // And the second half is now false in the more interesting way: there **is** a
-    // client in the graph, and `ResultPage` genuinely cannot call it — it is a pure
-    // function of a `SubmitResult` handed to its constructor. There is no
-    // repository, no use case and no endpoint behind `/result`; the submit response
-    // lives in `QuizBloc.lastResult` and nowhere else.
-    //
-    // ## SO THIS GROUP NO LONGER PUSHES A PATH AT ALL — AND THAT IS THE POINT
-    //
-    // `ResultRoute` takes a required `result`, so `ResultRoute.page` cannot be
-    // built from a bare `/result`. A `pushPath(AppRoutes.result)` therefore does not
-    // reach the screen. This suite **finds that out by accident**: the first version
-    // of this test did `unawaited(router.pushPath(AppRoutes.result))`, the route
-    // silently failed to build, `currentPath` stayed on `/`, and the assertion that
-    // used to say "the stub is on screen" failed with
-    //
-    //     Expected: '/result'
-    //       Actual: '/'
-    //
-    // The three assertions below make that deliberate instead of accidental, and the
-    // second one is the one that matters: **a deep link to `/result` cannot show a
-    // graded answer, because there is no way to fetch one.** Pushed cold, the
-    // screen stays down. The only way in is `QuizPage`'s terminal `finish` arm,
-    // `quiz_page.dart`'s `context.router.push(ResultRoute(result: result))`, and
-    // `quiz_page_test.dart` covers that path with a real `QuizBloc`.
-    testWidgets('a path-only push builds NO screen, because there is nothing to '
-        'show', (WidgetTester tester) async {
-      final AppRouter router = routerFor(FakeAuthStatus());
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(routerHost(router));
-      await pumpUntilFound(tester, find.byType(HomePage));
-
-      // `await`ed, and the completion value asserted, rather than `unawaited` +
-      // `pumpUntilFound`. `unawaited` is what hid the failure in the first version:
-      // the push rejected, the rejection went nowhere, and the test went on to
-      // assert about a screen it never reached.
-      final bool? reached = await router
-          .pushPath<bool>(AppRoutes.result)
-          .then<bool?>((bool? _) => true, onError: (Object _) => false);
-      await tester.pump();
-      await tester.pump();
-
-      expect(
-        reached,
-        isFalse,
-        reason:
-            '`/result` is pushed with a graded answer, never by path. `ResultRoute` '
-            'requires `result`, so building the page from a bare path has to fail '
-            '— and it must fail here, at the boundary, not render a screen full of '
-            'zeroes',
+  // ## THE NEGATIVE CONTROL THE WHOLE ACCESS RULE RESTS ON
+  //
+  // The portal's hub carries **no** admin entry for a viewer servant, and the
+  // dock shell carries no portal entry at all. Both are **decoration**: they
+  // are about what the reader is *offered*, and the mechanism that keeps a
+  // child out of the admin shell is the **guard refusing the navigation**.
+  //
+  // So this group asserts the refusal, in the **failing** direction — a `kid`
+  // pushing `/servant` must land on the reader's own route and must **never
+  // build the servant page** — and the same push as an `adminServant` must
+  // land on `/servant`.
+  //
+  // **AND THE ROLE SEAM IS **ONE** OBJECT**, registered in the locator and
+  // handed to the router, because the guard's answer and the hub's answer have
+  // to come from the same seam. Two instances would be two answers to "may
+  // this reader be offered this screen?" — which is the defect the seam
+  // exists to prevent.
+  group('the servant portal\'s access rule', () {
+    /// The portal, mounted over a role the test controls.
+    ///
+    /// The seam is registered **first** and the same instance is handed to the
+    /// router, so the guard and the hub cannot disagree.
+    Future<AppRouter> pumpPortal(WidgetTester tester, UserRole role) async {
+      final RoleAccess access = registerTestRoleAccess(
+        LiveRoleAccess(() => role),
       );
-      expect(find.byType(ResultPage), findsNothing);
-      expect(router.currentPath, AppRoutes.home);
-    });
+      final AppRouter router = AppRouter(
+        FakeAuthStatus(),
+        ManualAuthChanges(),
+        access,
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(routerHost(router));
+      return router;
+    }
 
-    testWidgets('and the screen that does exist is not a placeholder', (
+    testWidgets('a kid is REFUSED /servant and lands on the reader\'s shell', (
       WidgetTester tester,
     ) async {
-      // The other half of Phase 4's assertion, inverted. Pushed **with** a submit
-      // response, the route builds and the placeholder text is gone.
-      final AppRouter router = routerFor(FakeAuthStatus());
-      addTearDown(router.dispose);
+      final AppRouter router = await pumpPortal(tester, UserRole.kid);
 
-      await tester.pumpWidget(routerHost(router));
+      unawaited(router.pushPath<void>(AppRoutes.servant));
       await pumpUntilFound(tester, find.byType(HomePage));
+      await pumpUntilGone(tester, find.byType(ServantHomePage));
 
-      unawaited(router.push<void>(ResultRoute(result: kAContractSubmitResult)));
-      await pumpUntilFound(tester, find.byType(ResultPage));
-
-      expect(router.currentPath, AppRoutes.result);
-      expect(find.byType(ResultPage), findsOneWidget);
       expect(
-        find.text('Placeholder for ${AppRoutes.result}'),
+        find.byType(ServantHomePage),
         findsNothing,
         reason:
-            'the Phase-0c stub is gone. `ResultPage` renders the submit response; '
-            'this is the assertion Phase 4 wrote to notice the swap, now satisfied',
+            'the hub was never built. The guard refuses the navigation, so the '
+            'page is not constructed at all — which is the whole difference '
+            'between a gate that refuses and a screen that merely hides an '
+            'entry.',
+      );
+      expect(
+        router.currentPath,
+        AppRoutes.home,
+        reason:
+            'a refused navigation sends the reader to the landing route of their '
+            'own role, and a kid\'s landing route is the reader\'s shell',
+      );
+    });
+
+    testWidgets('and the same push as an admin servant lands on /servant', (
+      WidgetTester tester,
+    ) async {
+      final AppRouter router = await pumpPortal(tester, UserRole.adminServant);
+
+      unawaited(router.pushPath<void>(AppRoutes.servant));
+      await pumpUntilFound(tester, find.byType(ServantHomePage));
+
+      expect(find.byType(ServantHomePage), findsOneWidget);
+      expect(router.currentPath, AppRoutes.servant);
+    });
+
+    testWidgets('and a VIEWER servant is refused the scheduling screen', (
+      WidgetTester tester,
+    ) async {
+      final AppRouter router = await pumpPortal(tester, UserRole.viewerServant);
+
+      unawaited(router.pushPath<void>(AppRoutes.servantSchedule));
+      await pumpUntilFound(tester, find.byType(ServantHomePage));
+      await pumpUntilGone(tester, find.byType(ScheduleReadingPage));
+
+      expect(
+        find.byType(ScheduleReadingPage),
+        findsNothing,
+        reason:
+            'the scheduling form was never built. A viewer servant is refused the '
+            'navigation, and the form is not constructed at all.',
+      );
+      expect(
+        router.currentPath,
+        AppRoutes.servant,
+        reason:
+            'and the refusal sends them to the landing route of their own role — '
+            'the portal\'s hub, which is the only page they were ever going to '
+            'be offered. A generic "go home" would have sent a servant out of '
+            'the portal they were working in.',
       );
     });
   });
+
+  // **THE `/result` GROUP THAT WAS HERE IS GONE, AND ITS REPLACEMENT IS A
+  // COMMENT, NOT A WEAKER TEST.**
+  //
+  // The group asserted that a path-only push of `/result` **fails**, because
+  // `ResultRoute` takes a required `result` and a bare path cannot build the
+  // page. That was a true and useful invariant while `/result` was a route.
+  //
+  // **Phase 6 removed the route.** The result is a modal now
+  // (`eva/redesign.html:718-727`), shown by the quiz over the quiz, and
+  // `/result` is not a path any more — `AppRoutes` does not declare it and the
+  // router's table does not carry it. So the invariant the group pinned is
+  // gone, and so is the group: a test that asserted "pushing `/result` fails"
+  // would now be asserting that a **string literal** fails to match, which is a
+  // fact about a typo rather than about the app.
+  //
+  // What replaced it is the route table above: the expected list of root routes
+  // has no result in it, and a route added to the table without a path of its
+  // own would fail that list. And the *result* itself is covered where it now
+  // lives — `test/features/quiz/presentation/widgets/result_sheet_test.dart`.
 
   group('the route observer `config()` installs', () {
     // ## WHY THIS GROUP IS HERE RATHER THAN A COMMENT ON THE OVERRIDE
@@ -611,7 +808,11 @@ void main() {
       // `AuthBloc` subscription, so an undisposed one is a live stream feeding a
       // dead delegate.
       final _SilentAuthChanges changes = _SilentAuthChanges();
-      final AppRouter router = AppRouter(FakeAuthStatus(), changes);
+      final AppRouter router = AppRouter(
+        FakeAuthStatus(),
+        changes,
+        testRoleAccess(),
+      );
 
       router.dispose();
 
@@ -635,14 +836,25 @@ void main() {
 /// Duplicated rather than parameterised for one call site: `routerHost`'s own doc
 /// records that the app's shell is not this suite's to reshape, and a parameter
 /// defaulted to `const []` is a parameter nobody sets — which is the same
-/// argument-as-burden this project has recorded against `TodayReadingPanel`'s named
-/// constructors.
+/// argument-as-burden `GlassSurface.seam`'s doc records against the two sentinel
+/// spellings it refused, and which the deleted `TodayReadingPanel`'s named
+/// constructors recorded before it (Phase 5.2 removed the panel with the preview;
+/// the argument is the project's, not the widget's).
 Widget _hostWithObservers(AppRouter router, List<NavigatorObserver> observers) {
   if (!getIt.isRegistered<AuthBloc>()) {
     registerTestAuthBloc();
   }
   if (!getIt.isRegistered<HomeBloc>()) {
     registerTestHomeBloc();
+  }
+  // **The settings registration, for `routerHost`'s reason.** Phase 7's ritual
+  // put the reader's preferences on `/` — the selah's length and the haptics
+  // switch — and `HomePage` reads them through `SettingsScope.of`, whose
+  // locator fallback throws a `StateError` out of `build` when no handle is
+  // registered. This host is a **sibling** of `routerHost` and not the host
+  // itself, so it needs the registration of its own.
+  if (!getIt.isRegistered<SettingsCubit>()) {
+    settingsHarness(loadImmediately: false);
   }
   return NeuralMotionScope(
     child: MaterialApp.router(

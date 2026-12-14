@@ -1,54 +1,29 @@
-/// **Defect #2 on all six screens, from one harness.**
-///
-/// ## WHAT THIS FILE IS
-///
-/// `reading_glyph_test.dart` built the right instrument and applied it to one screen.
-/// Recorded decision 73 measured the other two built screens and found their Arabic
-/// arms **mostly tofu** with a green suite, because `home_page_test.dart` asserted
-/// the family on the **preview only**. So this file is the instrument's promotion:
-/// `test/support/arabic_typography_gate.dart` does the work, and this file runs it
-/// over **every** screen, which is the whole deliverable.
-///
-/// ## SIX SCREENS, NO EXEMPTIONS
-///
-/// AGENT_CONTEXT §2's route table names six routes. **Three of them are stubs** —
-/// `/quiz`, `/result` and `/settings` render `Placeholder for /quiz` and nothing
-/// else — and the brief named only two. All three are here, and each declares an
-/// **empty** Arabic list with a `vacuousBecause`, which is the difference between a
-/// gate that is installed and honest and one that is silently doing nothing
-/// (§7: "A gate whose target directory does not exist yet reports **vacuous** and says
-/// so — report that honestly rather than calling it a pass").
-///
-/// Their capability is not asserted in the abstract; it is proved by the per-screen
-/// mutation in the review, which plants a wrong-family Arabic run on each of them.
-///
-/// ## THE THREE ARMS EVERY SCREEN GETS
-///
-/// 1. the **declared set** of Arabic runs, compared for equality in both directions;
-/// 2. every one of them in Amiri — the token *and* the literal string;
-/// 3. **every character on screen** carried by the family that renders it, which is
-///    the only one of the three that does real work on the three stub screens.
-///
-/// Plus an English control per screen: with no Arabic on screen, the Arabic gate is
-/// vacuous *by construction*, so a screen that silently stopped honouring the locale
-/// would pass the Arabic assertions. The control is what catches that — it asserts
-/// that the Arabic arm was **reached**.
-///
-/// ## AND THE FIX IT GUARDS IS ONE FUNCTION
-///
-/// `EvaTypography.arabicAware` in `core/design_system/tokens/eva_typography.dart`.
-/// Two hard-coded states of it are proved by mutation in the review: forced to
-/// `return style`, and forced to never swap.
 library;
 
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:auto_route/auto_route.dart';
+import 'package:evangelion/app/router/app_router.dart';
+import 'package:evangelion/core/common/app_config.dart';
 import 'package:evangelion/core/common/failure.dart';
 import 'package:evangelion/core/common/result.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/arabic_digits.dart';
+import 'package:evangelion/core/domain/entities/auth_session.dart';
+import 'package:evangelion/core/domain/entities/leaderboard_board.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/scripture_verse.dart';
+import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
 import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/core/domain/entities/submit_result.dart';
+import 'package:evangelion/core/domain/entities/user_role.dart';
+import 'package:evangelion/core/domain/entities/user_settings.dart';
+import 'package:evangelion/core/domain/repositories/auth_repository.dart';
+import 'package:evangelion/core/domain/repositories/leaderboard_repository.dart';
+import 'package:evangelion/core/domain/repositories/streak_repository.dart';
+import 'package:evangelion/core/navigation/auth_status.dart';
+import 'package:evangelion/core/navigation/role_access.dart';
 import 'package:evangelion/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:evangelion/features/auth/data/repositories/fake_auth_repository.dart';
 import 'package:evangelion/features/auth/domain/login_credentials.dart';
@@ -56,22 +31,60 @@ import 'package:evangelion/features/auth/domain/usecases/get_current_session.dar
 import 'package:evangelion/features/auth/domain/usecases/sign_in.dart';
 import 'package:evangelion/features/auth/domain/usecases/sign_out.dart';
 import 'package:evangelion/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
 import 'package:evangelion/features/home/domain/greeting_period.dart';
 import 'package:evangelion/features/home/presentation/home_l10n.dart';
+import 'package:evangelion/features/journey/data/datasources/medal_local_data_source.dart';
+import 'package:evangelion/features/journey/data/repositories/medal_repository_impl.dart';
+import 'package:evangelion/features/journey/domain/journey_rings.dart';
+import 'package:evangelion/features/journey/domain/medal.dart';
+import 'package:evangelion/features/journey/domain/usecases/get_journey_reader_session.dart';
+import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_history.dart';
+import 'package:evangelion/features/journey/domain/usecases/load_journey_streak_summary.dart';
+import 'package:evangelion/features/journey/presentation/bloc/journey_cubit.dart';
+import 'package:evangelion/features/journey/presentation/journey_l10n.dart';
+import 'package:evangelion/features/journey/presentation/pages/journey_page.dart';
+import 'package:evangelion/features/journey/presentation/widgets/journey_account_rows.dart';
+import 'package:evangelion/features/leaderboard/data/datasources/cheer_local_data_source.dart';
+import 'package:evangelion/features/leaderboard/data/repositories/local_cheer_repository.dart';
+import 'package:evangelion/features/leaderboard/domain/leaderboard_ranking.dart';
+import 'package:evangelion/features/leaderboard/domain/usecases/get_board_reader_session.dart';
+import 'package:evangelion/features/leaderboard/domain/usecases/load_leaderboard.dart';
+import 'package:evangelion/features/leaderboard/presentation/bloc/leaderboard_cubit.dart';
+import 'package:evangelion/features/leaderboard/presentation/pages/communion_page.dart';
+import 'package:evangelion/features/leaderboard/presentation/widgets/communion_countdown_line.dart';
 import 'package:evangelion/features/quiz/presentation/bloc/quiz_bloc.dart';
 import 'package:evangelion/features/quiz/presentation/quiz_l10n.dart';
-import 'package:evangelion/features/quiz/presentation/widgets/feedback_banner.dart';
+import 'package:evangelion/features/quiz/presentation/result_l10n.dart';
+import 'package:evangelion/features/quiz/presentation/widgets/quiz_option_card.dart';
 import 'package:evangelion/features/reading/presentation/reading_l10n.dart';
-import 'package:evangelion/features/result/presentation/result_l10n.dart';
-import 'package:evangelion/features/settings/presentation/pages/settings_page.dart';
+import 'package:evangelion/features/reading/presentation/widgets/reading_pill.dart';
+import 'package:evangelion/features/servant/domain/entities/question_draft.dart';
+import 'package:evangelion/features/servant/presentation/cubit/question_authoring_cubit.dart';
+import 'package:evangelion/features/servant/presentation/cubit/schedule_reading_cubit.dart';
+import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
+import 'package:evangelion/features/servant/presentation/pages/question_authoring_page.dart';
+import 'package:evangelion/features/servant/presentation/pages/schedule_reading_page.dart';
+import 'package:evangelion/features/servant/presentation/pages/servant_home_page.dart';
+import 'package:evangelion/features/servant/presentation/pages/servant_report_page.dart';
+import 'package:evangelion/features/settings/domain/usecases/get_settings.dart';
+import 'package:evangelion/features/settings/domain/usecases/update_settings.dart';
+import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:evangelion/features/settings/presentation/settings_l10n.dart';
+import 'package:evangelion/features/settings/presentation/workshop_logic.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/app_localizations_ar.dart';
+import 'package:evangelion/l10n/app_localizations_en.dart';
+import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
+import 'features/servant/presentation/servant_harness.dart';
 import 'support/arabic_typography_gate.dart';
+import 'support/contract_payloads.dart';
 import 'support/design_system_harness.dart';
 import 'support/font_coverage.dart';
 import 'support/home_harness.dart' hide CountingReadingRepository;
@@ -80,56 +93,37 @@ import 'support/quiz_harness.dart';
 import 'support/reading_harness.dart';
 import 'support/settings_harness.dart';
 
+final DateTime fixedServantToday = DateTime(2026, 10, 21);
+
 void main() {
   group('`/` — the home screen', () {
-    /// The seven Arabic runs `/` renders, measured off the rendered tree.
-    ///
-    /// **Five of the seven were wrong before this phase.** `CormorantGaramond` for
-    /// the greeting's lead-in, `DMSans` for the streak subtitle, `SpaceMono` for the
-    /// panel status line, `DMSans` for the reference and `DMSans` for `ابدأ التأمل`.
-    /// Two were already right and are listed so a regression names them: the preview
-    /// (Phase 6's defect C1) and the `Continue` button (Phase 7's decision 66).
-    ///
-    /// ## BUILT FROM THE TABLES AND THE FIXTURES, **NOT** TYPED OUT
-    ///
-    /// The first version of this list was Arabic literals, and every one of them is a
-    /// second copy of a string that already lives in `AppLocalizations` or in the live
-    /// payload. Four went wrong on the first run — a missing combining mark is
-    /// invisible in a diff and the failure then reads as "the widget rendered the
-    /// wrong string" rather than "the test typed the wrong string". So the UI strings
-    /// come from `AppLocalizationsAr()` and the payload strings from the fixture, and
-    /// nothing here is transcribed.
-    ///
-    /// The one composed value, the greeting's lead-in, is `greetingLead`'s own
-    /// output for the period the fixture's clock resolves to — which is exactly the
-    /// derivation the panel uses, and is asserted to be a *distinct* string from the
-    /// rest so a change to it cannot silently collapse two runs into one.
     final AppLocalizations ar = AppLocalizationsAr();
-    final List<String> arabic = <String>[
-      ar.greetingLead(GreetingPeriod.morning, hasName: true),
-      ar.homeStreakResting,
-      // **`continueReading`, not `readingComplete`** — and the reason is the
-      // fixture, not a slip: `liveArabicScripture.isFullyCompleted` is **false**,
-      // because `home_harness.dart`'s doc says the Arabic arm must be unfinished so
-      // both branches of the eyebrow are reachable. The completed branch is gated by
-      // its own test below rather than being assumed here.
-      ar.homeContinueReading,
-      liveArabicScripture.verses.first.textClean!,
-      liveArabicScripture.reference,
-      ar.homeContinueLabel,
-      ar.homeStartReflection,
-      // The leaderboard card's five runs, which arrived when the card was placed on
-      // `/`. **Three of them were rendering in Latin-only faces** — the title in
-      // `SpaceMono` (via `monoCaps`) and the unranked line and both empty-state runs
-      // in `DMSans` — so on the Arabic arm this card was four strings of tofu per
-      // state, on the screen every reader lands on first. The gate named them as
-      // `SpaceMono هذا الأسبوع` and `DMSans غير مصنّف بعد` before the widget was
-      // fixed; `arabicAware` on all four runs is the fix.
-      ar.leaderboardCardTitle,
-      ar.leaderboardUnranked,
-      ar.leaderboardOpenFull,
-      ar.leaderboardEmptyTitle,
-      ar.leaderboardEmptyBody,
+
+    List<String> sharedRuns({required bool reading}) => <String>[
+      ar.greetingWord(GreetingPeriod.morning),
+      ar.peaceWith(firstNameOf('David Mina')),
+
+      ar.digits(0),
+      ar.homeDays,
+
+      if (reading) '${ar.homeVerseOfTheDay} · ',
+      if (reading) liveArabicScripture.reference,
+      if (reading) liveArabicScripture.verses.first.textClean!,
+
+      '${ar.homeLastLight} · ',
+      liveStreakHistoryEntry.referenceAr,
+      ar.homeResumeHint,
+
+      ar.homeSelah,
+      ar.homeTheLibrary,
+      ar.scrollsOpen(scrolls: 6, open: 4),
+    ];
+
+    List<String> builtBookRuns() => <String>[
+      'المزامير',
+      '${ar.homeCategoryPoetry} · ${ar.verseCount(6)}',
+      'يوحنا',
+      '${ar.homeCategoryGospel} · ${ar.verseCount(5)}',
     ];
 
     testWidgets('the Arabic arm, with the live Arabic payload', (
@@ -140,8 +134,33 @@ void main() {
       );
       await pumpHome(tester, bloc: h.bloc, locale: const Locale('ar'));
 
-      await expectArabicTypography(tester, screen: '/', expectedArabic: arabic);
+      await expectArabicTypography(
+        tester,
+        screen: '/',
+        expectedArabic: <String>[
+          ...sharedRuns(reading: true),
+          ...builtBookRuns(),
+        ],
+      );
       await expectNoTofuInAnyRun(tester, screen: '/');
+    });
+
+    testWidgets('and the chip\'s numeral is in Amiri, not the scripture face', (
+      WidgetTester tester,
+    ) async {
+      final HomeHarness h = harness(
+        reading: const Right<Failure, ScriptureText>(liveArabicScripture),
+      );
+      await pumpHome(tester, bloc: h.bloc, locale: const Locale('ar'));
+
+      expect(
+        familyOfText(tester, ar.digits(0)),
+        EvaTypography.arabicFamily,
+        reason:
+            'Arabic-Indic digits are Arabic script, and EB Garamond has '
+            'zero Arabic glyphs — the prototype only escapes this because a '
+            'browser falls back per character',
+      );
     });
 
     testWidgets('and the same screen in English renders no Arabic at all', (
@@ -152,32 +171,31 @@ void main() {
       await _expectNoArabic(tester, '/');
     });
 
-    testWidgets('the COMPLETED branch of the same status line', (
-      WidgetTester tester,
-    ) async {
-      // `liveArabicScripture` is unfinished so the other branch is reachable, which
-      // means a gate that declared only `continueReading` would never see
-      // `readingComplete` — the run most likely to be dropped in a refactor, and the
-      // one the review named.
-      final HomeHarness h = harness(
-        reading: Result<ScriptureText>.of(
-          liveArabicScripture.copyWith(isFullyCompleted: true),
-        ),
-      );
-      await pumpHome(tester, bloc: h.bloc, locale: const Locale('ar'));
+    testWidgets(
+      'the EMPTY last light replaces its two runs with one sentence',
+      (WidgetTester tester) async {
+        final HomeHarness h = harness(
+          reading: const Right<Failure, ScriptureText>(liveArabicScripture),
+          history: const Right<Failure, List<StreakHistoryEntry>>(
+            <StreakHistoryEntry>[],
+          ),
+        );
+        await pumpHome(tester, bloc: h.bloc, locale: const Locale('ar'));
 
-      await expectArabicTypography(
-        tester,
-        screen: '/',
-        expectedArabic: <String>[
-          for (final String run in arabic)
-            if (run != ar.homeContinueReading) run,
-          ar.homeReadingComplete,
-        ],
-      );
-    });
+        await expectArabicTypography(
+          tester,
+          screen: '/',
+          expectedArabic: <String>[
+            ...sharedRuns(reading: true)
+                .where((String run) => run != ar.homeResumeHint),
+            ...builtBookRuns(),
+            ar.homeNoLight,
+          ],
+        );
+      },
+    );
 
-    testWidgets('the FAILED state is gated on its own list, and its '
+    testWidgets('the FAILED reading is gated on its own list, and its '
         '`Failure.message` renders in the ambient arm', (
       WidgetTester tester,
     ) async {
@@ -187,68 +205,37 @@ void main() {
       );
       await pumpHome(tester, bloc: h.bloc, locale: const Locale('ar'));
 
-      // **Three runs, not seven.** The panel has no reading, so the preview, the
-      // reference and both controls are genuinely absent — and a gate that declared
-      // the content screen's list here would fail for the wrong reason and send the
-      // next reader looking for a layout bug.
       await expectArabicTypography(
         tester,
         screen: '/',
         expectedArabic: <String>[
-          ar.greetingLead(GreetingPeriod.morning, hasName: true),
-          ar.homeStreakResting,
-          // The retry label — an Arabic run this phase's own first draft of the list
-          // forgot, which the gate caught. That is the gate working.
+          ...sharedRuns(reading: false),
+          ...builtBookRuns(),
+
           ar.homeRetry,
-          // The card renders independently of the reading, so its five runs are here
-          // too. The reading's own failure does **not** remove the leaderboard's
-          // state, which is the four-independent-sections property — and the reason
-          // these strings appear on a screen whose reading panel is an `ErrorView`.
-          ar.leaderboardCardTitle,
-          ar.leaderboardUnranked,
-          ar.leaderboardOpenFull,
-          ar.leaderboardEmptyTitle,
-          ar.leaderboardEmptyBody,
         ],
       );
       expect(
         familyOfText(tester, homeReadingFailure.message),
         EvaTypography.arabicFamily,
         reason:
-            '`ErrorView` renders a `Failure.message` in `titleMedium` — DM Sans — '
-            'and DM Sans carries no Arabic at all, so a backend that localised its '
-            'errors would render tofu on the one screen where something has already '
-            'gone wrong. Amiri carries ASCII as well, so the English case is '
-            'unaffected.',
+            'the message is the SERVER\'s string, and the ambient arm decides '
+            'the family it renders in — the same rule `retryLabelFamily` '
+            'records for the retry label',
       );
     });
   });
 
   group('`/login`', () {
-    /// The ten Arabic runs `/login` renders.
-    ///
-    /// **Nine of the ten were wrong before this phase**, and four of them are not in
-    /// recorded decision 73's list: `كلمة المرور` (the password field's label),
-    /// `جديد هنا؟`, `أنشئ حسابًا` and the divider's `أو`. Only `تسجيل الدخول` was
-    /// right, from decision 66's required `labelFamily`.
-    ///
-    /// Built from the string table, for the reason `/`'s list gives.
     final AppLocalizations ar = AppLocalizationsAr();
     final List<String> arabic = <String>[
-      ar.authTagline,
-      // `EvaTextField` renders its label as `label.toUpperCase()`, and Arabic has no
-      // case — so the rendered run is the field value itself. Asserting the table's
-      // value is correct *because* the transform is a no-op here, and the widget's doc
-      // says so rather than leaving it to be re-derived.
-      ar.authEmailLabel,
-      ar.authPasswordLabel,
-      ar.authSignIn,
-      ar.authForgotPassword,
-      ar.authNewHere,
-      ar.authCreateAccount,
-      ar.authDivider,
-      ar.authContinueWithGoogle,
-      ar.authContinueWithApple,
+      ar.authEmailHint,
+      ar.authPasswordHint,
+      ar.authEnterTheWord,
+
+      ar.authRoleKid,
+      ar.authRoleServant,
+      ar.authRoleAdmin,
     ];
 
     testWidgets('the Arabic arm, on the empty form', (
@@ -263,52 +250,41 @@ void main() {
       await expectNoTofuInAnyRun(tester, screen: '/login');
     });
 
-    testWidgets('the field validator\'s error is gated, and its **wording** is a '
-        'recorded English gap', (WidgetTester tester) async {
+    testWidgets('the field validator\'s error is localized now, and the gap '
+        'this gate used to pin is closed', (WidgetTester tester) async {
       await pumpLogin(tester, bloc: _authBloc(), locale: const Locale('ar'));
-      await tester.enterText(find.byType(TextField).at(1), 'short');
+      await tester.enterText(find.byType(TextField).at(1), 'abc');
       await tester.pump();
 
-      // **The family is the deliverable and it is asserted.** `EvaTextField`'s error
-      // text is `bodySmall` — DM Sans — and `arabicAware` now resolves it for the
-      // arm, so a localised validator message will render. That is the half this
-      // phase owns.
       expect(
-        familyOfText(tester, kShortPasswordMessage),
+        familyOfText(tester, ar.authPasswordTooShort),
         EvaTypography.arabicFamily,
         reason:
-            'the field\'s error helper text must take the ambient arm\'s face, '
-            'because the moment this message is Arabic it has to render.',
+            'the field\'s error line must take the ambient arm\'s face, '
+            'because the sentence is Arabic on this arm',
       );
 
-      // **And the wording is a recorded gap, pinned so it cannot be forgotten.**
-      // `kShortPasswordMessage` and `kRequiredMessage` are English literals in
-      // `features/auth/domain/login_credentials.dart` — a **pure-Dart domain file**,
-      // which by Gate 1 has no `Locale` and therefore cannot pick an arm. The fix is
-      // a validation-*code* enum on `LoginValidation` plus a message in
-      // `AppLocalizations`, which changes `AuthState`'s public shape and is a domain
-      // decision this typography gate does not own.
-      //
-      // **What Phase 9 inherits, stated:** two English sentences on the Arabic arm of
-      // `/login`, at `bodySmall`, in the right family. The family is done; the
-      // language is not, and this assertion goes red the day someone fixes it —
-      // which is the point.
       expect(
         kShortPasswordMessage,
-        "That password's too short",
+        'password too short',
         reason:
-            'this pins the recorded gap, not the wording. If you have localised the '
-            'validator, update this note in `login_credentials.dart` and delete the '
-            'expectation — do not leave a test that documents a defect nobody is '
-            'tracking.',
+            'the domain\'s log-canonical copy is the redesign\'s own wording '
+            '(`redesign.html:976`); the reader\'s sentence lives in the ARB, '
+            'not here',
       );
-      expect(kRequiredMessage, 'This field is required');
 
       await expectArabicTypography(
         tester,
         screen: '/login',
-        expectedArabic: arabic,
-        vacuousBecause: null,
+        expectedArabic: <String>[
+          ar.authEmailHint,
+          ar.authEnterTheWord,
+          ar.authPasswordTooShort,
+
+          ar.authRoleKid,
+          ar.authRoleServant,
+          ar.authRoleAdmin,
+        ],
       );
     });
 
@@ -321,48 +297,25 @@ void main() {
   });
 
   group('`/reading`', () {
-    /// The twelve Arabic runs `/reading` renders, all of which were already Amiri.
-    ///
-    /// Phase 7's own table, kept as a **declared set** rather than as a per-site
-    /// `expect`, so that a run cannot disappear and leave the gate satisfied by the
-    /// eleven that remain. Six of these are the verse paragraphs — whole-verse runs,
-    /// which the per-site table covers by pointing at the marker inside them.
-    ///
-    /// Built from the fixture and `AppLocalizationsAr()`, for `/`'s reason: a
-    /// hand-typed Arabic list in a test is a second copy of the corpus.
-    /// Built from the fixture and the string table, for `/`'s reason: a hand-typed
-    /// Arabic list in a test is a second copy of the corpus.
     final AppLocalizations ar = AppLocalizationsAr();
     final List<String> arabic = <String>[
-      // Site 1 — the metadata row: the payload's own `translation`, which is
-      // **per-language** (`ReadingHeader`'s doc has the measurement) and half of it
-      // is Arabic.
-      liveArabicPassage.translation,
-      // Site 4 — the citation.
+      ar.crumbMeta(
+        category: '${liveArabicPassage.verses.first.bookNumber}',
+        verses: liveArabicPassage.verses.length,
+      ),
+
       liveArabicPassage.reference,
-      // The five verse paragraphs — whole-verse runs, which the per-site table covers
-      // by pointing at the marker inside them.
-      //
-      // **`Verse.text`, not `displayText`.** Recorded decision 51 makes
-      // `textClean ?? text` the rule for the arm's single resolution — and
-      // `scripture_verse.dart` then overrides it for the sanctuary, whose own field
-      // doc reads "THE SANCTURARY RENDERS **THIS**, NOT `displayText`": the reading
-      // screen shows scripture whole and diacritised, and `displayText` is a
-      // *preview* projection. The first draft of this list used `displayText` and
-      // the gate named all five as unrendered, which is the third time in this
-      // repository that a test's own wrong derivation has read as a widget defect.
+
       for (final Verse verse in liveArabicPassage.verses) verse.text,
-      // Site 5 — the CTA label.
-      ar.readingBeginReflection,
-      // Site 2 — the caption, with Arabic-Indic digits.
-      ar.readingCaption(1),
-      // Sites 7, 8 and 9 — the three control tooltips, which have **no prototype
-      // line**: `ReadingEnScreen.tsx:14-16` and `ReadingArScreen.tsx:21-29` are bare
-      // `<button>`s with an inline `<svg>` and no label, so §14 forced these three
-      // strings into this client. They are the 30 tofu boxes decision 71 records.
-      ar.readingBack,
-      ar.readingTextSize,
-      '${ar.readingBookmark} — ${ar.readingUnavailableSuffix}',
+
+      ar.quizCaption(liveArabicPassage.questionCount),
+
+      ReadingPill.languageLabelArabic,
+
+      ar.readingListen,
+
+      for (int i = 0; i < liveArabicPassage.verses.length; i++)
+        '${ar.digits(liveArabicPassage.verses[i].number)} ',
     ];
 
     testWidgets('the Arabic arm, with the live Arabic passage', (
@@ -381,103 +334,53 @@ void main() {
       await expectNoTofuInAnyRun(tester, screen: '/reading');
     });
 
-    testWidgets('the `Aa` disclosure is gated — it is two more Arabic runs behind '
-        'a tap', (WidgetTester tester) async {
-      final ReadingHarness h = readingHarness(
-        scripture: const Right<Failure, ScriptureText>(liveArabicPassage),
-      );
-      // **A taller viewport than `kGeometrySurface`, and it is load-bearing.**
-      // `ScriptureBlock` is a `ListView.builder`, so a verse below the fold is not
-      // merely off-screen — it is **never built**, and a run that is never built is a
-      // run this gate cannot see. Opening the panel costs about 60px and pushed
-      // verse five off the end, so the exact-set assertion below failed on a run that
-      // was not missing from the widget but missing from the *fixture of what gets
-      // rendered*.
-      //
-      // The alternative — declaring whatever happens to be on screen at 932 — makes
-      // this test a function of the viewport, and a viewport is a number a later
-      // phase will change for its own reasons. So the viewport grows instead.
-      await pumpReading(
-        tester,
-        cubit: h.cubit,
-        locale: const Locale('ar'),
-        size: const Size(430, 1200),
-      );
-      await tester.tap(find.byIcon(Icons.format_size));
-      await pumpReadingFrames(tester, 4);
+    testWidgets(
+      'the pill\'s four labels are gated, and one of them is Arabic',
+      (WidgetTester tester) async {
+        final ReadingHarness h = readingHarness(
+          scripture: const Right<Failure, ScriptureText>(liveArabicPassage),
+        );
+        await pumpReading(tester, cubit: h.cubit, locale: const Locale('ar'));
 
-      await expectArabicTypography(
-        tester,
-        screen: '/reading',
-        expectedArabic: <String>[
-          ...arabic,
-          // `AppLocalizations.ar`'s own two new strings. They were
-          // `'Decrease font size'` / `'Increase font size'` hard-coded in
-          // `FontSizeStepper`, so before this phase this arm rendered two English
-          // sentences in a panel on a bilingual screen.
-          AppLocalizationsAr().readingDecreaseFontSize,
-          AppLocalizationsAr().readingIncreaseFontSize,
-        ],
-      );
-    });
+        await expectArabicTypography(
+          tester,
+          screen: '/reading',
+          expectedArabic: <String>[...arabic],
+        );
+      },
+    );
+    testWidgets(
+      'and in English renders Arabic in exactly ONE place — the dial',
+      (WidgetTester tester) async {
+        final ReadingHarness h = readingHarness();
+        await pumpReading(tester, cubit: h.cubit);
 
-    testWidgets('and in English renders no Arabic at all', (
-      WidgetTester tester,
-    ) async {
-      final ReadingHarness h = readingHarness();
-      await pumpReading(tester, cubit: h.cubit);
-      await _expectNoArabic(tester, '/reading');
-    });
+        final List<RenderedRun> arabic = await arabicRuns(tester);
+        expect(
+          arabic.map((RenderedRun r) => r.label).toSet(),
+          <String>{ReadingPill.languageLabelArabic},
+          reason:
+              'the English arm must render exactly one Arabic run — the dial\'s own '
+              'Arabic option — and no more. A second one is a string that leaked '
+              'across the arms, and this is where it is cheapest to find.',
+        );
+
+        expect(arabic.single.family, EvaTypography.arabicFamily);
+      },
+    );
   });
 
-  // The three stubs. Each declares an EMPTY Arabic list and says why — which is the
-  // honest report §7 asks for, and which is also a live claim: a stub that grows its
-  // first Arabic run is red here, naming the string, until somebody has checked the
-  // family it renders in.
   group('`/quiz`', () {
-    // ## NO LONGER VACUOUS, AND THE LIST IS BUILT FROM THE FIXTURE
-    //
-    // Recorded decision 79 declared this screen **vacuous** — a stub whose whole body
-    // was `Placeholder for /quiz` — and passed a `vacuousBecause` saying Phase 8
-    // would write it. Phase 8 did, so `vacuousBecause` is now `null` and the list is
-    // **declared**, which is decision 79's actual mechanism: a run cannot disappear
-    // and leave the gate satisfied by the ones that remain.
-    //
-    // Built from the Arabic fixture and `AppLocalizationsAr()`, for decision 79's reason:
-    // a hand-typed Arabic list in a test is a second copy of the corpus.
     final AppLocalizations ar = AppLocalizationsAr();
     final List<String> arabic = <String>[
-      // The progress label — `questionProgress` with Arabic-Indic digits.
-      ar.questionProgress(1, 1),
-      // The question text — the **payload** arm again, and the one this list was
-      // missing when the gate first fired on this screen. The failure named it
-      // exactly: `Declared but NOT rendered: {تحقق من الإجابة}`, `Rendered: … ما اسم
-      // الفريسي الذي جاء إلى يسوع ليلاً؟`. An option list is not a question.
+      ar.quizCrumb(liveArabicQuizPassage.reference),
+
+      ar.digits(0),
+
       liveArabicQuestion.prompt,
-      // The four option texts: the **payload** arm, so `QuizOptionCard`'s required
-      // `ReadingLanguage` is the only thing that can put them in Amiri.
+
       ...liveArabicQuestion.options.values,
-      // The close control's tooltip — a bare `<button>` around an `<svg>` cross in
-      // the prototype (`QuizScreen.tsx:46-50`), so §14 forced the string into this
-      // client, exactly as it forced `AppLocalizations.readingBack` on Phase 7.
-      ar.quizExit,
     ];
-    // **`ar.quizProgress` is DELIBERATELY NOT IN THE LIST, and that is a fact about the
-    // gate rather than an omission.**
-    //
-    // `QuizHeader` passes `strings.quizProgress` to `ProgressBeads.semanticLabel`, and
-    // `ProgressBeads` puts it in a `Semantics(label: …, excludeSemantics: true)`
-    // node — it is **never rendered as text**. This gate reads *painted* runs, so a
-    // semantics-only string cannot appear in the rendered set, and declaring it
-    // fails the gate's other half: `Declared but NOT rendered: {السؤال}`. That is
-    // the assertion working — it caught a category error I had made, where I
-    // listed every Arabic string on the screen without asking whether any of them
-    // reaches a glyph buffer.
-    //
-    // The label is still asserted, by the gate that covers the right layer:
-    // `quiz_page_test.dart`'s semantics group reads `ProgressBeads`' merged node and
-    // names it. Two instruments, two layers, and this one declines to claim the
-    // other's coverage.
 
     testWidgets('the Arabic arm, with the live Arabic question', (
       WidgetTester tester,
@@ -490,60 +393,61 @@ void main() {
       await expectArabicTypography(
         tester,
         screen: '/quiz',
-        // **The CTA label is added per test, not hoisted into the base list.** The
-        // button relabels itself — `checkAnswer` before a choice, `nextQuestion`
-        // after a check — so one of the two labels is always absent, and hoisting
-        // it would leave whichever test did not render it failing the gate's
-        // `Declared but NOT rendered` half. The failure said exactly that:
-        // `Actual: Set:['تحقق من الإجابة']` while the rendered tree said
-        // `السؤال التالي`.
+
         expectedArabic: <String>[...arabic, ar.quizCheckAnswer],
-        vacuousBecause: null,
       );
     });
 
-    testWidgets('and the FEEDBACK banner is gated too', (
+    testWidgets('and the GRADED card is gated too', (
       WidgetTester tester,
     ) async {
-      // The banner is the one run on this screen that only exists **after** a check,
-      // so its own gate needs its own pump — the same reason `/reading`'s `Aa`
-      // disclosure has one.
-      // **`quizBlocWith`, not a hand-built bloc**: decision 20's rule is that the bloc
-      // is built in the test body, and this suite already imports
-      // `home_harness.dart`, whose `CountingReadingRepository` collides with
-      // `reading_harness.dart`'s by name. The harness takes the collision away, which
-      // is decision 47's argument one layer up: one rule, one place.
       final ({QuizBloc bloc, CountingReadingRepository readings}) fixture =
           quizBlocWith(
             const Right<Failure, ScriptureText>(liveArabicQuizPassage),
           );
       await pumpQuiz(tester, bloc: fixture.bloc, locale: const Locale('ar'));
 
-      // **Read off the fixture, not typed here.** A hand-typed copy of a corpus
-      // string is the "second declaration" this gate's own doc warns against: if the
-      // fixture's option text is ever corrected, the tap silently misses and the
-      // banner never appears, which fails as *"the banner is absent"* and reads as
-      // the gate working. `liveArabicQuestion` is the one transcription.
       await tester.tap(find.text(liveArabicQuestion.options['A']!));
       await pumpQuizFrames(tester, 2);
       await tester.tap(find.text(ar.quizCheckAnswer));
       await pumpQuizFrames(tester, 4);
 
-      expect(find.byType(FeedbackBanner), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is QuizOptionCard &&
+              widget.state == QuizOptionState.correct,
+        ),
+        findsOneWidget,
+      );
       await expectArabicTypography(
         tester,
         screen: '/quiz',
-        // Same reasoning as the arm above, and for one more run: the **verdict
-        // sentence** the banner shows once an answer is checked, and the CTA's new
-        // label. `correctSuffix` is *not* here — like `ProgressBeads`' label it is a
-        // semantics-only string, and `quiz_page_test.dart`'s spoiler group is what
-        // reads it.
+
         expectedArabic: <String>[
-          ...arabic,
-          ar.quizVerdictCorrect,
-          ar.quizNextQuestion,
+          ...arabic.where((String run) => run != ar.digits(0)),
+          ar.digits(contractSubmitAnswerFixture.pointsEarned),
+          ar.quizSeeResults,
         ],
-        vacuousBecause: null,
+      );
+    });
+
+    testWidgets('and the EMPTY state is gated too', (
+      WidgetTester tester,
+    ) async {
+      final QuizBloc bloc = quizBloc(
+        const Right<Failure, ScriptureText>(arabicQuizPassageWithoutQuestions),
+      );
+      await pumpQuiz(tester, bloc: bloc, locale: const Locale('ar'));
+
+      await expectArabicTypography(
+        tester,
+        screen: '/quiz (empty)',
+
+        expectedArabic: <String>[
+          ar.quizNoQuestionsTitle,
+          ar.quizNoQuestionsMessage,
+        ],
       );
     });
 
@@ -559,49 +463,19 @@ void main() {
   });
 
   group('`/result`', () {
-    // ## ALSO NO LONGER VACUOUS, AND IT HAS NO BLOB TO START FROM
-    //
-    // `/reading` and `/quiz` have a captured Arabic payload. `/result` has **no
-    // fixture at all** — the plan's own cut gives it no repository, so there is
-    // nothing to capture — which makes this list the purest form of decision 79's
-    // rule: every run here is either the app's own chrome or an integer the client
-    // rendered, and all of it comes from `AppLocalizationsAr()`.
     final AppLocalizations ar = AppLocalizationsAr();
     final List<String> arabic = <String>[
-      // The headline sentence.
       ar.resultCompleteMessage,
-      // The streak pill, with **Arabic-Indic digits** — `AppLocalizations.streakLabelFor`
-      // runs `_countIn`, so `4` is `٤`. This is the one run on the screen whose
-      // *numerals* are Arabic, and it is why `arabic_digits.dart` moved to
-      // `core/domain/` in Phase 8: three features needed it.
+
       ar.streakLabelFor(current: 4, longest: 6),
-      // The two stat tiles' **labels**, which `StatTile` renders in mono caps — the
-      // Latin-on-the-AR-arm family is `StatTile`'s own recorded Phase-10 debt and is
-      // not this phase's, so only the *strings* are declared here.
+
       ar.resultThisAnswer,
       ar.resultBestRun,
-      // The score's caption, and both buttons.
-      //
-      // ## AND THE CAPTION IS A **PLURAL** NOW, TAKING THE SCORE
-      //
-      // It used to be the bare noun `نقطة`, which is SINGULAR and so was wrong for
-      // every score from 3 up — `٥ نقطة` instead of `٥ نقاط`. `resultTotalCaption` is
-      // an ICU plural now and the score above it is `٤٠`, which is Arabic's `many`
-      // class, so this arm still renders `نقطة`. The **wrong** arm below renders
-      // `نقاط`, and that difference is the fix being visible in this file.
+
       ar.resultTotalCaption(40),
       ar.resultReflectAgain,
       ar.resultBackHome,
-      // **The three bare numerals**, which is what the gate found missing and is
-      // the reason `arabic_digits.dart` had to move to `core/domain/` in Phase 8.
-      //
-      // A run of *only* digits is still a run of Arabic characters: U+0660–U+0669
-      // sits inside the U+0600–U+06FF block this gate's predicate is a range over,
-      // so `٤٠` is Arabic to it and to a reader. The three numbers the screen shows
-      // are `٤٠` (the total, which also appears inside `completeMessage` — hence two
-      // separate runs of it on screen), `١٠` (this answer's points) and `٦` (the
-      // longest run), and `arabicIndicDigits` is the one function that produces all
-      // three.
+
       arabicIndicDigits(40),
       arabicIndicDigits(10),
       arabicIndicDigits(6),
@@ -628,55 +502,9 @@ void main() {
         tester,
         screen: '/result',
         expectedArabic: arabic,
-        vacuousBecause: null,
       );
     });
 
-    // ## AND THE **WRONG** ARM, WHICH IS THE STATE THAT BREAKS THE LIST ABOVE
-    //
-    // The list is one screen's runs, and one screen has **four** states. The gate
-    // above declares the correct-and-complete one, so the three others are rendered by
-    // no test in this family — and the wrong arm is the interesting one, because it is
-    // the only state where **every number is zero**:
-    //
-    // ```text
-    // is_correct: false, points_earned: 0, current_streak: 0, longest_streak: 0
-    // → ٠   twice  (the streak pill's count and the longest run's)
-    // → اليوم ٠  (the pill's own label for a zero streak)
-    // → ليس هذه المرة…  (incorrectMessage, which never appears in the list above)
-    // ```
-    //
-    // `ArabicIndicDigits(0)` is `U+0660`, inside the U+0600–U+06FF block this gate's
-    // predicate is a range over, so a bare `٠` is a run of Arabic to it and to a
-    // reader — which is the whole argument the three non-zero numerals above make.
-    // Declaring the wrong arm is what turns that argument from "the predicate accepts
-    // digits" into "the screen's zero state is gated".
-    //
-    // **`partialMessage` is still undeclared**, and that is recorded rather than
-    // papered over: it needs a *correct* answer with `reading_completed: false`, which
-    // is a fifth `SubmitResult` and a third pump, for a sentence that differs from
-    // `completeMessage` only in its second clause. The family gate covers the numeral
-    // rule and the two divergent headline sentences; the per-string script check that
-    // would cover the fifth state is `test/l10n/app_localizations_test.dart`'s, over the ARB itself.
-    //
-    // **And the list below is NOT `arabic` plus two entries.** `expectArabicTypography`
-    // asserts in **both** directions — nothing declared may go unrendered, and nothing
-    // rendered may go undeclared — so carrying the correct arm's `completeMessage`,
-    // `اليوم ٤` and `٤٠`/`١٠`/`٦` into a screen that shows none of them fails the first
-    // half. Measured, the wrong arm renders exactly:
-    ///
-    /// ```text
-    /// ٠ | نقاط | ليس هذه المرة. كل سؤال يُحتسب. | اليوم ٠ | ٠ | هذه الإجابة | ٠ | أطول سلسلة
-    /// ```
-    ///
-    /// plus the two button captions. So `٠` appears **three** times on screen and the
-    /// two stat labels are unchanged, while the score, the pill and the headline are
-    /// all different strings from the correct arm's.
-    ///
-    /// **The caption in that line was `نقطة` and is now `نقاط`,** because
-    /// `resultTotalCaption` became a plural and `0` is Arabic's `zero` class. This is
-    /// the one place in the file where ARB changed what a reader sees rather than
-    /// only how it is spelled, and it changed it in the direction the grammar points.
     testWidgets('the WRONG arm, where every number is `٠`', (
       WidgetTester tester,
     ) async {
@@ -695,26 +523,20 @@ void main() {
         tester,
         screen: '/result (wrong)',
         expectedArabic: <String>[
-          // The headline sentence the correct arm never shows.
           ar.resultIncorrectMessage,
-          // The score — a bare `٠`, from `currentTotalPoints: 0`.
+
           arabicIndicDigits(0),
-          // The score's caption — **NOT unchanged by the state any more.** The score
-          // is `٠`, which is Arabic's `zero` class, so this arm renders `نقاط` where
-          // the correct arm's `٤٠` rendered `نقطة`. The doc block above records the
-          // measured line and has been corrected with it.
+
           ar.resultTotalCaption(0),
-          // The pill: **the label and a zero count**, so the string differs from the
-          // correct arm's `اليوم ٤` in its numeral and nowhere else.
+
           ar.streakLabelFor(current: 0, longest: 0),
-          // The two stat tiles — label unchanged, value `٠` in both.
+
           ar.resultThisAnswer,
           ar.resultBestRun,
-          // Both buttons, unchanged by the state.
+
           ar.resultReflectAgain,
           ar.resultBackHome,
         ],
-        vacuousBecause: null,
       );
     });
 
@@ -737,163 +559,1188 @@ void main() {
     });
   });
 
-  group('`/settings`', () {
-    // ## NO LONGER VACUOUS — THE **LAST** SCREEN TO GET ITS ARABIC, IN PHASE 9
-    //
-    // Decision 79 declared `/settings` vacuous with the note "Phase 9 writes it", and
-    // this is that arm. `/quiz` was lifted in Phase 8 by the same edit shape: the
-    // `Placeholder for /settings` literal is gone, `vacuousBecause` is now `null`, and
-    // the list is **declared**, which is decision 79's whole mechanism — a run cannot
-    // disappear and leave the gate satisfied by the ones that remain.
-    //
-    // Built from `AppLocalizationsAr()`, never transcribed. A hand-typed Arabic list is
-    // the "second declaration" this gate's own doc warns against: a dropped combining
-    // mark is invisible in a diff and the failure then reads as "the widget rendered the
-    // wrong string" instead of "the test typed the wrong string".
+  group('`/settings` — the Workshop', () {
     final AppLocalizations ar = AppLocalizationsAr();
+
     final List<String> arabic = <String>[
       ar.settingsTitle,
-      // The three `SettingsGroup` headers.
-      ar.settingsAppearance,
-      ar.settingsReading,
+      ar.settingsBack,
+
+      ar.settingsWsLang,
+
+      ar.languageLabelFor(ReadingLanguage.english),
+      ar.languageLabelFor(ReadingLanguage.arabic),
+
+      ar.settingsThemeGroup,
+      ar.settingsDaylight,
+
+      ar.settingsWsLight,
+      ar.settingsShaderEngine,
+      ar.settingsCurtainShape,
+
+      ar.settingsCurtainTop,
+      ar.settingsCurtainBottom,
+      ar.settingsCurtainSides,
+      ar.settingsCurtainShafts,
+      ar.settingsReach,
+      ar.settingsBrightness,
+      ar.settingsTouchGlow,
+      ar.settingsHue,
+      ar.settingsMultichromeMelt,
+      ar.settingsRayCombing,
+      ar.settingsWhiteCores,
+      ar.settingsDotVeil,
+
+      ar.settingsRitualGroup,
+      ar.settingsFocusDelay,
+      ar.settingsSelahLength,
+      ar.settingsBreathGuide,
+      ar.settingsVespersAutoDim,
+      ar.settingsReduceMotion,
+      ar.settingsCalmMotion,
+      ar.settingsHaptics,
+
+      ar.settingsCommunionGroup,
+      ar.settingsVeilWitnesses,
+      ar.settingsShowPodium,
+      ar.settingsTypeSize,
+
+      kPreviewTextArabic,
+      ar.settingsRestoreDefaults,
+
       ar.settingsAbout,
-      // The **theme** control's three options. `SegmentedControl` renders them as
-      // text, and this is the run most likely to regress: `AppThemeMode` maps to
-      // `ThemeMode` at the app root, and a wrong mapping would still render *some*
-      // label, so only the declared set catches it.
-      ar.settingsTheme,
-      ar.settingsThemeLight,
-      ar.settingsThemeDark,
-      ar.settingsThemeSystem,
-      // The font stepper's row and its two control labels.
-      ar.settingsFontSize,
+      ar.settingsShaders,
+      ar.settingsTokens,
+
       ar.settingsDecreaseFontSize,
       ar.settingsIncreaseFontSize,
-      // The reduce-motion row.
-      ar.settingsReduceMotion,
-      // The default-language row, and the row's **trailing value** — the language the
-      // screen is currently in. Declared as a function of the arm rather than as a
-      // literal: the setting is `null` here ("follow the platform"), so the effective
-      // language in this arm is Arabic and the row says `العربية`. That is the string
-      // the whole `ReadingLanguage` derivation exists to produce, and it is also the
-      // run that catches the setting being ignored: a page that lost the locale would
-      // render `English` here and fail the family arm as tofu-free Latin in an RTL arm.
-      ar.settingsDefaultLanguage,
-      ar.languageLabelFor(ReadingLanguage.arabic),
-      // The About group's row.
-      ar.settingsVersion,
-      // The header: the title and the back chevron's label. `AppTopBar`-style
-      // headers put the back control's name in a tooltip, and §14 forced that string
-      // into this client, so it is a painted run on a screen with a header.
-      ar.settingsTitle,
-      ar.settingsBack,
     ];
 
-    // ## `settingsMotionOn` / `settingsMotionOff` ARE **DELIBERATELY NOT** IN THE LIST
-    //
-    // `EvaToggle` publishes its state as `Semantics(label: labels.on/off,
-    // excludeSemantics: true)` and paints **no** text: the control is a thumb and a
-    // track. A semantics label never reaches a glyph buffer, so this gate — which reads
-    // painted runs — cannot see it, and declaring either label fails the other half of
-    // the gate with `Declared but NOT rendered`. The same category error
-    // `/quiz`'s `quizProgress` group records, for the same reason.
-    //
-    // The labels are still asserted, at the layer that can see them:
-    // `settings_page_test.dart` reads the merged semantics node. Phase 9 made them
-    // **required** (`EvaToggleLabels`) precisely because they used to be the two
-    // hard-coded English words `On` and `Off`.
-
-    testWidgets('the Arabic arm, on the written screen', (
-      WidgetTester tester,
-    ) async {
-      // Built in the test body, per `settings_harness.dart`'s recorded reason: a bloc
-      // built in `setUp` runs its events outside the fake-async zone `pump` drains.
-      final SettingsHarness settings = settingsHarness();
-      await tester.pumpWidget(
-        settingsScope(
-          tester,
-          evaPrimitiveHarness(
-            theme: EvaThemeDark.theme,
-            locale: const Locale('ar'),
-            textDirection: TextDirection.rtl,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
-            child: SettingsPage(cubit: settings.cubit),
-          ),
-        ),
+    testWidgets('the Arabic arm, on the Workshop', (WidgetTester tester) async {
+      await pumpSettings(
+        tester,
+        locale: const Locale('ar'),
+        size: _settingsWholeScreenSurface,
       );
-      await tester.pump();
+      _expectTheWholeScreenIsOnTheSurface(
+        tester,
+        restoreRowTitle: ar.settingsRestoreDefaults,
+      );
 
       await expectArabicTypography(
         tester,
         screen: '/settings',
         expectedArabic: arabic,
-        vacuousBecause: null,
       );
-      await expectNoTofuInAnyRun(tester, screen: '/settings');
+      await _expectSettingsTofuFree(tester, screen: '/settings');
+
+      expect(
+        ar.settingsWsLang.runes.where((int rune) => rune < 0x80),
+        isEmpty,
+        reason:
+            'the Arabic arm\'s value for the language group\'s header is the '
+            'prototype\'s first half only. A bilingual value would carry Latin '
+            'script here — and it would carry Arabic script in the English '
+            'arm, which `app_localizations_test.dart` forbids outright.',
+      );
     });
 
-    testWidgets('and the LANGUAGE SHEET is gated, which is the only place', (
+    testWidgets('and the eleven literals the screen paints are on this arm', (
       WidgetTester tester,
     ) async {
-      // The sheet is a `showModalBottomSheet` route of its own, so it is a second
-      // screen inside `/settings` and it needs its own pump — the same reason `/quiz`'s
-      // feedback banner and `/reading`'s `Aa` disclosure each have one.
-      //
-      // **`settingsLanguageSheetTitle` is the run this catches most:** the sheet is
-      // reachable only by tapping the default-language row, so a sheet that opened
-      // with no title — or with the row's label repeated — would leave this list
-      // unsatisfied, which is the assertion working rather than the test being fussy.
-      final SettingsHarness settings = settingsHarness();
-      await tester.pumpWidget(
-        settingsScope(
-          tester,
+      await pumpSettings(
+        tester,
+        locale: const Locale('ar'),
+        size: _settingsWholeScreenSurface,
+      );
+      _expectTheWholeScreenIsOnTheSurface(
+        tester,
+        restoreRowTitle: ar.settingsRestoreDefaults,
+      );
+
+      final Map<String, String> families = <String, String>{
+        for (final RenderedRun run in await renderedRuns(tester))
+          run.label: run.family,
+      };
+
+      expect(
+        find.text(AppConfig.appVersion),
+        findsOneWidget,
+        reason:
+            'the chip carries the app\'s real version, not the design system\'s '
+            '`v1.2` — a reader looking at a version chip wants the version of '
+            'the app they are holding.',
+      );
+      expect(
+        families[AppConfig.appVersion],
+        EvaTypography.arabicFamily,
+        reason:
+            'the chip is a `.mono` run (`:642`, `:30`), and under RTL it is in '
+            'the ambient arm\'s face.',
+      );
+
+      for (final String value in <String>[kShadersVersion, kTokensVersion]) {
+        expect(
+          find.text(value),
+          findsOneWidget,
+          reason:
+              '`$value` is the prototype\'s own literal for the design system\'s '
+              'version, and the row says so rather than claiming it is this '
+              'client\'s.',
+        );
+        expect(
+          families[value],
+          EvaTypography.arabicFamily,
+          reason:
+              'the `.ar` style (`:421`) is a mono run, and under RTL it is in the '
+              'ambient arm\'s face.',
+        );
+      }
+
+      expect(
+        find.text(kRestoreGlyph),
+        findsOneWidget,
+        reason: 'the restore row carries the prototype\'s own `↺` (`:695`).',
+      );
+      expect(
+        families[kRestoreGlyph],
+        EvaTypography.arabicFamily,
+        reason:
+            'the arrow is painted in the ambient arm\'s face, and the **glyph** '
+            'is drawn by the fallback — which is the next assertion.',
+      );
+      expect(
+        tester.widget<Text>(find.text(kRestoreGlyph)).style?.fontFamilyFallback,
+        contains(EvaTypography.uiFamily),
+        reason:
+            'U+21BA is in **no** bundled mono or scripture face — measured, it is '
+            'in `Inter` and `IBMPlexSansArabic` alone — so the row declares '
+            '`fontFamilyFallback: [Inter]` and the engine draws the arrow out of '
+            'it. A row that lost the fallback would render a tofu box, and this '
+            'is the assertion that says so.',
+      );
+      expect(
+        familyCovers(EvaTypography.uiFamily, <int>[0x21BA]),
+        isTrue,
+        reason:
+            'the fallback family has to carry the arrow, or the fallback is a '
+            'fiction.',
+      );
+      expect(
+        familyCovers(EvaTypography.arabicFamily, <int>[0x21BA]),
+        isFalse,
+        reason:
+            'and the primary family has **not** to carry it — otherwise the '
+            'fallback would be decoration and this row would be measuring '
+            'nothing.',
+      );
+
+      final Iterable<Transform> mirrors = tester.widgetList<Transform>(
+        find.ancestor(
+          of: find.text(kRestoreGlyph),
+          matching: find.byType(Transform),
+        ),
+      );
+      expect(
+        mirrors.any((Transform mirror) => mirror.transform.entry(0, 0) < 0),
+        isTrue,
+        reason:
+            'the arrow is the prototype\'s `.srow .ar` span (`:695`), and `:138` '
+            'mirrors it under RTL. A scale of +1 would draw it pointing the '
+            'wrong way.',
+      );
+    });
+
+    testWidgets('and the FAILURE notice is two more runs', (
+      WidgetTester tester,
+    ) async {
+      final SettingsCubit failing = SettingsCubit(
+        getSettings: const GetSettings(
+          FailingSettingsRepository(
+            Failure(
+              kind: FailureKind.storage,
+              message: 'the preferences could not be reached',
+            ),
+          ),
+        ),
+        updateSettings: const UpdateSettings(
+          FailingSettingsRepository(
+            Failure(
+              kind: FailureKind.storage,
+              message: 'the preferences could not be reached',
+            ),
+          ),
+        ),
+      );
+      addTearDown(failing.close);
+
+      await pumpSettings(
+        tester,
+        cubit: failing,
+        locale: const Locale('ar'),
+        size: _settingsWholeScreenSurface,
+      );
+      _expectTheWholeScreenIsOnTheSurface(
+        tester,
+        restoreRowTitle: ar.settingsRestoreDefaults,
+      );
+
+      expect(
+        find.text(ar.settingsPreferencesUnavailable),
+        findsOneWidget,
+        reason:
+            'the notice is on the screen — a failure that showed no sentence '
+            'would leave the reader with twenty-nine controls and no word '
+            'about what went wrong.',
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/settings (failure notice)',
+
+        expectedArabic: <String>[
+          ...arabic,
+          ar.settingsPreferencesUnavailable,
+          ar.settingsRetry,
+        ],
+      );
+      await _expectSettingsTofuFree(
+        tester,
+        screen: '/settings (failure notice)',
+      );
+    });
+
+    testWidgets('and the RESTORE TOAST is a run of its own', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        locale: const Locale('ar'),
+        size: _settingsWholeScreenSurface,
+      );
+      _expectTheWholeScreenIsOnTheSurface(
+        tester,
+        restoreRowTitle: ar.settingsRestoreDefaults,
+      );
+
+      await tester.tap(find.text(ar.settingsRestoreDefaults));
+      for (int frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      expect(
+        find.text(ar.settingsRestored),
+        findsOneWidget,
+        reason:
+            'the toast is up — a restore that raised no confirmation would leave '
+            'a reader with twenty-three changed values and no word about them.',
+      );
+      expect(
+        tester
+            .widget<Text>(find.text(ar.settingsRestored))
+            .style
+            ?.fontFamilyFallback,
+        contains(EvaTypography.uiFamily),
+        reason:
+            'the toast\'s own message carries the arrow, and the arrow is in no '
+            'bundled mono or scripture face — the toast declares the same '
+            '`fontFamilyFallback: [Inter]` the restore row does.',
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/settings (restore toast)',
+
+        expectedArabic: <String>[...arabic, ar.settingsRestored],
+      );
+      await _expectSettingsTofuFree(
+        tester,
+        screen: '/settings (restore toast)',
+      );
+    });
+
+    testWidgets('and in English renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(tester, size: _settingsWholeScreenSurface);
+      _expectTheWholeScreenIsOnTheSurface(
+        tester,
+        restoreRowTitle: AppLocalizationsEn().settingsRestoreDefaults,
+      );
+
+      await _expectNoArabic(tester, '/settings');
+      await _expectSettingsTofuFree(tester, screen: '/settings (en)');
+    });
+  });
+
+  group('`/communion` — the cohort\'s board', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm, on the ready board', (
+      WidgetTester tester,
+    ) async {
+      await _pumpCommunion(tester, _communionBoard, locale: const Locale('ar'));
+      final String back = await arabicBackTooltip();
+
+      await expectArabicTypography(
+        tester,
+        screen: '/communion',
+        expectedArabic: _communionRuns(
+          ar,
+          metric: LeaderboardMetric.light,
+          veiled: false,
+          ranked: true,
+          backTooltip: back,
+        ),
+      );
+
+      await expectNoTofuInAnyRun(tester, screen: '/communion');
+    });
+
+    testWidgets('and the VEIL replaces every name but the reader\'s', (
+      WidgetTester tester,
+    ) async {
+      await _pumpCommunion(
+        tester,
+        _communionBoard,
+        locale: const Locale('ar'),
+        veiled: true,
+      );
+      final String back = await arabicBackTooltip();
+
+      await expectArabicTypography(
+        tester,
+        screen: '/communion (veiled)',
+        expectedArabic: _communionRuns(
+          ar,
+          metric: LeaderboardMetric.light,
+          veiled: true,
+          ranked: true,
+          backTooltip: back,
+        ),
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/communion (veiled)');
+    });
+
+    testWidgets('and the STREAKS metric swaps the two numbers and drops the '
+        'pass hint', (WidgetTester tester) async {
+      await _pumpCommunion(
+        tester,
+        _communionBoard,
+        locale: const Locale('ar'),
+        metric: LeaderboardMetric.streaks,
+      );
+      final String back = await arabicBackTooltip();
+
+      await expectArabicTypography(
+        tester,
+        screen: '/communion (streaks)',
+        expectedArabic: _communionRuns(
+          ar,
+          metric: LeaderboardMetric.streaks,
+          veiled: false,
+          ranked: true,
+          backTooltip: back,
+        ),
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/communion (streaks)');
+    });
+
+    testWidgets('and the reader the board does not rank is named, not '
+        'numbered', (WidgetTester tester) async {
+      await _pumpCommunion(
+        tester,
+        _communionUnrankedBoard,
+        locale: const Locale('ar'),
+      );
+      final String back = await arabicBackTooltip();
+
+      await expectArabicTypography(
+        tester,
+        screen: '/communion (unranked)',
+        expectedArabic: _communionRuns(
+          ar,
+          metric: LeaderboardMetric.light,
+          veiled: false,
+          ranked: false,
+          backTooltip: back,
+        ),
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/communion (unranked)');
+    });
+
+    testWidgets('and the CHEER toast is a run of its own', (
+      WidgetTester tester,
+    ) async {
+      await _pumpCommunion(tester, _communionBoard, locale: const Locale('ar'));
+      final String back = await arabicBackTooltip();
+
+      await tester.tap(find.text(_communionWitness.fullName));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      await expectArabicTypography(
+        tester,
+        screen: '/communion (cheer toast)',
+        expectedArabic: <String>[
+          ..._communionRuns(
+            ar,
+            metric: LeaderboardMetric.light,
+            veiled: false,
+            ranked: true,
+            backTooltip: back,
+          ),
+
+          ar.leaderboardCheerSent(_communionWitness.fullName),
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/communion (cheer toast)');
+    });
+
+    testWidgets(
+      'and the WEEKLY countdown is pinned, which the page cannot do',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
           evaPrimitiveHarness(
             theme: EvaThemeDark.theme,
             locale: const Locale('ar'),
             textDirection: TextDirection.rtl,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
-            child: SettingsPage(cubit: settings.cubit),
+            child: CommunionCountdownLine(
+              window: LeaderboardWindow.weekly,
+              now: DateTime(2026, 1, 7, 10, 30),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      // Tapped by its rendered label, not a key: `SettingsPage` has no key on that
-      // row, and adding a test-only key to production markup to make a test easier is
-      // the coupling this repository's harnesses exist to avoid.
-      await tester.tap(find.text(ar.settingsDefaultLanguage));
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsOneWidget);
+        await expectArabicTypography(
+          tester,
+          screen: '/communion (weekly countdown)',
+          expectedArabic: <String>[
+            ar.leaderboardResetsIn(ar.digits(4), ar.digits(13), 'ي', 'س'),
+          ],
+        );
+        await expectNoTofuInAnyRun(
+          tester,
+          screen: '/communion (weekly countdown)',
+        );
+      },
+    );
+
+    testWidgets('and the FAILED board is the retry label and nothing else', (
+      WidgetTester tester,
+    ) async {
+      await _pumpCommunionFailed(tester, locale: const Locale('ar'));
+      final String back = await arabicBackTooltip();
 
       await expectArabicTypography(
         tester,
-        screen: '/settings (language sheet)',
-        // **The page's own runs are still painted behind the modal sheet**, so the
-        // declaration is the union: a modal bottom sheet covers the screen, it does not
-        // unmount it. Spreading `arabic` is also what makes this arm a *second*
-        // independent reading of the page's list — if the page's runs changed and only
-        // the first test were updated, this one would fail on the difference.
-        //
-        // Built from the same `languageLabelFor` derivation the sheet itself uses, so
-        // the list cannot disagree with the widget about what a language is called.
+        screen: '/communion (failed)',
         expectedArabic: <String>[
-          // **`settingsBack` is excluded here and declared in the page arm.**
-          //
-          // `IconActionButton`'s accessible name feeds a `Tooltip`, and `icon_action_
-          // button.dart` records that a `Tooltip` "paints nothing until a gesture". So
-          // whether its message is a *painted* run depends on the gesture state of the
-          // tree, and this arm's tap is a gesture: with the sheet up, the back label is
-          // not among the painted runs, and declaring it here fails the gate's
-          // `Declared but NOT rendered` half. The page arm above is where that run
-          // belongs, and it declares it — a run needs one owning arm, not two.
-          ...arabic.where((String run) => run != ar.settingsBack),
-          ar.settingsLanguageSheetTitle,
-          ...ReadingLanguage.values.map(ar.languageLabelFor),
+          ar.leaderboardTitle,
+          back,
+          ar.leaderboardVeil,
+          ar.leaderboardWindowWeekly,
+          ar.leaderboardWindowMonthly,
+          ar.leaderboardWindowAllTime,
+          ar.leaderboardMetricLight,
+          ar.leaderboardMetricStreaks,
+
+          ar.readingRetry,
         ],
-        vacuousBecause: null,
       );
+      await expectNoTofuInAnyRun(tester, screen: '/communion (failed)');
+    });
+
+    testWidgets('and the EMPTY board is two more runs', (
+      WidgetTester tester,
+    ) async {
+      await _pumpCommunion(
+        tester,
+        _communionEmptyBoard,
+        locale: const Locale('ar'),
+      );
+      final String back = await arabicBackTooltip();
+
+      await expectArabicTypography(
+        tester,
+        screen: '/communion (empty)',
+        expectedArabic: <String>[
+          ar.leaderboardTitle,
+          back,
+          ar.leaderboardVeil,
+          ar.leaderboardWindowWeekly,
+          ar.leaderboardWindowMonthly,
+          ar.leaderboardWindowAllTime,
+          ar.leaderboardMetricLight,
+          ar.leaderboardMetricStreaks,
+          ar.leaderboardNoReset,
+
+          ar.leaderboardEmptyTitle,
+          ar.leaderboardEmptyBody,
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/communion (empty)');
+    });
+
+    testWidgets('and in English renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      await _pumpCommunion(tester, _communionBoard);
+      await _expectNoArabic(tester, '/communion');
+
+      await expectNoTofuInAnyRun(tester, screen: '/communion (en)');
+    });
+  });
+
+  group('`/journey` — the reader\'s journey', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm, on the ready screen', (
+      WidgetTester tester,
+    ) async {
+      await _pumpJourney(tester, locale: const Locale('ar'));
+
+      await expectArabicTypography(
+        tester,
+        screen: '/journey',
+        expectedArabic: _journeyReadyRuns(ar),
+      );
+
+      await expectNoTofuInAnyRun(tester, screen: '/journey');
+    });
+
+    testWidgets('and the FAILED screen is the app bar and the retry label', (
+      WidgetTester tester,
+    ) async {
+      await _pumpJourney(tester, locale: const Locale('ar'), failed: true);
+
+      await expectArabicTypography(
+        tester,
+        screen: '/journey (failed)',
+        expectedArabic: <String>[
+          ar.journeyTitle,
+          ar.journeyRowBoard,
+          ar.journeyRowSettings,
+
+          ar.journeyRetry,
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/journey (failed)');
+    });
+
+    testWidgets('and in English renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      await _pumpJourney(tester);
+      await _expectNoArabic(tester, '/journey');
+
+      await expectNoTofuInAnyRun(tester, screen: '/journey (en)');
+    });
+
+    group('the typeface rule, and why the mono face cannot be left alone', () {
+      test('and the mono face carries neither an Arabic glyph nor a digit', () {
+        expect(
+          familyCovers(EvaTypography.monoFamily, <int>[0x0628, 0x0644]),
+          isFalse,
+          reason:
+              'JetBrains Mono carries no Arabic glyph at all, so every Arabic run '
+              'this screen paints has to have been swapped out of it',
+        );
+        expect(
+          familyCovers(EvaTypography.monoFamily, <int>[0x0667]),
+          isFalse,
+          reason:
+              'and no Arabic-Indic digit either — which is what makes the '
+              'digit-bearing runs (the hero, the three rings, the sky line\'s two '
+              'counts and the medals\' count) the sharpest case',
+        );
+      });
+
+      testWidgets('and every mono run on this screen is on a face that has them', (
+        WidgetTester tester,
+      ) async {
+        await _pumpJourney(tester, locale: const Locale('ar'));
+
+        final List<RenderedRun> runs = await arabicRuns(tester);
+        final Map<String, String> families = <String, String>{
+          for (final RenderedRun run in runs) run.label: run.family,
+        };
+
+        for (final String label in _journeyMonoRuns(ar)) {
+          expect(
+            families[label],
+            EvaTypography.arabicFamily,
+            reason:
+                '`$label` is one of the screen\'s mono runs, and the mono face '
+                'carries neither the Arabic letters nor the Arabic-Indic digits '
+                'it needs. The family is what `arabicAware` resolved it to.',
+          );
+        }
+
+        for (final String label in _journeyDigitRuns(ar)) {
+          expect(
+            families[label],
+            EvaTypography.arabicFamily,
+            reason:
+                '`$label` carries an Arabic-Indic digit, and no bundled Latin '
+                'face carries one. The family is what `arabicAware` resolved it '
+                'to.',
+          );
+        }
+
+        expect(
+          <String>{for (final RenderedRun run in runs) run.family},
+          <String>{EvaTypography.arabicFamily},
+        );
+      });
+    });
+
+    group('the glyphs, and the four that cannot be typed at all', () {
+      test('the four missing marks are in no bundled family', () {
+        for (final int codepoint in <int>[0x2726, 0x2720, 0x2629, 0x2699]) {
+          for (final String family in kBundledFontFamilies) {
+            expect(
+              codepointsForFamily(family).contains(codepoint),
+              isFalse,
+              reason:
+                  'U+${codepoint.toRadixString(16).toUpperCase()} is in $family — '
+                  'so the painted substitutes this screen ships are not the only '
+                  'way it could have been drawn, and the decision needs '
+                  're-reading',
+            );
+          }
+        }
+      });
+
+      test('the fleuron is in EB Garamond alone', () {
+        for (final String family in kBundledFontFamilies) {
+          expect(
+            codepointsForFamily(family).contains(0x2767),
+            family == 'EBGaramond',
+            reason:
+                'U+2767 is in $family — the fleuron is drawn as text in the '
+                'scripture family, and that only holds while EB Garamond is the '
+                'one family that carries it',
+          );
+        }
+      });
+
+      test('and the percent sign the Arabic arm uses is in Amiri', () {
+        expect(
+          familyCovers(EvaTypography.arabicFamily, <int>[0x066A]),
+          isTrue,
+          reason:
+              'U+066A is missing from Amiri, so the Arabic arm\'s percentage '
+              'would be a tofu box',
+        );
+        for (final String family in kBundledFontFamilies) {
+          expect(
+            codepointsForFamily(family).contains(0x0025),
+            isTrue,
+            reason:
+                'U+0025 is missing from $family — and that is exactly why the '
+                'Arabic arm cannot carry the Latin sign: it would render, and '
+                'nobody would notice',
+          );
+        }
+      });
+
+      testWidgets('and none of the four is typed anywhere on the screen', (
+        WidgetTester tester,
+      ) async {
+        await _pumpJourney(tester, locale: const Locale('ar'));
+
+        final List<RenderedRun> runs = await renderedRuns(tester);
+        for (final RenderedRun run in runs) {
+          for (final int codepoint in <int>[0x2726, 0x2720, 0x2629, 0x2699]) {
+            expect(
+              run.label.runes,
+              isNot(contains(codepoint)),
+              reason:
+                  '`${run.label}` carries U+${codepoint.toRadixString(16).toUpperCase()}, '
+                  'which is in no bundled family — it would be a tofu box on '
+                  '/journey',
+            );
+          }
+        }
+
+        expect(find.byType(FourPointedStar), findsNWidgets(3));
+        expect(find.byIcon(Icons.settings), findsOneWidget);
+        expect(find.byIcon(Icons.emoji_events), findsOneWidget);
+        expect(find.text('❧'), findsOneWidget);
+      });
+
+      testWidgets('and the fleuron is pinned to the scripture face on the '
+          'Arabic arm too', (WidgetTester tester) async {
+        await _pumpJourney(tester, locale: const Locale('ar'));
+
+        final Text fleuron = tester.widget<Text>(find.text('❧'));
+        expect(
+          fleuron.style?.fontFamily,
+          EvaTypography.scriptureFamily,
+          reason:
+              'the fleuron is not Arabic content, so it stays on the scripture '
+              'face on both arms — the pin is what keeps the Arabic arm from '
+              'tofu-ing it',
+        );
+      });
+
+      testWidgets(
+        'and the Arabic arm writes `٪` where the Latin arm writes `%`',
+        (WidgetTester tester) async {
+          await _pumpJourney(tester, locale: const Locale('ar'));
+
+          final List<RenderedRun> runs = await arabicRuns(tester);
+          final List<String> values = <String>[
+            for (final RenderedRun run in runs)
+              if (run.label.endsWith('٪') || run.label.endsWith('%')) run.label,
+          ];
+
+          expect(
+            values,
+            hasLength(2),
+            reason:
+                'the two ratio rings carry a sign and the count ring carries none — '
+                'the values on screen were $values',
+          );
+          for (final String value in values) {
+            expect(
+              value,
+              endsWith('٪'),
+              reason:
+                  'the Arabic arm writes U+066A and not U+0025. Both are in the '
+                  'bundled fonts, so the Latin sign would render and nobody would '
+                  'notice: `$value` is the defect this row exists to catch',
+            );
+            expect(value, isNot(contains('%')));
+          }
+
+          expect(values.first.codeUnitAt(values.first.length - 1), 0x066A);
+        },
+      );
+    });
+
+    group('the direction, and the two rules the prototype states', () {
+      testWidgets('the rows\' chevron mirrors under RTL', (
+        WidgetTester tester,
+      ) async {
+        final List<String> ltr = await _chevronMask(tester, TextDirection.ltr);
+        final List<String> rtl = await _chevronMask(tester, TextDirection.rtl);
+
+        expect(
+          ltr.length,
+          rtl.length,
+          reason:
+              'the two arms drew the chevron at the same height, so the '
+              'comparison below is between two shapes and not two windows',
+        );
+        expect(
+          _pixelDifferences(rtl, ltr.map(_reverseRow).toList()),
+          lessThanOrEqualTo(1),
+          reason:
+              'the RTL chevron is the LTR chevron mirrored — the same shape, '
+              'pointing the other way. The one pixel of slack is the '
+              'antialiasing of the point, which lands on a different side of '
+              'the pixel grid on the two arms.',
+        );
+        expect(
+          rtl,
+          isNot(ltr),
+          reason: 'and it is therefore not the same glyph as the LTR chevron',
+        );
+      });
+
+      testWidgets('and the app bar\'s two pills do not mirror', (
+        WidgetTester tester,
+      ) async {
+        await _pumpJourney(tester, locale: const Locale('ar'));
+
+        expect(
+          find.byIcon(Icons.arrow_back_ios_new),
+          findsNothing,
+          reason:
+              'the journey is a tab, so it has no back control at all — the '
+              'prototype\'s own journey carries a spacer, not a chevron',
+        );
+        expect(
+          _isFlipped(tester, find.byIcon(Icons.emoji_events)),
+          isFalse,
+          reason:
+              'the trophy is the prototype\'s `.iconbtn` (`:151`), and no '
+              '`[dir=rtl]` rule mentions `.iconbtn` — a pill does not mirror',
+        );
+        expect(
+          _isFlipped(tester, find.byIcon(Icons.settings)),
+          isFalse,
+          reason: 'and neither does the gear beside it',
+        );
+      });
+
+      testWidgets('and the rings and the medals keep the prototype\'s order', (
+        WidgetTester tester,
+      ) async {
+        final JourneyRings rings = deriveJourneyRings(_journeyHistory);
+        final AppLocalizations en = AppLocalizationsEn();
+
+        await _pumpJourney(tester);
+
+        expect(
+          _leftOf(
+            tester,
+            journeyPercent(en, rings.completion),
+            en.digits(rings.answered),
+          ),
+          isTrue,
+          reason: 'the verses ring is left of the quizzes ring under LTR',
+        );
+        expect(
+          _leftOf(
+            tester,
+            en.digits(rings.answered),
+            journeyPercent(en, rings.accuracy),
+          ),
+          isTrue,
+          reason: 'and the quizzes ring is left of the accuracy ring',
+        );
+
+        expect(
+          _leftOf(
+            tester,
+            monoCapsText(Medal.firstLight.label(en), TextDirection.ltr),
+            monoCapsText(Medal.psalmist.label(en), TextDirection.ltr),
+          ),
+          isTrue,
+          reason: 'the first medal is leftmost under LTR',
+        );
+      });
+
+      testWidgets('and they reverse under RTL, exactly as the prototype does', (
+        WidgetTester tester,
+      ) async {
+        final JourneyRings rings = deriveJourneyRings(_journeyHistory);
+
+        await _pumpJourney(tester, locale: const Locale('ar'));
+
+        expect(
+          _leftOf(
+            tester,
+            journeyPercent(ar, rings.accuracy),
+            ar.digits(rings.answered),
+          ),
+          isTrue,
+          reason:
+              'under RTL the accuracy ring is the leftmost one, because the row '
+              'reverses exactly as the prototype\'s flex row does',
+        );
+        expect(
+          _leftOf(
+            tester,
+            ar.digits(rings.answered),
+            journeyPercent(ar, rings.completion),
+          ),
+          isTrue,
+          reason: 'and the verses ring is the rightmost one',
+        );
+
+        expect(
+          _leftOf(
+            tester,
+            Medal.streakSeven.label(ar),
+            Medal.firstLight.label(ar),
+          ),
+          isTrue,
+          reason:
+              'under RTL the third medal is left of the first, which is the '
+              'strip reversing the way `.medals` does (`:410`, `display:flex`)',
+        );
+      });
+    });
+  });
+
+  group('`/dock` — the five-slot dock', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm draws the five slot labels', (
+      WidgetTester tester,
+    ) async {
+      await _pumpDock(tester, locale: const Locale('ar'));
+
+      await expectArabicTypography(
+        tester,
+        screen: '/dock',
+        expectedArabic: <String>[
+          ar.dockHome,
+          ar.dockRead,
+          ar.dockToday,
+          ar.dockBoard,
+          ar.dockJourney,
+        ],
+      );
+
+      await expectNoTofuInAnyRun(tester, screen: '/dock');
+    });
+
+    testWidgets('and in English it renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      await _pumpDock(tester);
+      await _expectNoArabic(tester, '/dock');
+      await expectNoTofuInAnyRun(tester, screen: '/dock (en)');
+    });
+  });
+
+  group('`/servant` — the portal\'s hub', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm, with the admin\'s four sections', (
+      WidgetTester tester,
+    ) async {
+      await pumpServant(
+        tester,
+        ServantHomePage(
+          roleAccess: LiveRoleAccess(() => UserRole.adminServant),
+
+          today: () => fixedServantToday,
+        ),
+        locale: const Locale('ar'),
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/servant',
+        expectedArabic: <String>[
+          ar.servantHubTitle,
+
+          ar.servantHubRoleAdmin,
+
+          'الأربعاء، ٢١ أكتوبر',
+          ar.servantHubReportTitle,
+
+          ar.servantHubReportBlurb,
+          ar.servantHubDutiesLabel,
+          ar.servantHubScheduleTitle,
+          ar.servantHubScheduleBlurb,
+          ar.servantHubQuestionsTitle,
+          ar.servantHubQuestionsBlurb,
+          ar.servantHubReaderTitle,
+          ar.servantHubReaderBlurb,
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/servant');
+    });
+
+    testWidgets('and in English it renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      await pumpServant(
+        tester,
+        ServantHomePage(
+          roleAccess: LiveRoleAccess(() => UserRole.adminServant),
+          today: () => fixedServantToday,
+        ),
+      );
+      await _expectNoArabic(tester, '/servant');
+    });
+  });
+
+  group('`/servant/report` — the cohort\'s daily roster', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm, on the empty form', (
+      WidgetTester tester,
+    ) async {
+      final ServantReportCubit cubit = stubServantReportCubit();
+      addTearDown(cubit.close);
+
+      await pumpServant(
+        tester,
+        ServantReportPage(cubit: cubit),
+        locale: const Locale('ar'),
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/servant/report',
+        expectedArabic: <String>[
+          ar.servantReportTitle,
+
+          ar.servantCohortAndDayLabel,
+          ar.servantReportGroupLabel,
+          ar.servantReportDateLabel,
+          ar.servantReportSubmit,
+
+          'رجوع',
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/servant/report');
+    });
+
+    testWidgets('and in English it renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      final ServantReportCubit cubit = stubServantReportCubit();
+      addTearDown(cubit.close);
+
+      await pumpServant(tester, ServantReportPage(cubit: cubit));
+      await _expectNoArabic(tester, '/servant/report');
+    });
+  });
+
+  group('`/servant/schedule` — scheduling a reading', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm, on the empty form', (
+      WidgetTester tester,
+    ) async {
+      final ScheduleReadingCubit cubit = stubScheduleReadingCubit();
+      addTearDown(cubit.close);
+
+      await pumpServant(
+        tester,
+        ScheduleReadingPage(cubit: cubit),
+        locale: const Locale('ar'),
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/servant/schedule',
+        expectedArabic: <String>[
+          ar.servantScheduleTitle,
+
+          ar.servantCohortAndDayLabel,
+          ar.servantPassageLabel,
+          ar.servantQuestionLabel,
+
+          'رجوع',
+          ar.servantScheduleGroupIdsLabel,
+          ar.servantScheduleGroupIdsHint,
+          ar.servantScheduleDateLabel,
+          ar.servantScheduleDateHint,
+          ar.servantScheduleBookLabel,
+          ar.servantScheduleStartChapterLabel,
+          ar.servantScheduleStartVerseLabel,
+          ar.servantScheduleEndChapterLabel,
+          ar.servantScheduleEndVerseLabel,
+          ar.servantScheduleExcludedLabel,
+          ar.servantScheduleExcludedHint,
+          ar.servantScheduleAiLabel,
+          ar.servantScheduleAiWarning,
+          ar.servantScheduleUpsertWarning,
+          ar.servantScheduleSubmit,
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/servant/schedule');
+    });
+
+    testWidgets('and in English it renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      final ScheduleReadingCubit cubit = stubScheduleReadingCubit();
+      addTearDown(cubit.close);
+
+      await pumpServant(tester, ScheduleReadingPage(cubit: cubit));
+      await _expectNoArabic(tester, '/servant/schedule');
+    });
+  });
+
+  group('`/servant/questions` — the question editor', () {
+    final AppLocalizations ar = AppLocalizationsAr();
+
+    testWidgets('the Arabic arm, on the empty editor', (
+      WidgetTester tester,
+    ) async {
+      final QuestionAuthoringCubit cubit = stubQuestionAuthoringCubit();
+      addTearDown(cubit.close);
+
+      await pumpServant(
+        tester,
+        QuestionAuthoringPage(cubit: cubit),
+        locale: const Locale('ar'),
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/servant/questions',
+        expectedArabic: <String>[
+          ar.servantQuestionsTitle,
+
+          ar.servantTheReadingLabel,
+          ar.servantQuestionLabel,
+          ar.servantAnswerLabel,
+
+          'رجوع',
+          ar.servantQuestionsReadingIdLabel,
+          ar.servantQuestionsReadingIdNote,
+          ar.servantQuestionsTypeMcq,
+          ar.servantQuestionsTypeTrueFalse,
+          ar.servantQuestionsTypeShortAnswer,
+          ar.servantQuestionsPromptArLabel,
+          ar.servantQuestionsPromptEnLabel,
+          ar.servantQuestionsAddOption,
+
+          ar.servantQuestionsCorrectAnswerLabel,
+          ar.servantQuestionsPointsLabel,
+          ar.servantQuestionsOrderLabel,
+          ar.servantQuestionsDraftButton,
+          ar.servantQuestionsCommitButton,
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/servant/questions');
+    });
+
+    testWidgets('the Arabic arm, on a short-answer question', (
+      WidgetTester tester,
+    ) async {
+      final QuestionAuthoringCubit cubit = stubQuestionAuthoringCubit();
+      addTearDown(cubit.close);
+      cubit.setType(QuestionType.shortAnswer);
+
+      await pumpServant(
+        tester,
+        QuestionAuthoringPage(cubit: cubit),
+        locale: const Locale('ar'),
+      );
+
+      await expectArabicTypography(
+        tester,
+        screen: '/servant/questions',
+        expectedArabic: <String>[
+          ar.servantQuestionsTitle,
+
+          ar.servantTheReadingLabel,
+          ar.servantQuestionLabel,
+          ar.servantAnswerLabel,
+          'رجوع',
+          ar.servantQuestionsReadingIdLabel,
+          ar.servantQuestionsReadingIdNote,
+          ar.servantQuestionsTypeMcq,
+          ar.servantQuestionsTypeTrueFalse,
+          ar.servantQuestionsTypeShortAnswer,
+          ar.servantQuestionsPromptArLabel,
+          ar.servantQuestionsPromptEnLabel,
+
+          ar.servantQuestionsEmptyOptions,
+          ar.servantQuestionsCorrectAnswerLabel,
+          ar.servantQuestionsPointsLabel,
+          ar.servantQuestionsOrderLabel,
+          ar.servantQuestionsDraftButton,
+          ar.servantQuestionsCommitButton,
+        ],
+      );
+      await expectNoTofuInAnyRun(tester, screen: '/servant/questions');
+    });
+
+    testWidgets('and in English it renders no Arabic at all', (
+      WidgetTester tester,
+    ) async {
+      final QuestionAuthoringCubit cubit = stubQuestionAuthoringCubit();
+      addTearDown(cubit.close);
+
+      await pumpServant(tester, QuestionAuthoringPage(cubit: cubit));
+      await _expectNoArabic(tester, '/servant/questions');
     });
   });
 
@@ -997,9 +1844,7 @@ void main() {
 
         final TextStyle rtl = arabicAware(base, TextDirection.rtl);
         expect(rtl.fontFamily, EvaTypography.arabicFamily);
-        // **Nothing else moves.** A family swap that also changed a size or an ink
-        // would be a layout change wearing a typography fix's clothes, and §14 is the
-        // gate that would have caught it only after the golden moved.
+
         expect(rtl.fontSize, base.fontSize);
         expect(rtl.fontWeight, base.fontWeight);
         expect(rtl.color, base.color);
@@ -1029,19 +1874,6 @@ void main() {
     );
 
     test('the Arabic predicate is a BLOCK range, and `رجوع` proves it', () {
-      // The four codepoints the first version sampled. `رجوع` is none of them, which
-      // is why thirty tofu boxes shipped behind a green gate.
-      //
-      // ## READ OFF THE ARB, NOT TYPED HERE — and this file used to type it
-      //
-      // It was `رجوع` four times over, a hand-typed copy of `readingBack`'s Arabic
-      // value. `reading_strings_test.dart`'s own doc made the argument against that
-      // — *"a hand-typed copy of a corpus string is a second declaration; if the
-      // fixture's text is ever corrected, the assertion silently stops testing
-      // anything"* — and the string was about to be transcribed into an ARB. So the
-      // probe reads the one declaration. The test is unchanged in strength: it is
-      // still this predicate's own proof, and it is now proof about a string the app
-      // actually ships.
       final String back = AppLocalizationsAr().readingBack;
       expect(
         back,
@@ -1056,7 +1888,7 @@ void main() {
       expect(back.runes, isNot(contains(0x0644)));
       expect(back.runes, isNot(contains(0x064E)));
       expect(back.runes, isNot(contains(0x0665)));
-      // All four blocks, not just the one the app's own strings happen to use.
+
       expect(isArabicRune(0x0600), isTrue);
       expect(isArabicRune(0x0750), isTrue);
       expect(isArabicRune(0xFB50), isTrue);
@@ -1065,7 +1897,7 @@ void main() {
       expect(isArabicRune(0x077F), isTrue);
       expect(isArabicRune(0xFDFF), isTrue);
       expect(isArabicRune(0xFEFF), isTrue);
-      // The boundaries either side, which is where a sloppy `<=` becomes `<`.
+
       expect(isArabicRune(0x05FF), isFalse);
       expect(isArabicRune(0x0700), isFalse);
       expect(isArabicRune(0x074F), isFalse);
@@ -1073,7 +1905,7 @@ void main() {
       expect(isArabicRune(0xFB4F), isFalse);
       expect(isArabicRune(0xFE00), isFalse);
       expect(isArabicRune(0xFE70 - 1), isFalse);
-      // And it is not a "looks Arabic" test: Latin and digits are not.
+
       expect(containsArabic('John 3:1-5'), isFalse);
       expect(containsArabic('Continue'), isFalse);
       expect(containsArabic('٤'), isTrue, reason: 'Arabic-Indic digit four');
@@ -1093,23 +1925,358 @@ AuthBloc _authBloc() {
   return bloc;
 }
 
-/// ## WHY THE STUB PUMPER IS GONE
-///
-/// This file used to carry a `_pumpStub` helper for the three screens that were still
-/// `Placeholder for …` stubs. Phase 8 lifted `/quiz` and Phase 9 lifted `/settings`, so
-/// the helper had no caller left — and an unused private function in a gate file is
-/// worse than a missing one: it is a second, silently-drifting way to mount a screen
-/// for this gate, and `dart analyze --fatal-infos` (Gate 1) is what stopped it sitting
-/// there. Each screen now builds the tree it actually needs: a bloc over a real payload
-/// for `/quiz`, a real store over `shared_preferences` for `/settings`.
+const LeaderboardBoard _communionBoard = LeaderboardBoard(
+  window: LeaderboardWindow.allTime,
+  groupId: 3,
+  rows: <LeaderboardRow>[
+    LeaderboardRow(
+      userId: 'u1',
+      fullName: 'Peter George',
+      currentStreak: 12,
+      rank: 1,
+      score: 1280,
+      initials: 'PG',
+    ),
+    LeaderboardRow(
+      userId: 'u2',
+      fullName: 'Ana Silva',
+      currentStreak: 8,
+      rank: 2,
+      score: 940,
+      initials: 'AS',
+    ),
+    LeaderboardRow(
+      userId: 'u3',
+      fullName: 'Mariam Anton',
+      currentStreak: 5,
+      rank: 3,
+      score: 610,
+      initials: 'MA',
+    ),
+    LeaderboardRow(
+      userId: 'u4',
+      fullName: 'David Mina',
+      currentStreak: 2,
+      rank: 4,
+      score: 560,
+      initials: 'DM',
+    ),
+    LeaderboardRow(
+      userId: 'u5',
+      fullName: 'Noor Haddad',
+      currentStreak: 1,
+      rank: 5,
+      score: 300,
+      initials: 'NH',
+    ),
+  ],
+  standing: _communionStanding,
+  cohortSize: 5,
+);
 
-/// No rendered run on [screen] contains an Arabic character.
-///
-/// **This is the control, and it is not redundant.** With no Arabic on screen, the
-/// Arabic gate above is vacuously true — so a screen that silently stopped honouring
-/// the locale (a harness that forgot `ar`, a `Directionality` the page ignored, a
-/// `MaterialApp` that resolved `ar` back to `en`) would pass the Arabic assertions
-/// and this is what would catch it.
+const LeaderboardBoard _communionEmptyBoard = LeaderboardBoard(
+  window: LeaderboardWindow.allTime,
+  groupId: 3,
+  rows: <LeaderboardRow>[],
+  standing: null,
+  cohortSize: 0,
+);
+
+const LeaderboardBoard _communionUnrankedBoard = LeaderboardBoard(
+  window: LeaderboardWindow.allTime,
+  groupId: 3,
+  rows: <LeaderboardRow>[
+    LeaderboardRow(
+      userId: 'u1',
+      fullName: 'Peter George',
+      currentStreak: 12,
+      rank: 1,
+      score: 1280,
+      initials: 'PG',
+    ),
+    LeaderboardRow(
+      userId: 'u2',
+      fullName: 'Ana Silva',
+      currentStreak: 8,
+      rank: 2,
+      score: 940,
+      initials: 'AS',
+    ),
+    LeaderboardRow(
+      userId: 'u3',
+      fullName: 'Mariam Anton',
+      currentStreak: 5,
+      rank: 3,
+      score: 610,
+      initials: 'MA',
+    ),
+    LeaderboardRow(
+      userId: 'u4',
+      fullName: 'David Mina',
+      currentStreak: 2,
+      rank: 4,
+      score: 560,
+      initials: 'DM',
+    ),
+    LeaderboardRow(
+      userId: 'u5',
+      fullName: 'Noor Haddad',
+      currentStreak: 1,
+      rank: 5,
+      score: 300,
+      initials: 'NH',
+    ),
+  ],
+  standing: LeaderboardStanding(rank: null, score: 0),
+  cohortSize: 5,
+);
+
+final LeaderboardRow _communionWitness = _communionBoard.rows[4];
+
+const String _communionSessionName = 'David Mina';
+
+List<String> _communionRuns(
+  AppLocalizations ar, {
+  required LeaderboardMetric metric,
+  required bool veiled,
+  required bool ranked,
+  required String backTooltip,
+}) {
+  final List<LeaderboardRow> ordered = leaderboardOrder(
+    _communionBoard.rows,
+    metric,
+  );
+  final List<String> declared = <String>[
+    ar.leaderboardTitle,
+
+    backTooltip,
+
+    ar.leaderboardVeil,
+
+    ar.leaderboardWindowWeekly,
+    ar.leaderboardWindowMonthly,
+    ar.leaderboardWindowAllTime,
+
+    ar.leaderboardMetricLight,
+    ar.leaderboardMetricStreaks,
+
+    ar.leaderboardNoReset,
+
+    for (final LeaderboardRow row in ordered.take(3))
+      ar.digits(leaderboardValueOf(row, metric)),
+
+    for (int place = 1; place <= 3; place++) ar.digits(place),
+  ];
+
+  for (int index = 0; index < ordered.length; index++) {
+    final LeaderboardRow row = ordered[index];
+
+    final int position = leaderboardPositionOf(ordered, row);
+    final bool isReader = ranked && row.rank == _communionStanding.rank;
+
+    final String? name = _communionName(
+      ar,
+      row,
+      position,
+      isReader: isReader,
+      veiled: veiled,
+    );
+    if (name != null) declared.add(name);
+
+    if (index >= 3) {
+      declared.addAll(<String>[
+        ar.digits(position),
+        _communionSubline(ar, row, metric),
+        ar.digits(leaderboardValueOf(row, metric)),
+      ]);
+    }
+  }
+
+  if (!ranked) {
+    declared.add('$_communionSessionName · ${ar.leaderboardYou}');
+    declared.add(ar.leaderboardUnranked);
+    return declared;
+  }
+
+  final LeaderboardRow reader = leaderboardReaderRow(
+    _communionBoard.rows,
+    standingRank: _communionStanding.rank,
+  )!;
+  final int position = leaderboardPositionOf(ordered, reader);
+  declared.add('${reader.fullName} · ${ar.leaderboardYou}');
+  declared.add(ar.digits(position));
+  declared.add(ar.digits(leaderboardValueOf(reader, metric)));
+
+  final LeaderboardGap? gap = leaderboardGapFor(
+    ordered: ordered,
+    readerPosition: position,
+    metric: metric,
+  );
+  if (gap != null) {
+    final String above = veiled
+        ? ar.leaderboardWitness(ar.digits(gap.abovePosition))
+        : gap.aboveName;
+    final String base = ar.leaderboardGapLine(above, ar.digits(gap.gap));
+
+    declared.add(
+      gap.verses == null
+          ? base
+          : '$base · ${ar.leaderboardPassHint(ar.digits(gap.verses!))}',
+    );
+  }
+
+  return declared;
+}
+
+String? _communionName(
+  AppLocalizations ar,
+  LeaderboardRow row,
+  int position, {
+  required bool isReader,
+  required bool veiled,
+}) {
+  if (veiled && !isReader) return ar.leaderboardWitness(ar.digits(position));
+  if (isReader) return '${row.fullName} · ${ar.leaderboardYou}';
+  return null;
+}
+
+String _communionSubline(
+  AppLocalizations ar,
+  LeaderboardRow row,
+  LeaderboardMetric metric,
+) => switch (metric) {
+  LeaderboardMetric.light =>
+    '${ar.digits(row.currentStreak)} ${ar.leaderboardMetricStreaks}',
+  LeaderboardMetric.streaks =>
+    '${ar.digits(row.score)} ${ar.leaderboardMetricLight}',
+};
+
+Future<String> arabicBackTooltip() async =>
+    (await GlobalMaterialLocalizations.delegate.load(const Locale('ar')))
+        .backButtonTooltip;
+
+const LeaderboardStanding _communionStanding = LeaderboardStanding(
+  rank: 4,
+  score: 560,
+);
+
+final class _CommunionAuthRepo implements AuthRepository {
+  const _CommunionAuthRepo();
+
+  @override
+  Future<Result<AuthSession>> getCurrentSession() async =>
+      Result<AuthSession>.of(
+        AuthSession(
+          userId: 'u4',
+          displayName: _communionSessionName,
+          email: 'david@example.com',
+          initials: 'DM',
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+
+  @override
+  Future<Result<AuthSession>> signIn({
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async => getCurrentSession();
+
+  @override
+  Future<Result<void>> signOut() async => Result<void>.of(null);
+}
+
+final class _CommunionFailingRepo implements LeaderboardRepository {
+  const _CommunionFailingRepo();
+
+  @override
+  Future<Result<LeaderboardBoard>> board({
+    required LeaderboardWindow window,
+    required int limit,
+  }) async => const Left<Failure, LeaderboardBoard>(
+    Failure(
+      kind: FailureKind.validation,
+      message: 'Could not read the leaderboard: x-group-id is not a number',
+    ),
+  );
+}
+
+final class _CommunionRepo implements LeaderboardRepository {
+  const _CommunionRepo(this.answer);
+
+  final LeaderboardBoard answer;
+
+  @override
+  Future<Result<LeaderboardBoard>> board({
+    required LeaderboardWindow window,
+    required int limit,
+  }) async => Result<LeaderboardBoard>.of(answer);
+}
+
+Future<void> _pumpCommunionFailed(
+  WidgetTester tester, {
+  Locale locale = const Locale('en'),
+}) async {
+  settingsHarness(initial: const UserSettings());
+  final LeaderboardCubit cubit = LeaderboardCubit(
+    loadLeaderboard: const LoadLeaderboard(_CommunionFailingRepo()),
+    getReaderSession: const GetBoardReaderSession(_CommunionAuthRepo()),
+    cheerRepository: LocalCheerRepository(CheerLocalDataSource()),
+  );
+  addTearDown(cubit.close);
+
+  await tester.pumpWidget(
+    evaPrimitiveHarness(
+      theme: EvaThemeDark.theme,
+      locale: locale,
+      textDirection: locale.languageCode == 'ar'
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+      child: settingsScope(tester, CommunionPage(cubit: cubit)),
+    ),
+  );
+  for (int frame = 0; frame < 8; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+Future<void> _pumpCommunion(
+  WidgetTester tester,
+  LeaderboardBoard board, {
+  Locale locale = const Locale('en'),
+  bool veiled = false,
+  LeaderboardMetric metric = LeaderboardMetric.light,
+}) async {
+  settingsHarness(initial: UserSettings(veilWitnesses: veiled));
+  final LeaderboardCubit cubit = LeaderboardCubit(
+    loadLeaderboard: LoadLeaderboard(_CommunionRepo(board)),
+    getReaderSession: const GetBoardReaderSession(_CommunionAuthRepo()),
+    cheerRepository: LocalCheerRepository(CheerLocalDataSource()),
+  );
+  addTearDown(cubit.close);
+
+  cubit.selectMetric(metric);
+
+  await tester.pumpWidget(
+    evaPrimitiveHarness(
+      theme: EvaThemeDark.theme,
+      locale: locale,
+
+      textDirection: locale.languageCode == 'ar'
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+      child: settingsScope(tester, CommunionPage(cubit: cubit)),
+    ),
+  );
+  for (int frame = 0; frame < 8; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
 Future<void> _expectNoArabic(WidgetTester tester, String screen) async {
   final List<RenderedRun> arabic = await arabicRuns(tester);
   expect(
@@ -1122,3 +2289,511 @@ Future<void> _expectNoArabic(WidgetTester tester, String screen) async {
         'page.',
   );
 }
+
+const Size _settingsWholeScreenSurface = Size(390, 3200);
+
+void _expectTheWholeScreenIsOnTheSurface(
+  WidgetTester tester, {
+  required String restoreRowTitle,
+}) {
+  final Finder restoreRow = find.text(restoreRowTitle);
+  expect(
+    restoreRow,
+    findsOneWidget,
+    reason:
+        'the restore row is on the screen — it is the last row of the sixth '
+        'group, and the scroll view below is measured through it.',
+  );
+  final ScrollableState page = tester.state<ScrollableState>(
+    find.ancestor(of: restoreRow, matching: find.byType(Scrollable)).first,
+  );
+  expect(
+    page.position.maxScrollExtent,
+    0,
+    reason:
+        'the `/settings` gate is pumped on a surface tall enough to hold the '
+        'whole screen, so that every tooltip on it is reachable. The page has '
+        'grown past that surface: raise `_settingsWholeScreenSurface`, or the '
+        'type-size stepper falls below the fold and its two names stop being '
+        'runs.',
+  );
+}
+
+Future<void> _expectSettingsTofuFree(
+  WidgetTester tester, {
+  required String screen,
+}) async {
+  for (final RenderedRun run in await renderedRuns(tester)) {
+    if (kFrameworkFamilies.contains(run.family)) continue;
+    expect(
+      kBundledFontFamilies.contains(run.family),
+      isTrue,
+      reason:
+          '`${run.label}` renders in `${run.family}`, which `pubspec.yaml` does '
+          'not declare. A name outside the declared families resolves to the '
+          'engine\'s default font with no error at all — and the engine\'s '
+          'default font is not one this project ships.',
+    );
+    if (!kBundledFontFamilies.contains(run.family)) continue;
+    final Set<int> available = <int>{
+      ...codepointsForFamily(run.family),
+      if (run.label.contains(kRestoreGlyph))
+        ...codepointsForFamily(EvaTypography.uiFamily),
+    };
+    final List<int> missing = <int>{
+      for (final int unit in run.label.codeUnits)
+        if (!isIgnorableCodeUnit(unit) && !available.contains(unit)) unit,
+    }.toList()..sort();
+    expect(
+      missing,
+      isEmpty,
+      reason:
+          '`${run.label}` is rendered in `${run.family}`, which has no glyph for '
+          '${missing.map((int u) => 'U+${u.toRadixString(16).toUpperCase()}').join(", ")} — '
+          'these would be tofu boxes on $screen.',
+    );
+  }
+}
+
+const List<StreakHistoryEntry> _journeyHistory = <StreakHistoryEntry>[
+  StreakHistoryEntry(
+    readingId: 'r1',
+    scheduledDate: '2026-01-04',
+    bookNumber: 43,
+    bookNameEn: 'John',
+    bookNameAr: 'يوحنا',
+    referenceEn: 'John 3:1-5',
+    referenceAr: 'يوحنا ٣: ١-٥',
+    totalQuestions: 10,
+    answeredQuestions: 10,
+    correctAnswers: 8,
+    pointsEarned: 8,
+    isCompleted: true,
+  ),
+  StreakHistoryEntry(
+    readingId: 'r2',
+    scheduledDate: '2026-01-03',
+    bookNumber: 43,
+    bookNameEn: 'John',
+    bookNameAr: 'يوحنا',
+    referenceEn: 'John 3:6-10',
+    referenceAr: 'يوحنا ٣: ٦-١٠',
+    totalQuestions: 10,
+    answeredQuestions: 10,
+    correctAnswers: 8,
+    pointsEarned: 8,
+    isCompleted: true,
+  ),
+  StreakHistoryEntry(
+    readingId: 'r3',
+    scheduledDate: '2026-01-02',
+    bookNumber: 19,
+    bookNameEn: 'Psalms',
+    bookNameAr: 'المزامير',
+    referenceEn: 'Psalms 23:1-6',
+    referenceAr: 'المزمور ٢٣: ١-٦',
+    totalQuestions: 8,
+    answeredQuestions: 0,
+    correctAnswers: 0,
+    pointsEarned: 0,
+    isCompleted: false,
+  ),
+  StreakHistoryEntry(
+    readingId: 'r4',
+    scheduledDate: '2026-01-01',
+    bookNumber: 19,
+    bookNameEn: 'Psalms',
+    bookNameAr: 'المزامير',
+    referenceEn: 'Psalms 23:7-12',
+    referenceAr: 'المزمور ٢٣: ٧-١٢',
+    totalQuestions: 6,
+    answeredQuestions: 6,
+    correctAnswers: 4,
+    pointsEarned: 4,
+    isCompleted: true,
+  ),
+];
+
+const StreakSummary _journeySummary = StreakSummary(
+  currentStreak: 12,
+  longestStreak: 6,
+  lastCompletedDate: '2026-01-04',
+  todayStatus: StreakTodayStatus.completed,
+  todayCompleted: true,
+  todayScheduled: true,
+  nextMilestone: 3,
+  daysToMilestone: 3,
+);
+
+const List<Medal> _journeyEarnedMedals = Medal.values;
+
+const int _journeyTotalMedals = 12;
+
+const Failure _journeyFailure = Failure(
+  kind: FailureKind.network,
+  message: 'Could not read the streak: the request timed out',
+);
+
+List<String> _journeyReadyRuns(AppLocalizations ar) {
+  final JourneyRings rings = deriveJourneyRings(_journeyHistory);
+
+  return <String>[
+    ar.journeyTitle,
+    ar.journeyRowBoard,
+    ar.journeyRowSettings,
+
+    ar.journeyScribe,
+    ar.digits(_journeySummary.currentStreak),
+    ar.journeyStreakSub,
+
+    journeyPercent(ar, rings.completion),
+    ar.journeyRingVerses,
+    ar.digits(rings.answered),
+    ar.journeyRingQuizzes,
+    journeyPercent(ar, rings.accuracy),
+    ar.journeyRingAccuracy,
+
+    ar.journeyMedals,
+    '${ar.digits(_journeyEarnedMedals.length)} / ${ar.digits(_journeyTotalMedals)}',
+    for (final Medal medal in _journeyEarnedMedals) medal.label(ar),
+
+    ar.journeyAccount,
+    ar.journeyRowShare,
+    ar.journeyRowPlans,
+  ];
+}
+
+List<String> _journeyMonoRuns(AppLocalizations ar) {
+  final JourneyRings rings = deriveJourneyRings(_journeyHistory);
+
+  return <String>[
+    ar.journeyScribe,
+    ar.journeyStreakSub,
+
+    journeyPercent(ar, rings.completion),
+    ar.journeyRingVerses,
+    ar.digits(rings.answered),
+    ar.journeyRingQuizzes,
+    journeyPercent(ar, rings.accuracy),
+    ar.journeyRingAccuracy,
+
+    '${ar.digits(_journeyEarnedMedals.length)} / ${ar.digits(_journeyTotalMedals)}',
+    for (final Medal medal in _journeyEarnedMedals) medal.label(ar),
+
+    ar.journeyMedals,
+    ar.journeyAccount,
+  ];
+}
+
+List<String> _journeyDigitRuns(AppLocalizations ar) {
+  final JourneyRings rings = deriveJourneyRings(_journeyHistory);
+
+  return <String>[
+    ar.digits(_journeySummary.currentStreak),
+
+    journeyPercent(ar, rings.completion),
+    ar.digits(rings.answered),
+    journeyPercent(ar, rings.accuracy),
+
+    '${ar.digits(_journeyEarnedMedals.length)} / ${ar.digits(_journeyTotalMedals)}',
+
+    ar.journeyScribe,
+    ar.journeyMedalStreakSeven,
+  ];
+}
+
+Future<void> _pumpJourney(
+  WidgetTester tester, {
+  Locale locale = const Locale('en'),
+  bool failed = false,
+}) async {
+  tester.view.physicalSize = const Size(800, 844);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final JourneyCubit cubit = JourneyCubit(
+    getReaderSession: const GetJourneyReaderSession(_JourneyAuthRepo()),
+    loadStreakSummary: LoadJourneyStreakSummary(
+      _JourneyStreakRepo(fails: failed),
+    ),
+    loadStreakHistory: LoadJourneyStreakHistory(
+      _JourneyStreakRepo(fails: failed),
+    ),
+
+    medalRepository: MedalRepositoryImpl(MedalLocalDataSource()),
+  );
+  addTearDown(cubit.close);
+
+  final _JourneyRouter router = _JourneyRouter();
+  addTearDown(router.dispose);
+
+  await tester.pumpWidget(
+    evaPrimitiveHarness(
+      theme: EvaThemeDark.theme,
+      locale: locale,
+
+      textDirection: locale.languageCode == 'ar'
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+
+      child: StackRouterScope(
+        controller: router,
+        stateHash: 0,
+        child: JourneyPage(cubit: cubit),
+      ),
+    ),
+  );
+  for (int frame = 0; frame < 8; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+Future<void> _pumpDock(
+  WidgetTester tester, {
+  Locale locale = const Locale('en'),
+}) async {
+  tester.view.physicalSize = const Size(800, 844);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  await tester.pumpWidget(
+    evaPrimitiveHarness(
+      theme: EvaThemeDark.theme,
+      locale: locale,
+
+      textDirection: locale.languageCode == 'ar'
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+      child: Builder(
+        builder: (BuildContext context) => LumenDock(
+          items: <LumenDockItem>[
+            LumenDockItem(
+              label: context.l10n.dockHome,
+              glyph: const Icon(Icons.home_outlined, size: 20),
+            ),
+            LumenDockItem(
+              label: context.l10n.dockRead,
+              glyph: const Icon(Icons.auto_stories_outlined, size: 20),
+            ),
+            LumenDockItem(
+              label: context.l10n.dockBoard,
+              glyph: const Icon(Icons.emoji_events_outlined, size: 20),
+            ),
+            LumenDockItem(
+              label: context.l10n.dockJourney,
+              glyph: const Icon(Icons.person_outline, size: 20),
+            ),
+          ],
+          activeIndex: 0,
+          onSelect: (int _) {},
+        ),
+      ),
+    ),
+  );
+  for (int frame = 0; frame < 8; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+final class _JourneyRouter extends AppRouter {
+  _JourneyRouter()
+    : super(
+        const _JourneyAuthStatus(),
+        _JourneyAuthChanges(),
+
+        LiveRoleAccess(() => UserRole.kid),
+      );
+
+  @override
+  Future<T?> pushPath<T extends Object?>(
+    String path, {
+    bool includePrefixMatches = false,
+    OnNavigationFailure? onFailure,
+  }) async => null;
+
+  @override
+  Future<bool> maybePop<T extends Object?>([T? result]) async => false;
+}
+
+final class _JourneyAuthStatus implements AuthStatus {
+  const _JourneyAuthStatus();
+
+  @override
+  bool get isAuthenticated => true;
+}
+
+final class _JourneyAuthChanges extends ReevaluateListenable {}
+
+final class _JourneyAuthRepo implements AuthRepository {
+  const _JourneyAuthRepo();
+
+  @override
+  Future<Result<AuthSession>> getCurrentSession() async =>
+      Result<AuthSession>.of(
+        AuthSession(
+          userId: 'u4',
+          displayName: 'David Mina',
+          email: 'david@example.com',
+          initials: 'DM',
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+
+  @override
+  Future<Result<AuthSession>> signIn({
+    required String email,
+    required String password,
+    required UserRole role,
+  }) => getCurrentSession();
+
+  @override
+  Future<Result<void>> signOut() async => Result<void>.of(null);
+}
+
+final class _JourneyStreakRepo implements StreakRepository {
+  const _JourneyStreakRepo({required this.fails});
+
+  final bool fails;
+
+  @override
+  Future<Result<StreakSummary>> summary() async => fails
+      ? const Left<Failure, StreakSummary>(_journeyFailure)
+      : Result<StreakSummary>.of(_journeySummary);
+
+  @override
+  Future<Result<List<StreakHistoryEntry>>> history() async => fails
+      ? const Left<Failure, List<StreakHistoryEntry>>(_journeyFailure)
+      : Result<List<StreakHistoryEntry>>.of(_journeyHistory);
+}
+
+bool _isFlipped(WidgetTester tester, Finder finder) {
+  final Finder flips = find.descendant(
+    of: finder,
+    matching: find.byType(Transform),
+  );
+  for (final Element element in flips.evaluate()) {
+    final Transform flip = element.widget as Transform;
+    if (flip.transform.entry(0, 0) < 0) return true;
+  }
+  return false;
+}
+
+bool _leftOf(WidgetTester tester, String left, String right) =>
+    tester.getRect(find.text(left)).left <
+    tester.getRect(find.text(right)).left;
+
+Future<List<String>> _chevronMask(
+  WidgetTester tester,
+  TextDirection direction, {
+  int threshold = _chevronInkThreshold,
+}) async {
+  _pinSurface(tester);
+  await tester.pumpWidget(
+    evaPrimitiveHarness(
+      theme: EvaThemeDark.theme,
+
+      textDirection: direction,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+      child: const RepaintBoundary(
+        key: _journeyChevronKey,
+        child: JourneyAccountRows(
+          onOpenBoard: _noopJourney,
+          onOpenSettings: _noopJourney,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+
+  final RenderRepaintBoundary boundary = tester
+      .renderObject<RenderRepaintBoundary>(find.byKey(_journeyChevronKey));
+  final (Uint8List, int)? captured = await tester.runAsync<(Uint8List, int)>(
+    () async {
+      final ui.Image image = boundary.toImageSync();
+      final ByteData? data = await image.toByteData();
+      final int width = image.width;
+      image.dispose();
+      if (data == null) throw StateError('the chevron produced no pixels');
+      return (data.buffer.asUint8List(), width);
+    },
+  );
+  if (captured == null) throw StateError('runAsync returned no pixels');
+  final (Uint8List bytes, int stride) = captured;
+
+  final Rect chevron = tester.getRect(find.text('›').first);
+  final Rect box = tester.getRect(find.byKey(_journeyChevronKey));
+  final int left = (chevron.left - box.left).round();
+  final int top = (chevron.top - box.top).round();
+  final int width = chevron.width.round();
+  final int height = chevron.height.round();
+
+  final List<String> mask = <String>[];
+  for (int y = 0; y < height; y++) {
+    final StringBuffer row = StringBuffer();
+    for (int x = 0; x < width; x++) {
+      final int offset = (((top + y) * stride) + (left + x)) * 4;
+      row.write(bytes[offset + 3] > threshold ? '1' : '0');
+    }
+    mask.add(row.toString());
+  }
+  return _cropToInk(mask);
+}
+
+void _pinSurface(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 844);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+const int _chevronInkThreshold = 64;
+
+List<String> _cropToInk(List<String> mask) {
+  int top = mask.length;
+  int bottom = -1;
+  int left = 1 << 30;
+  int right = -1;
+  for (int y = 0; y < mask.length; y++) {
+    final String row = mask[y];
+    for (int x = 0; x < row.length; x++) {
+      if (row[x] != '1') continue;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+      if (x < left) left = x;
+      if (x > right) right = x;
+    }
+  }
+  if (bottom < 0) return mask;
+  return <String>[
+    for (int y = top; y <= bottom; y++) mask[y].substring(left, right + 1),
+  ];
+}
+
+String _reverseRow(String row) => row.split('').reversed.join();
+
+int _pixelDifferences(List<String> a, List<String> b) {
+  final int rows = a.length < b.length ? a.length : b.length;
+  int differing = 0;
+  for (int y = 0; y < rows; y++) {
+    final String left = a[y];
+    final String right = b[y];
+    final int width = left.length < right.length ? left.length : right.length;
+    for (int x = 0; x < width; x++) {
+      if (left[x] != right[x]) differing++;
+    }
+    differing += (left.length - width) + (right.length - width);
+  }
+  differing += (a.length - rows) + (b.length - rows);
+  return differing;
+}
+
+void _noopJourney() {}
+
+const Key _journeyChevronKey = ValueKey<String>('journey-chevron-boundary');

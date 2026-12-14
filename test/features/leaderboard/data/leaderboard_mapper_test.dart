@@ -143,6 +143,15 @@ void main() {
       expect(parsed.rows.last.score, 50);
     });
 
+    test('reads userId, full_name and current_streak for every row', () {
+      final LeaderboardBoard parsed = expectSuccess(mapped(board()));
+      final LeaderboardRow first = parsed.rows.first;
+      expect(first.userId, '22222222-2222-2222-2222-222222222222');
+      expect(first.fullName, 'Peter George (Grade 6)');
+      expect(first.currentStreak, 7);
+      expect(first.initials, 'PG');
+    });
+
     test('takes the window from the response, not from the request', () {
       // Echoing is the only place the two can be compared; a client that assumed its
       // own request was honoured would label a monthly board "this week".
@@ -155,15 +164,13 @@ void main() {
     test('and drops `total_ranked`, which is the returned count and not the cohort', () {
       // The board has no field to render "3 of N" from. Asserted structurally: the
       // entity has no such member, and this test fails if one is added.
-      expect(mapped(board(totalRanked: 2)), isA<Result<LeaderboardBoard>>());
+      expect(mapped(board()), isA<Result<LeaderboardBoard>>());
       // There is deliberately **no** `expect(parsed.totalRanked, …)` here, and the
       // absence is the test: Dart will not compile a reference to a member the entity
       // does not have. A "the field is not mapped" assertion cannot be written in a
       // statically typed language — which is exactly why dropping the field beats
       // mapping it and documenting what it really means.
-      final LeaderboardBoard parsed = expectSuccess(
-        mapped(board(totalRanked: 2)),
-      );
+      final LeaderboardBoard parsed = expectSuccess(mapped(board()));
       expect(
         parsed.toString(),
         isNot(contains('totalRanked')),
@@ -183,9 +190,7 @@ void main() {
     });
 
     test('a null object is no standing at all', () {
-      final LeaderboardBoard parsed = expectSuccess(
-        mapped(board(myStanding: null)),
-      );
+      final LeaderboardBoard parsed = expectSuccess(mapped(board()));
       expect(parsed.standing, isNull);
     });
 
@@ -205,6 +210,20 @@ void main() {
       );
       expect(failure.kind, FailureKind.serialization);
       expect(failure.message, contains('rank'));
+    });
+
+    test('and a `rank` of the wrong type is refused, not coerced', () {
+      // A JSON `"2"` decodes to a Dart `String`, and `int.tryParse` would turn it
+      // into a rank. Coercing it would mean the reader is shown a position this
+      // client invented rather than one the server sent — which is the outcome
+      // [LeaderboardStanding] exists to prevent, and the same argument as
+      // `score: 6.0` below refusing to truncate.
+      final Failure failure = expectFailure(
+        mapped(board(myStanding: <String, Object?>{'rank': '2', 'score': 50})),
+      );
+      expect(failure.kind, FailureKind.serialization);
+      expect(failure.message, contains('rank'));
+      expect(failure.message, contains('an int or null'));
     });
 
     test('and a non-object `my_standing` is refused', () {
@@ -264,6 +283,43 @@ void main() {
         mapped(board(rows: <Object?>[row(score: 6.0)])),
       );
       expect(failure.message, contains('an int'));
+    });
+
+    test('a missing userId refuses the row, naming the key', () {
+      final Failure failure = expectFailure(
+        mapped(board(rows: <Object?>[row(userId: null)])),
+      );
+      expect(failure.kind, FailureKind.serialization);
+      expect(failure.message, contains('leaderboard[0].userId'));
+      expect(failure.message, contains('a String'));
+    });
+
+    test('a missing full_name refuses the row, naming the key', () {
+      final Failure failure = expectFailure(
+        mapped(board(rows: <Object?>[row(fullName: null)])),
+      );
+      expect(failure.message, contains('leaderboard[0].full_name'));
+    });
+
+    test('a missing current_streak refuses the row, naming the key', () {
+      final Failure failure = expectFailure(
+        mapped(board(rows: <Object?>[row(currentStreak: null)])),
+      );
+      expect(failure.message, contains('leaderboard[0].current_streak'));
+      expect(failure.message, contains('an int'));
+    });
+
+    test('a wrong-typed userId and current_streak are refused too', () {
+      expect(
+        expectFailure(mapped(board(rows: <Object?>[row(userId: 7)]))).message,
+        contains('a String'),
+      );
+      expect(
+        expectFailure(
+          mapped(board(rows: <Object?>[row(currentStreak: 'seven')])),
+        ).message,
+        contains('an int'),
+      );
     });
   });
 
@@ -465,20 +521,16 @@ void main() {
     });
   });
 
-  group('rows never carry a name, a streak or an id', () {
-    test('a mapped row exposes exactly three members', () {
-      // The privacy requirement is structural, not a convention: `fullName`,
-      // `currentStreak` and `userId` are not on the entity, so no widget can render
-      // them. A field added later breaks this test.
+  group('rows carry the name, the streak and the id the screen now draws', () {
+    test('a mapped row carries all three, and initials still come from the name', () {
+      // The privacy requirement was structural in Phase 1 and is superseded by
+      // ADR-0022 `:110-113`; the veil (`:243-245`) is the rendering-time control.
       final LeaderboardRow row = expectSuccess(mapped(board())).rows.first;
-      expect(
-        row.toString(),
-        allOf(
-          contains('initials'),
-          isNot(contains('Peter')),
-          isNot(contains('Grade')),
-        ),
-      );
+      expect(row.fullName, 'Peter George (Grade 6)');
+      expect(row.currentStreak, 7);
+      expect(row.userId, '22222222-2222-2222-2222-222222222222');
+      // The monogram is derived from the same string, so the two cannot disagree.
+      expect(row.initials, LeaderboardMapper.initialsOf(row.fullName));
     });
   });
 }

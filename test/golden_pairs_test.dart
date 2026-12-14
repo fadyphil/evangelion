@@ -55,10 +55,7 @@ import 'support/project_import_graph.dart';
 void main() {
   test('no `*_dark.png` golden is byte-identical to its `*_light.png` sibling', () {
     final List<Directory> roots = <Directory>[
-      for (final String relative in const <String>[
-        'test/core/design_system/widgets/goldens',
-        'test/core/design_system/effects/goldens',
-      ])
+      for (final String relative in kGoldenRoots)
         Directory.fromUri(packageRoot.uri.resolve(relative)),
     ];
 
@@ -92,9 +89,9 @@ void main() {
           'zero over nothing is not a pass.',
     );
 
-    // Keyed by directory **plus** stem. The stem alone is not unique —
-    // `neural_background_*` exists in one directory and the widget goldens in
-    // another — and an earlier version of this loop keyed on the whole
+    // Keyed by directory **plus** stem. The file name alone is not unique — the
+    // goldens live in five directories, and the same name could sit in two of
+    // them — and an earlier version of this loop keyed on the whole
     // package-relative path, which then made `_sibling` look for
     // `…/goldens/test/core/…/goldens/…_light.png` and find nothing. The gate went
     // green over the two duplicates it exists to catch, which is §7's failure in
@@ -168,10 +165,7 @@ void main() {
     // `find test -name '*_dark.png' | wc -l`, which is the only way to tell a
     // gate that is working from one that has stopped looking.
     int darkCount = 0;
-    for (final String relative in const <String>[
-      'test/core/design_system/widgets/goldens',
-      'test/core/design_system/effects/goldens',
-    ]) {
+    for (final String relative in kGoldenRoots) {
       final Directory dir = Directory.fromUri(
         packageRoot.uri.resolve(relative),
       );
@@ -209,3 +203,65 @@ File? _lightSiblingOf(File dark) {
 /// gate that compared anything looser would disagree with the thing it is gating.
 bool _identicalBytes(File a, File b) =>
     a.readAsBytesSync().toString() == b.readAsBytesSync().toString();
+
+/// The goldens directories this gate walks.
+///
+/// ## ONE LIST, BECAUSE TWO LISTS **DRIFT**
+///
+/// This list used to be spelled out twice — once in the walk and once in the
+/// "not vacuous" count — and the two copies had already diverged when Task 5.5
+/// added `test/features/leaderboard/presentation/goldens` to one of them and not
+/// the other. The count still passed, so the drift was invisible; but a gate that
+/// walks one set of directories while counting another is a gate whose coverage
+/// nobody can state.
+///
+/// It is a **constant** so that the two walks cannot disagree, and it is a
+/// **single** list so that a new golden directory is added in one place.
+///
+/// ## AND WHY A NEW DIRECTORY IS **ADDED HERE** AND NOT LEFT OUT
+///
+/// Task 5.6's `/journey` goldens land in `test/features/journey/goldens`, and
+/// the list is where a directory becomes **walked**. A directory the gate does
+/// not walk is a directory whose pairs are never compared — so its two themes
+/// could be byte-identical and nothing would say so, which is the exact
+/// failure this gate exists for.
+///
+/// The two journeys' directories are at different depths
+/// (`test/features/leaderboard/presentation/goldens` and
+/// `test/features/journey/goldens`), and the walk resolves each entry against
+/// the package root, so the depth is part of the path and not a convention
+/// this gate has to know about.
+const List<String> kGoldenRoots = <String>[
+  'test/core/design_system/widgets/goldens',
+  'test/core/design_system/effects/goldens',
+  'test/features/leaderboard/presentation/goldens',
+  'test/features/journey/goldens',
+  // ## THE WORKSHOP'S TWO
+  //
+  // `test/features/settings/presentation/goldens` holds `workshop_dark.png` and
+  // `workshop_light.png` — the app bar and the restore toast, in the two
+  // themes.
+  //
+  // **They are a genuine pair and not a duplicate**, and the gate is what says
+  // so: the app bar's title and the toast's pill are both ink-and-ember
+  // surfaces whose colours resolve from the ambient palette, so the two
+  // captures differ. **A directory the gate does not walk is a directory whose
+  // pairs are never compared** — so its two themes could be byte-identical and
+  // nothing would say so, which is the exact failure this gate exists for.
+  //
+  // The path is a **relative** one, resolved against the package root, and
+  // the depth is part of it: this directory is three levels below `test/`,
+  // where the widget goldens are four.
+  'test/features/settings/presentation/goldens',
+  // ## THE PORTAL'S FOUR
+  //
+  // `test/features/servant/presentation/goldens` holds the servant portal's
+  // four screens in the two themes — the hub, the report, the schedule form and
+  // the question editor.
+  //
+  // **A directory the gate does not walk is a directory whose pairs are never
+  // compared** — so its two themes could be byte-identical and nothing would
+  // say so, which is the exact failure this gate exists for. The list is the
+  // one place a new golden directory becomes **walked**.
+  'test/features/servant/presentation/goldens',
+];

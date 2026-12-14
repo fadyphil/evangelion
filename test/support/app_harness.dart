@@ -12,13 +12,16 @@ import 'package:evangelion/core/design_system/tokens/eva_motion.dart';
 import 'package:evangelion/core/domain/entities/leaderboard_board.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/scripture_verse.dart';
+import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
 import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/core/domain/entities/submit_result.dart';
 import 'package:evangelion/core/domain/entities/today_reading.dart';
+import 'package:evangelion/core/domain/entities/user_role.dart';
 import 'package:evangelion/core/domain/repositories/leaderboard_repository.dart';
 import 'package:evangelion/core/domain/repositories/reading_repository.dart';
 import 'package:evangelion/core/domain/repositories/streak_repository.dart';
 import 'package:evangelion/core/navigation/auth_status.dart';
+import 'package:evangelion/core/navigation/role_access.dart';
 import 'package:evangelion/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:evangelion/features/auth/data/repositories/fake_auth_repository.dart';
 import 'package:evangelion/features/auth/domain/usecases/get_current_session.dart';
@@ -26,17 +29,41 @@ import 'package:evangelion/features/auth/domain/usecases/sign_in.dart';
 import 'package:evangelion/features/auth/domain/usecases/sign_out.dart';
 import 'package:evangelion/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:evangelion/features/auth/presentation/pages/login_page.dart';
+import 'package:evangelion/features/home/data/datasources/library_catalogue_local_data_source.dart';
+import 'package:evangelion/features/home/domain/library_book.dart';
+import 'package:evangelion/features/home/domain/library_catalogue_repository.dart';
 import 'package:evangelion/features/home/domain/usecases/get_reader_session.dart';
-import 'package:evangelion/features/home/domain/usecases/load_leaderboard_preview.dart';
+import 'package:evangelion/features/home/domain/usecases/load_last_light.dart';
+import 'package:evangelion/features/home/domain/usecases/load_library_catalogue.dart';
 import 'package:evangelion/features/home/domain/usecases/load_streak_summary.dart';
 import 'package:evangelion/features/home/domain/usecases/load_today_reading.dart';
 import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
+import 'package:evangelion/features/leaderboard/data/datasources/cheer_local_data_source.dart';
+import 'package:evangelion/features/leaderboard/data/repositories/local_cheer_repository.dart';
+import 'package:evangelion/features/leaderboard/domain/usecases/get_board_reader_session.dart'
+    as leaderboard;
+import 'package:evangelion/features/leaderboard/domain/usecases/load_leaderboard.dart';
+import 'package:evangelion/features/leaderboard/presentation/bloc/leaderboard_cubit.dart';
 import 'package:evangelion/features/quiz/domain/usecases/refresh_session_questions.dart';
 import 'package:evangelion/features/quiz/domain/usecases/start_session.dart';
 import 'package:evangelion/features/quiz/domain/usecases/submit_answer.dart';
 import 'package:evangelion/features/quiz/presentation/bloc/quiz_bloc.dart';
 import 'package:evangelion/features/reading/domain/usecases/load_scripture.dart';
 import 'package:evangelion/features/reading/presentation/bloc/reading_cubit.dart';
+import 'package:evangelion/features/servant/domain/entities/commit_result.dart';
+import 'package:evangelion/features/servant/domain/entities/question_draft.dart';
+import 'package:evangelion/features/servant/domain/entities/reading_schedule.dart';
+import 'package:evangelion/features/servant/domain/entities/schedule_result.dart';
+import 'package:evangelion/features/servant/domain/entities/servant_report.dart';
+import 'package:evangelion/features/servant/domain/repositories/servant_admin_repository.dart';
+import 'package:evangelion/features/servant/domain/repositories/servant_report_repository.dart';
+import 'package:evangelion/features/servant/domain/usecases/commit_questions.dart';
+import 'package:evangelion/features/servant/domain/usecases/generate_ai_draft.dart';
+import 'package:evangelion/features/servant/domain/usecases/load_daily_report.dart';
+import 'package:evangelion/features/servant/domain/usecases/schedule_reading.dart';
+import 'package:evangelion/features/servant/presentation/cubit/question_authoring_cubit.dart';
+import 'package:evangelion/features/servant/presentation/cubit/schedule_reading_cubit.dart';
+import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -95,6 +122,19 @@ Future<void> pumpApp(WidgetTester tester, {Locale? locale}) async {
   // whole, and only a deliberately partial one is filled in here.
   if (!getIt.isRegistered<SettingsCubit>()) {
     settingsHarness(loadImmediately: false);
+  }
+  // **The sixth registration, and the first one an *interim* chrome made
+  // necessary.** `CommunionPage` resolves its `LeaderboardCubit` from the locator
+  // like every other page, and `/` used to reach it through `SealFab`'s interim
+  // item — the redesign's dock is where the board belongs, and Phase 6 made it a
+  // **tab** of the shell, so the dock's own slot reaches it now. The sixth cost of
+  // the pattern above was paid by a `StateError` out of `build` rather than by a
+  // red assertion.
+  //
+  // Task 5.5 renames the route to `/communion` and rebuilds the screen; this
+  // registration survives it, because the page keeps resolving from the locator.
+  if (!getIt.isRegistered<LeaderboardCubit>()) {
+    registerTestLeaderboardCubit();
   }
   await tester.pumpWidget(EvangelionApp(locale: locale));
   await pumpUntilFound(tester, find.byType(LoginPage));
@@ -207,6 +247,44 @@ Widget routerHost(AppRouter router, {Locale? locale}) {
   if (!getIt.isRegistered<SettingsCubit>()) {
     settingsHarness(loadImmediately: false);
   }
+  // **The sixth registration, and the first one an *interim* chrome made
+  // necessary.** `CommunionPage` resolves its `LeaderboardCubit` from the locator
+  // like every other page, and `/` used to reach it through `SealFab`'s interim
+  // item — the redesign's dock is where the board belongs, and Phase 6 made it a
+  // **tab** of the shell, so the dock's own slot reaches it now. The sixth cost of
+  // the pattern above was paid by a `StateError` out of `build` rather than by a
+  // red assertion.
+  //
+  // Task 5.5 renames the route to `/communion` and rebuilds the screen; this
+  // registration survives it, because the page keeps resolving from the locator.
+  if (!getIt.isRegistered<LeaderboardCubit>()) {
+    registerTestLeaderboardCubit();
+  }
+  // **The portal's own registrations, and the reason they are here.**
+  //
+  // `ServantHomePage` resolves its `RoleAccess` from the locator — `null` means
+  // "the app's own" — and the three portal screens resolve their cubits the
+  // same way every other page resolves its bloc. So a router test that lands on
+  // `/servant` needs a **role seam** in the graph, and one that lands on
+  // `/servant/report` needs a **cubit**.
+  //
+  // **And the role seam is registered only if it is absent**, so a suite that
+  // wants a particular role registers its own **first** and the router it builds
+  // is handed the same instance. Two instances would be two answers to "may
+  // this reader be offered this screen?" — the guard's and the hub's — which is
+  // the whole defect the seam exists to prevent.
+  if (!getIt.isRegistered<RoleAccess>()) {
+    registerTestRoleAccess(testRoleAccess());
+  }
+  if (!getIt.isRegistered<ServantReportCubit>()) {
+    registerTestServantReportCubit();
+  }
+  if (!getIt.isRegistered<ScheduleReadingCubit>()) {
+    registerTestScheduleReadingCubit();
+  }
+  if (!getIt.isRegistered<QuestionAuthoringCubit>()) {
+    registerTestQuestionAuthoringCubit();
+  }
   // `NeuralMotionScope` above the app, for the same reason `app.dart` mounts it
   // there: §13.2 mitigation 2 puts the three shared ambient controllers in ONE
   // `TickerProviderStateMixin` host above `MaterialApp`, so a screen never
@@ -221,7 +299,7 @@ Widget routerHost(AppRouter router, {Locale? locale}) {
       theme: EvaThemeLight.theme,
       darkTheme: EvaThemeDark.theme,
       themeMode: ThemeMode.dark,
-      // Phase 6 needs the app's own delegate trio and locale pair, and for the same
+      // Phase 6 needed the app's own delegate trio and locale pair, and for the same
       // reason the theme is installed above: `HomePage` reads
       // `Localizations.localeOf(context)` to resolve the `ReadingLanguage` the
       // reading is requested in, and a `MaterialApp` with no
@@ -356,6 +434,24 @@ final class FakeAuthStatus implements AuthStatus {
   }
 }
 
+/// The role seam a router that is **not** about the portal is built over.
+///
+/// ## WHY THE DEFAULT IS A `kid`
+///
+/// Because a `kid` is refused **every** portal route, so a suite that is not
+/// about the portal never has to think about the role at all — and the refusal
+/// is the right answer for a suite that pushes `/reading` and asserts the
+/// reader's own screen. The portal's own suites pass their **own** seam, and
+/// `app_router_test.dart`'s negative control is the one that proves a `kid`
+/// cannot reach `/servant`.
+///
+/// **A `LiveRoleAccess`, not a hand-written fake**, so the seam under test is
+/// the production one — `role_access.dart`'s own contract is that the grant
+/// table is consulted in exactly one place, and a hand-written answer would be a
+/// second place.
+RoleAccess testRoleAccess([UserRole role = UserRole.kid]) =>
+    LiveRoleAccess(() => role);
+
 /// Registers the `AuthBloc` [LoginPage] resolves, and returns it.
 ///
 /// ## WHY A SEPARATE STEP
@@ -399,9 +495,11 @@ AuthBloc registerTestAuthBloc() {
 ///
 /// Built over **fakes**, not the live adapters, and that is what keeps the router
 /// suites about the router: `HomePage` reaching `DioReadingRepository` in a widget
-/// test would either open a socket to `localhost:3000` or fail, and a suite about
+/// test would either open a socket to a live backend or fail, and a suite about
 /// which route is on top would then depend on whether a backend happens to be
-/// running.
+/// running. **Which host that is changed when the default base URL changed**
+/// (ADR-0023) — the point of the fakes is that the answer is *a* host and not
+/// *the* one.
 ///
 /// No `Dio`, so this file stays importable from a suite that must not pull the
 /// network stack into the graph it is asserting on.
@@ -434,8 +532,9 @@ HomeBloc registerTestHomeBloc() {
     getReaderSession: GetReaderSession(
       FakeAuthRepository(AuthLocalDataSource()),
     ),
-    loadLeaderboardPreview: LoadLeaderboardPreview(
-      _FakeLeaderboardRepository(),
+    loadLastLight: LoadLastLight(_FakeStreakRepository()),
+    loadLibraryCatalogue: LoadLibraryCatalogue(
+      _FakeLibraryCatalogueRepository(),
     ),
   );
   getIt.registerSingleton<HomeBloc>(bloc);
@@ -474,6 +573,27 @@ QuizBloc registerTestQuizBloc() {
   return bloc;
 }
 
+/// The `LeaderboardCubit` twin, over a fake that fails like its siblings.
+///
+/// The route exists and its cubit resolves from the locator, so a router test that
+/// lands on `/communion` — `home_navigation_test.dart`'s second seal arm — needs
+/// one in the graph. The fake **fails**, like the other three, because a router suite
+/// is about the route and a stubbed board would be a payload the next reader might
+/// mistake for real.
+LeaderboardCubit registerTestLeaderboardCubit() {
+  final LeaderboardCubit cubit = LeaderboardCubit(
+    loadLeaderboard: LoadLeaderboard(_FakeLeaderboardRepository()),
+    getReaderSession: leaderboard.GetBoardReaderSession(
+      FakeAuthRepository(AuthLocalDataSource()),
+    ),
+    cheerRepository: LocalCheerRepository(CheerLocalDataSource()),
+  );
+  getIt.registerSingleton<LeaderboardCubit>(cubit);
+  addTearDown(() => getIt.unregister<LeaderboardCubit>());
+  addTearDown(cubit.close);
+  return cubit;
+}
+
 ReadingCubit registerTestReadingCubit() {
   final ReadingCubit cubit = ReadingCubit(
     loadScripture: LoadScripture(_FakeReadingRepository()),
@@ -482,6 +602,111 @@ ReadingCubit registerTestReadingCubit() {
   addTearDown(() => getIt.unregister<ReadingCubit>());
   addTearDown(cubit.close);
   return cubit;
+}
+
+/// Registers the role seam the portal's guard and hub both read, and returns it.
+///
+/// **The ONE registration**, and that is the point: a router built over this
+/// instance and a hub that resolves it from the locator are then reading the
+/// same seam. Two instances would be two answers to *"may this reader be
+/// offered this screen?"* — the guard's and the hub's — which is the whole
+/// defect the seam exists to prevent.
+///
+/// A suite that wants a particular role registers its **own** seam here **first**
+/// and hands the same instance to the router it builds. `routerHost` registers
+/// the default only when the locator has none, so the suite's wins.
+RoleAccess registerTestRoleAccess(RoleAccess access) {
+  getIt.registerSingleton<RoleAccess>(access);
+  addTearDown(() => getIt.unregister<RoleAccess>());
+  return access;
+}
+
+/// Registers the [ServantReportCubit] `/servant/report` resolves, and returns it.
+///
+/// Over a fake that **fails**, like every other fake in this file: a router
+/// suite is about the route, and a stubbed roster would be a payload the next
+/// reader might mistake for real.
+ServantReportCubit registerTestServantReportCubit() {
+  final ServantReportCubit cubit = ServantReportCubit(
+    loadDailyReport: LoadDailyReport(_FakeServantReportRepository()),
+  );
+  getIt.registerSingleton<ServantReportCubit>(cubit);
+  addTearDown(() => getIt.unregister<ServantReportCubit>());
+  addTearDown(cubit.close);
+  return cubit;
+}
+
+/// Registers the [ScheduleReadingCubit] `/servant/schedule` resolves.
+ScheduleReadingCubit registerTestScheduleReadingCubit() {
+  final ScheduleReadingCubit cubit = ScheduleReadingCubit(
+    scheduleReading: ScheduleReading(_FakeServantAdminRepository()),
+  );
+  getIt.registerSingleton<ScheduleReadingCubit>(cubit);
+  addTearDown(() => getIt.unregister<ScheduleReadingCubit>());
+  addTearDown(cubit.close);
+  return cubit;
+}
+
+/// Registers the [QuestionAuthoringCubit] `/servant/questions` resolves.
+QuestionAuthoringCubit registerTestQuestionAuthoringCubit() {
+  final QuestionAuthoringCubit cubit = QuestionAuthoringCubit(
+    commitQuestions: CommitQuestions(_FakeServantAdminRepository()),
+    generateAiDraft: GenerateAiDraft(_FakeServantAdminRepository()),
+  );
+  getIt.registerSingleton<QuestionAuthoringCubit>(cubit);
+  addTearDown(() => getIt.unregister<QuestionAuthoringCubit>());
+  addTearDown(cubit.close);
+  return cubit;
+}
+
+/// The [ServantReportRepository] twin of [_FakeReadingRepository].
+final class _FakeServantReportRepository implements ServantReportRepository {
+  @override
+  Future<Result<ServantReport>> loadDailyReport({
+    required int groupId,
+    required String date,
+  }) async => const Left<Failure, ServantReport>(
+    Failure(
+      kind: FailureKind.network,
+      message: 'No roster: this harness does not open a socket.',
+    ),
+  );
+}
+
+/// The [ServantAdminRepository] twin, and the **second** fake in this file that
+/// answers three methods.
+final class _FakeServantAdminRepository implements ServantAdminRepository {
+  @override
+  Future<Result<ScheduleResult>> scheduleReading(
+    ReadingSchedule schedule,
+  ) async => const Left<Failure, ScheduleResult>(
+    Failure(
+      kind: FailureKind.network,
+      message: 'No schedule: this harness does not open a socket.',
+    ),
+  );
+
+  @override
+  Future<Result<CommitResult>> commitQuestions({
+    required String readingId,
+    required List<QuestionDraft> questions,
+  }) async => const Left<Failure, CommitResult>(
+    Failure(
+      kind: FailureKind.network,
+      message: 'No commit: this harness does not open a socket.',
+    ),
+  );
+
+  @override
+  Future<Result<QuestionDraft>> generateAiDraft({
+    required String readingId,
+    required QuestionType type,
+  }) async => const Left<Failure, QuestionDraft>(
+    Failure(
+      kind: FailureKind.network,
+      message: 'No draft: this harness does not open a socket.',
+    ),
+  );
 }
 
 /// A [ReadingRepository] that answers a fixed reading.
@@ -537,6 +762,35 @@ final class _FakeStreakRepository implements StreakRepository {
           kind: FailureKind.network,
           message: 'No streak: this harness does not open a socket.',
         ),
+      );
+
+  /// `/streak`, added in Phase 5.2 for the last-light card, and failing like its
+  /// sibling for the same reason: this harness is about routes, and a stubbed
+  /// success would be a payload a reader could mistake for a live answer.
+  @override
+  Future<Result<List<StreakHistoryEntry>>> history() async =>
+      const Left<Failure, List<StreakHistoryEntry>>(
+        Failure(
+          kind: FailureKind.network,
+          message: 'No streak history: this harness does not open a socket.',
+        ),
+      );
+}
+
+/// The [LibraryCatalogueRepository] twin, and the one fake here that **succeeds**.
+///
+/// **A success, and the reason is the fiction.** The catalogue is ADR-0022's
+/// invented data behind a port, and the shipped adapter answers it from a literal —
+/// so a harness that failed it would render an `ErrorView` for a section the
+/// production app never fails, and a suite mounting `/` here would see a screen the
+/// app never shows. The real data source is used rather than a hand-written list, so
+/// the carousel a router suite sees is the one a reader sees.
+final class _FakeLibraryCatalogueRepository
+    implements LibraryCatalogueRepository {
+  @override
+  Future<Result<List<LibraryBook>>> books() async =>
+      Result<List<LibraryBook>>.of(
+        const LibraryCatalogueLocalDataSource().books(),
       );
 }
 

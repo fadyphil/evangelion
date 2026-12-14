@@ -38,8 +38,8 @@ or released.
 | DI modules | 8, of which 7 carry providers | `lib/app/di/modules/` |
 | ARB keys | 111 per locale | `lib/l10n/app_en.arb` |
 | Design-system widgets | 23 | `lib/core/design_system/widgets/` |
-| Tests | 2507, all passing | `flutter test` |
-| Line coverage | 98.39 % (4753/4831) | `flutter test --coverage` |
+| Tests | 3639, all passing | `flutter test` |
+| Line coverage | 98.86 % (8503/8601) · 98 uncovered | `flutter test --coverage` |
 | Analyzer | no issues | `dart analyze --fatal-infos --fatal-warnings` |
 
 The last three rows are what `tool/verify_all.sh` reports. Running it prints a
@@ -47,47 +47,67 @@ summary of the same seven gates and exits `0`.
 
 > [!NOTE]
 > The recorded floor in
-> [`tool/baseline/gates.txt`](tool/baseline/gates.txt) reads `2507` tests and
-> `98.25` percent. The test count matches. The coverage figure does not: that
-> file's own comment records coverage *rising* to 98.39 % when `EvaChip` was
-> deleted, and the `coverage_pct` field was never re-recorded. **98.25 % is the
-> recorded floor; 98.39 % is the current measurement.** Both are true, of
-> different things, and the floor is only ever rewritten by
+> [`tool/baseline/gates.txt`](tool/baseline/gates.txt) reads `3639` tests and
+> `99` uncovered lines. **The floor is a BUDGET OF UNCOVERED LINES, not a
+> percentage**, and the percentage beside it — `98.85` — is what that budget
+> renders as at the tree's current size, not the budget itself. The reason is
+> in the file: a percentage floor widens itself as the code grows (98.85% is 99
+> uncovered lines out of 8601 and **100** out of 8701), and the coverage
+> measurement is a **sample** — `flutter test --coverage` collects from one
+> isolate per isolate group, and a `const` constructor's materialisation is a
+> per-isolate event — so the same tree can measure one line differently on two
+> machines. The floor is written **only** by
 > `tool/verify_all.sh --update-baseline`.
 
 ## Design overhaul
 
-A major visual overhaul is planned. A new prototype, or a written specification,
-is to replace `eva/` as the design source of truth. The visual direction has not
-been decided, and this file does not guess at it.
+**The visual direction is decided, and it is decided against `eva/redesign.html`.**
+The LUMEN redesign replaces `eva/src/*.tsx` as the design source of truth, and
+[`ADR-0022`](docs/adr/0022-full-fidelity-redesign-supersedes-0001.md) records the
+adoption together with the scope reversal it forced: the redesign names seven
+routes (`eva/redesign.html:1244`), so §2 decision 1's cut of the library and the
+profile is **superseded**, and the ADR ships the **fiction table** — every
+surface the redesign specifies, whether a measured endpoint serves it, and what
+would have to exist to stop it being a stub. Read that table before assuming a
+screen's data is real. It is not a promise about the future; it is the accepted
+price of shipping the design faithfully, and it is dated 2026-10-13.
 
-The scope you have been given is visual: design tokens, the 23 design-system
-widgets, and screen composition. Goldens and screens change. The layer model,
-the repository ports, the dependency-injection split, the error algebra, and the
-routing shape are **not** in scope and are not expected to change.
+The scope is **no longer visual-only**. That sentence used to be the whole of
+this section's caveat and it is now false: the layer model, the repository
+ports, the dependency-injection split, the error algebra and the routing shape
+all stay where they are, but **two routes are added and one is retired**
+(`/journey` and `/communion` in, `/result` out to a modal). See
+`docs/agents/AGENT_CONTEXT.md` §2 decision 1 and its **Pending implementation**
+note under the route table.
 
-No decision in this repository has been reversed, deprecated, or superseded.
-ADRs [`0016`](docs/adr/0016-dark-glassmorphic-design-system.md),
-[`0017`](docs/adr/0017-split-the-accent-into-a-fill-and-an-ink.md),
-[`0018`](docs/adr/0018-bilingual-typography-two-arms-two-questions.md), and
-[`0019`](docs/adr/0019-performance-budget.md) all carry the status
-`accepted — under review` and point here. That status means exactly what it
-says: the decision is in effect today, it is testable today, and it will be
-re-examined when the overhaul lands.
+**Three ADRs are superseded by ADR-0022, and one is not.** `superseded` says the
+decision was *replaced*; it does not say the code has caught up, and here it has
+not — Phases 2 through 6 of
+`docs/superpowers/plans/2026-10-13-lumen-redesign.md` carry it across.
 
-### What a prototype swap breaks
+| ADR | Now | Why |
+| --- | --- | --- |
+| [`0016`](docs/adr/0016-dark-glassmorphic-design-system.md) | `superseded by ADR-0022` | the redesign brings its own palette, shader, witness sky and dock, and its five families have already landed on `feat/fonts-ui-families` |
+| [`0017`](docs/adr/0017-split-the-accent-into-a-fill-and-an-ink.md) | `superseded by ADR-0022` | the fill/ink split and the `onEmber` divergence existed to make the old dark-glass accent legible; the redesign replaces the accent |
+| [`0019`](docs/adr/0019-performance-budget.md) | `superseded by ADR-0022` | "one blur site per screen" is a budget for a design that blurs; the redesign blurs the whole viewport with a shader and a 14-control workshop |
+| [`0018`](docs/adr/0018-bilingual-typography-two-arms-two-questions.md) | **still `accepted — under review`** | the redesign is bilingual in the same way and does not touch the two-arms-two-questions resolution, so there is nothing in ADR-0022 to re-examine it against |
+
+### What a prototype swap breaks — and what this one cost
 
 `eva/` is not a folder of reference images. It is load-bearing in the test
 suite, and the dependency is measured rather than asserted. Replacing it is a
 checklist, not a visual refresh.
 
-| Surface | Measured today | What a swap does to it |
+**THE SWAP IS DONE**, and the table's "measured today" column is now the
+**before** column, with the cost beside it.
+
+| Surface | Before the swap | What the swap cost |
 | --- | --- | --- |
-| Dart files carrying `X.tsx:NNN` citations | 119 (63 in `lib/`, 56 in `test/`) | every claim must be re-derived or deleted |
-| Individual citations | 948, all resolving | each one is a line-number assertion |
-| Prototype files cited | 12 `.tsx` under `eva/src` | the new source must supply equivalents |
-| Geometry harnesses parsing the prototype at test time | 5 | they read files that will not exist |
-| Golden PNGs | 148 | all invalidated by any visual change |
+| Dart files carrying `X.tsx:NNN` citations | 119 (63 in `lib/`, 56 in `test/`) | **0** — every one rewritten by hand, each either re-pointed at `redesign.html` or turned into a divergence note carrying the value |
+| Individual citations | 948, all resolving | **2,450**, all resolving — the count went **up** because the gate now watches the documents, where 113 claims had never been checked by anything |
+| Prototype files cited | 12 `.tsx` under `eva/src` | **0** — `eva/src/` is retired, and the gate's pattern still matches `.tsx` so that a citation into it is **reported** rather than ignored |
+| Geometry harnesses parsing the prototype at test time | 5 | **0** — the last one, the blur-radii group, was re-pointed at the redesign's own seven blur sites |
+| Golden PNGs | 148 | **0 invalidated** — the orbs' sixteen goldens went with the orbs, and four scope goldens were re-recorded because the layer behind them changed |
 | Token gates re-baselined | 5 | see below |
 
 Run the citation gate yourself to confirm the table's first four rows:
@@ -96,8 +116,16 @@ Run the citation gate yourself to confirm the table's first four rows:
 python3 tool/gates/citation_check.py
 ```
 
-It reports the prototype file count, the citation count, and how many resolve.
-At the time of writing it reports **948 found, 948 resolved, 0 broken**.
+It reports the reference file count, the citation count, and how many resolve.
+It now reports **2,450 found, 2,450 resolved, 0 broken** against **two**
+references — `eva/redesign.html` and `eva/brief.txt`.
+
+**AND THE BRIEF'S LINES ARE CHECKED FOR THE FIRST TIME.** Its filename had a
+hyphen in it, and the gate's pattern matched `[A-Za-z0-9_]+`, so
+`pasted-attachment.txt:97` **never matched** and its eight line citations were
+verified by nothing. The pattern now matches the **named references** rather
+than a generic extension — a generic `.txt` arm turned every `CMakeLists.txt:25`
+in the tree into a broken citation.
 
 Two properties of that gate matter more than the count, and both cut in
 opposite directions.
@@ -105,10 +133,18 @@ opposite directions.
 First, it **will** fail loudly on a line-number shift, because it checks
 existence and range. That is the cheap failure. Second, it **will not** tell you
 that a citation now points at a line which no longer says what the claim says.
-As [`docs/agents/AGENT_CONTEXT.md:658`](docs/agents/AGENT_CONTEXT.md) records,
+As [`docs/agents/AGENT_CONTEXT.md:660`](docs/agents/AGENT_CONTEXT.md) records,
 the harness for `/login` found **two of its own citations wrong on its first
 run**. A new prototype will produce more findings of that kind, and the gate
 does not distinguish them from the ones that are merely renumbered.
+
+> [!NOTE]
+> **That gate cannot see this file, or ADR-0022.** `citation_check.py:59` sets
+> `ROOTS = ("lib", "test", "tool")` and walks `*.dart` only, so a
+> `redesign.html:NNN` claim in a Markdown file is **unverified by
+> construction**. Every `eva/redesign.html:NNN` in ADR-0022 was read by hand
+> against the file; this is the note that says so rather than letting a green
+> gate imply otherwise.
 
 ### The citations now describe a design the goldens no longer show
 
@@ -157,16 +193,25 @@ passing vacuously. Seven `vacuousBecause: null` call sites stand behind that
 list, and every one of them is currently null — which means the gate is not
 vacuous on any screen it covers.
 
-### Two screens have no prototype harness at all
+### One screen has no prototype harness at all — and it is the one being deleted
 
-`/login`, `/`, `/quiz`, `/reading`, and `/result` each have a geometry harness
-that parses the prototype **at test time**. `/settings` and `/leaderboard` have
-none.
+**Seven of the eight screens have a test that reads the prototype at test time**
+— `/login`, `/`, `/reading`, `/quiz`, `/settings`, `/communion` and `/journey` —
+and **the one that does not is `/result`**, the modal Phase 6 retires.
 
-That is the part worth pausing on. Those two screens are verified against
-**no** prototype today, and they will stay that way unless the overhaul adds a
-harness for them. A reader skimming a green gate run would reasonably assume
-every screen is prototype-checked; on this repository, two of seven are not.
+**The narrow claim this paragraph used to make is gone, and it stopped being true
+as the redesign landed.** It said `/settings` and `/leaderboard` had **none**;
+the board's golden suite and the settings' own suite now read `eva/redesign.html`
+when they run, and the journey's medals test reads the prototype's own i18n
+table to check the four medal names it transcribes. What remains of the worry is
+smaller: the **geometry harnesses that parse the prototype's stylesheet** are
+still fewer than the screens, because a screen whose numbers a human transcribed
+can be pinned by those numbers while a screen whose numbers are *derived* from
+the stylesheet has to parse it.
+
+A reader skimming a green gate run would reasonably assume every screen is
+prototype-checked; on this repository, **one of eight** is not — and it is the
+one the redesign is deleting.
 
 ## Blocked on the backend
 
@@ -272,23 +317,34 @@ hidden, and none is expensive; all three are unfinished.
 | --- | --- | --- |
 | Android application id | `com.example.evangelion` | `android/app/build.gradle.kts:19` |
 | iOS bundle identifier | `com.example.evangelion` | `ios/Runner.xcodeproj/project.pbxproj:386` |
-| Continuous integration | no workflow files exist | `.github/` |
 
 The two identifiers are still the `flutter create` placeholders. They share a
 name across both platforms and must be changed before any real distribution.
 
-The CI row is worth reading precisely, because it is a measurement rather than
-an expectation. `.github/` exists and contains a single
-`.github/modernize/` directory holding PowerShell and shell hook scripts. There
-is **no** `.github/workflows/` directory and therefore no workflow that runs any
-of the seven gates. Every gate in this repository is currently enforced by a
-person running `tool/verify_all.sh`, which means a green state is a property of
-that person's discipline rather than of the repository.
+> [!NOTE]
+> **Continuous integration is no longer on this list, because it is no longer
+> missing.** This section used to carry a third row — *"Continuous integration
+> | no workflow files exist"* — and the paragraph under it explained at length
+> that there is **no** `.github/workflows/` directory and therefore no workflow
+> that runs any of the gates, so a green state was a property of one person's
+> discipline rather than of the repository.
+>
+> **That was true when it was written and it stopped being true**, which is
+> what `docs/DRIFT.md` is a catalogue of. `.github/workflows/ci.yml` now runs
+> **all eight gates** in three jobs: gates 1-7 through `tool/verify_all.sh`
+> (the same script a contributor runs, so a gate is never implemented twice),
+> gate 8 — the real Linux build — on its own runner, and
+> `tool/verify_gates_selftest.sh`, which plants one violation per gate and
+> requires each gate to fail. The runner image, the Flutter version and every
+> action are pinned, because a coverage floor and a golden PNG are only
+> meaningful against a fixed toolchain.
 
 The Linux build gate is a related caution. It is the slowest gate and it
 **wipes `build/linux/x64/{debug,release}`** before rebuilding, so
-`tool/verify_all.sh` runs it only behind `--with-build`. On a fresh clone the
-build is therefore unverified until someone asks for it.
+`tool/verify_all.sh` runs it only behind `--with-build`. On a contributor's
+machine the build is therefore unverified until someone asks for it — and on
+CI it is verified on every push, because a hosted runner's tree is disposable
+and the wiping is free there.
 
 > [!WARNING]
 > Do not trust `flutter build linux --release` reporting success on its own. It
@@ -341,15 +397,16 @@ These are reported as findings, not as work someone forgot.
 
 | Document and line | Says | Measures |
 | --- | --- | --- |
-| `docs/agents/AGENT_CONTEXT.md:27` | six screens | 7 |
-| `docs/agents/AGENT_CONTEXT.md:223`, `:237` | four repository ports | 5 |
-| `docs/agents/AGENT_CONTEXT.md:774` | six `@module` files, committed and empty | 8 files, 7 carrying providers |
-| `docs/agents/AGENT_CONTEXT.md:2199` (decision 79) | three of six screens vacuous | none vacuous |
-| `docs/agents/AGENT_CONTEXT.md:1202` (decision 32) | avatar has no destination | it pushes `/settings` |
-| `docs/agents/AGENT_CONTEXT.md:45`, `:134`, `:2717`, `:2839` | 72 ARB keys | 111 |
+| `docs/agents/AGENT_CONTEXT.md:27` | ~~six screens~~ — **resolved 2026-10-13** | seven screens, per [`ADR-0022`](docs/adr/0022-full-fidelity-redesign-supersedes-0001.md) |
+| `docs/agents/AGENT_CONTEXT.md:225`, `:239` | four repository ports | 5 |
+| `docs/agents/AGENT_CONTEXT.md:776` | six `@module` files, committed and empty | 8 files, 7 carrying providers |
+| `docs/agents/AGENT_CONTEXT.md:2201` (decision 79) | three of six screens vacuous | none vacuous |
+| `docs/agents/AGENT_CONTEXT.md:1204` (decision 32) | avatar has no destination | it pushes `/settings` |
+| `docs/agents/AGENT_CONTEXT.md:45`, `:134`, `:2719`, `:2841` | 72 ARB keys | 111 |
 | `docs/SEAMS.md:267` (Seam 7) | `lib/app/app.dart` hard-codes `ThemeMode.dark` | it switches over a persisted setting |
 | `AGENTS.md:127` | 27 design-system widgets | 23 |
 | `lib/app/router/app_router.dart:9`, `:23`, `:214` | six routes, six locked routes, six features | 7 |
+| `README.md` — "Four of these are deliberately inert" | four **screens** | none: `/login`, `/`, `/reading` and `/quiz` were rebuilt in Phase 5.1-5.4. What still says "unavailable in this build" is two **controls** — `/`'s library cards and `/reading`'s pill controls — not four screens. The paragraph's other half ("no passage library and no user profile") was true until Task 5.6, which landed the profile as `/journey` and left the passage library cut |
 | `lib/app/di/navigation_injection.dart:58` | five hand-written registrations | 10 |
 | `lib/core/design_system/tokens/eva_colors.dart:123`, `:213` | light `ember` is 2.05:1 | 2.11:1 |
 | `lib/features/home/presentation/pages/home_page.dart:489` | light `ember` is 2.05:1 | 2.11:1 |

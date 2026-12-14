@@ -61,10 +61,8 @@ Future<List<int>> _pixels(WidgetTester tester) async {
   final RenderRepaintBoundary boundary = tester
       .renderObject<RenderRepaintBoundary>(find.byKey(_layerKey));
   final List<int>? bytes = await tester.runAsync<List<int>>(() async {
-    final ui.Image image = boundary.toImageSync(pixelRatio: 1.0);
-    final ByteData? data = (await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    ));
+    final ui.Image image = boundary.toImageSync();
+    final ByteData? data = (await image.toByteData());
     image.dispose();
     if (data == null) {
       throw StateError('the flecks layer produced no byte data');
@@ -94,8 +92,9 @@ int _alphaAt(List<int> rgba, int width, int x, int y) =>
 void main() {
   group('the fleck constants are the prototype\'s', () {
     test('radius 2.5 from a 5px circle, glow reach 10px', () {
-      // QuizScreen.tsx:15-16 — `width: 5, height: 5` and
-      // `boxShadow: '0 0 10px #E8A33D'`.
+      // The superseded prototype's own — `width: 5, height: 5` and
+      // `boxShadow: '0 0 10px #E8A33D'` — and **the redesign draws no flecks at
+      // all**, so there is no counterpart for either number.
       expect(kFleckRadius, 2.5);
       expect(kFleckGlow, 10.0);
     });
@@ -232,7 +231,7 @@ void main() {
       expect(tester.widget(find.byType(GoldFlecks)), isA<StatelessWidget>());
     });
 
-    testWidgets('and adds no fourth ticker to the app\'s three', (
+    testWidgets('and adds no third ticker to the app\'s two', (
       WidgetTester tester,
     ) async {
       // The whole point of borrowing the float clock. The old version of this
@@ -242,9 +241,14 @@ void main() {
       //
       // `SchedulerBinding.transientCallbackCount` is the witness: a running
       // `Ticker` registers exactly one transient callback per frame for itself,
-      // so three running clocks read `3`. That makes the claim falsifiable in the
+      // so two running clocks read `2`. That makes the claim falsifiable in the
       // way the name promises — a `GoldFlecks` that spun up its own
-      // `AnimationController` would push this to 4.
+      // `AnimationController` would push this to 3.
+      //
+      // **The count is two because the orbs' clocks are retired**: the bundle
+      // keeps the float clock (which the flecks read) and the LUMEN shader
+      // clock, and the hue and aurora clocks went with the old design's
+      // ambient.
       tester.view.physicalSize = const Size(380, 120);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -255,9 +259,9 @@ void main() {
 
       expect(
         SchedulerBinding.instance.transientCallbackCount,
-        3,
+        2,
         reason:
-            'the three shared ambient clocks and nothing else — a fourth would '
+            'the two shared ambient clocks and nothing else — a third would '
             'be a per-fleck controller, which is what §13.2 collapses away',
       );
       expect(tester.takeException(), isNull);
@@ -282,7 +286,17 @@ void main() {
       await tester.pump();
       final List<int> before = await _pixels(tester);
 
-      await tester.pump(const Duration(milliseconds: 500));
+      // ## THE AMBIENT'S NOTIFICATION IS **BUDGETED**, AND A TEST PUMPS FOR ONE
+      //
+      // The ambient notifies its listeners twenty times a second — §13 rule 4's
+      // "30 % cost" — so a single pumped frame is not enough to be sure a
+      // notification was due. **The number of frames is read from the budget
+      // rather than written down**, so the test follows the budget rather than
+      // duplicating it.
+      final AmbientTickBudget budget = AmbientTickBudget.resolveForPlatform();
+      for (int frame = 0; frame < budget.notifyEveryNTick + 1; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       final List<int> after = await _pixels(tester);
 
       expect(before.toString(), isNot(after.toString()));
@@ -426,7 +440,8 @@ void main() {
     testWidgets('flecks outside the box are still painted', (
       WidgetTester tester,
     ) async {
-      // `QuizScreen.tsx:94` puts two at x = 356…362 inside a card that is ~350
+      // The superseded prototype puts two at x = 356…362 inside a card that is
+      // ~350
       // wide, i.e. deliberately off the right edge. Clipping them would lose two
       // of the prototype's four.
       //

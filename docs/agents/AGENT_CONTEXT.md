@@ -20,16 +20,16 @@ Toolchain: Flutter **3.47.4** / Dart **3.13.3** (stable). No FVM, no melos.
 
 ## 2. Locked decisions — NOT up for renegotiation
 
-These were decided with the user. Do not re-litigate. Do not expand scope.
+These were decided with the user. Do not re-litigate. Do not expand scope. **There are exactly two exceptions, and both are dated:** decision 1 was deliberately reversed on 2026-10-13, and `docs/adr/0022-full-fidelity-redesign-supersedes-0001.md` is the authority for it — it ships the fiction table that says which of the redesign's surfaces have a measured endpoint behind them and which are stubs. Read that ADR before proposing anything about screens, the library, or the profile. Do not re-litigate it a second time either; it is decided and the plan that implements it is `docs/superpowers/plans/2026-10-13-lumen-redesign.md`. **Decision 5 was reversed on 2026-10-21** — the servant/admin portal ships — and `docs/adr/0026-the-servant-admin-portal.md` is its authority. It is decided too, and the plan that implements it is `docs/superpowers/plans/2026-10-21-servant-admin-portal.md`.
 
 | # | Decision |
 | --- | --- |
-| 1 | **Six screens.** Library and Profile are **cut**. There is no passage library, no category system, no reflection history, no user profile. |
-| 2 | **Live API** against `http://localhost:3000` for reading / quiz / result / streak. |
+| 1 | **Seven screens, and the library and the profile are BACK.** `/login`, `/`, `/reading`, `/quiz`, `/journey` (the profile), `/communion` (the board) and `/settings`; the library carousel returns to `/`, and `/result` retires to a modal. **This row SUPERSEDES `docs/adr/0001-six-screens-library-and-profile-cut.md`, which cut the library and the profile on 2026-10-02 and is now `superseded by ADR-0022`.** The reason it is reversed is not a change of taste: `eva/redesign.html:1244` names seven routes, `rJourney:576` is the profile and the carousel `:536` is the library, and the backend inventory re-measured for ADR-0022 found **`GET /leaderboard` and `GET /streak` real** while confirming that a profile, a book catalogue, medals, a cheer, a share and notes have **no** endpoint. ADR-0001's Context named those same missing endpoints and concluded the opposite — ship six. The conclusion was right about the data and wrong about what to do with it: the redesign is now adopted **at full fidelity**, and the invented parts are enumerated, priced and put behind repository ports instead of being avoided by cutting screens. What that costs is recorded in the ADR's fiction table, and it is not free: medals, cheer, the starfield and the book catalogue ship as stubs. |
+| 2 | **Live API** against `https://evangelion-backend.vercel.app` for reading / quiz / result / streak. **Amended 2026-10-20 (ADR-0023):** the base URL was `http://localhost:3000` and the deployed host is now the default; the local backend remains a second target behind `--dart-define=API_BASE_URL=http://localhost:3000`. §5's contract is held by **both** and they differ in three places — §5.1 lists them. |
 | 3 | **Login and onboarding are UI-only.** A `FakeAuthRepository` returns a seeded session. There is **no auth endpoint on the backend** and no login API call. |
 | 4 | **Settings are local only** (`shared_preferences`). No server sync. |
-| 5 | **No servant/admin portal.** Those backend routes stay untested from the client. |
-| 6 | **Dark glassmorphic design system** per `docs/plans/03-design-system.md`, including the five mandatory performance mitigations in `docs/plans/09-quality-gates.md` §13. |
+| 5 | **The servant/admin portal ships** (amended 2026-10-21, reversing the original "No servant/admin portal"). The `servant` feature gives the two servant roles their own shell at `/servant`: a `viewer_servant` reads the cohort's daily roster report, an `admin_servant` also schedules readings and authors their questions. A `kid` cannot reach it. The backend's admin, AI and report routes are now client surface. **The role gate is advisory UX, not authorisation** — the backend parses `X-User-Role` at `src/middleware/identity.middleware.ts:24`, assigns it at `:31`, and never reads it again (`rg 'user\??\.role' src/` → no matches; `rg '403' src/` → no matches). ADR-0026. |
+| 6 | **Dark glassmorphic design system** per `docs/plans/03-design-system.md`, including the five mandatory performance mitigations in `docs/plans/09-quality-gates.md` §13. **Amended 2026-10-20 (ADR-0024):** §13's rules 1 and 4 are now **enforced** — a state change rebuilds its target and nothing else, and the boundary is a **budget** rather than a paragraph. The measurements are in `docs/PERFORMANCE.md`; the gate is `test/rebuild_isolation_budget_test.dart`; the decisions are 170–174 below. |
 | 7 | **Error handling is `Result<T>`, a `typedef` for `fp_dart`'s `Either<Failure, T>`.** Amended again by §2.1's `fp_dart` correction below — the original wording said "NOT fp_dart" and was wrong. |
 | 8 | **States and entities use `freezed`; localization is ARB + `gen_l10n`.** Added by amendment — §2.1. |
 
@@ -42,7 +42,7 @@ agent does not re-propose what was rejected, or re-litigate what was accepted.
 | --- | --- | --- |
 | 7 | **`Result<T>` = `Either<Failure, T>`.** `fp_dart` **adopted**; `dartz` still rejected. | `lib/core/common/result.dart` is now a typedef plus two extension accessors. See the `SUPERSEDED` block below for what that costs. |
 | 8a | **Adopt `freezed`** for bloc/cubit states, events and domain entities. | **Shipped** on `refactor/freezed-states`: 34 types converted (17 classes, 14 events, 3 sealed event bases) — see "Recorded decisions — the `freezed` migration" below, decisions 96–100. The `equatable ^3.0.0` removal was deferred at that point because `Failure` and `Result<T>` were deliberately kept hand-written (hazard 2, and decision 7). **Now done — decision 131:** both kept hand-written equality and dropped the base class, so `equatable` is **no longer a direct dependency and no longer in `pubspec.lock` at all**. |
-| 8b | **Adopt ARB + `gen_l10n`.** | **Shipped** on `refactor/gen-l10n`: the **five** hand-rolled `*Strings` tables are deleted in favour of `lib/l10n/app_en.arb` + `app_ar.arb` (72 keys). Decisions 101–111 below. Three of §2.1's own claims were corrected **by measurement** during that task and are marked there: the table and field counts, "compile-time key checking" (a missing key is a codegen *warning*, not a build error), and the locale re-dispatch (it is a corpus re-fetch and it **stays**). |
+| 8b | **Adopt ARB + `gen_l10n`.** | **Shipped** on `refactor/gen-l10n`: the **five** hand-rolled `*Strings` tables are deleted in favour of `lib/l10n/app_en.arb` + `app_ar.arb` (72 keys **then** — the pair now holds **182**). Decisions 101–111 below. Three of §2.1's own claims were corrected **by measurement** during that task and are marked there: the table and field counts, "compile-time key checking" (a missing key is a codegen *warning*, not a build error), and the locale re-dispatch (it is a corpus re-fetch and it **stays**). |
 | 8c | **Do not add `bloc`, `json_serializable`, `flutter_svg` or `package:analyzer`** to do any of this. | A source scan over `lib/` is the sanctioned technique. `package:analyzer` especially stays out — it is a far larger dependency than the problem it would solve. |
 
 **SUPERSEDED — `fp_dart` was ADOPTED. The original rejection was partly wrong; corrected
@@ -131,7 +131,7 @@ does not exist in this codebase at all.
 decision 111 and marked here.)*
 
 * ~~69 distinct string fields across the six tables~~ — **five** tables, **73** string
-  fields, **67** distinct bare names, **72** ARB keys. Three collide and were
+  fields, **67** distinct bare names, **72** ARB keys **then** (**182** now). Three collide and were
   namespaced: `retry` (`home`/`quiz`/`reading`), `unavailableSuffix`
   (`auth`/`home`/`quiz`/`reading`), `wordmark` (`auth`/`home`).
 * **ICU plurals**, which the hand-rolled tables do not have. Arabic has
@@ -153,20 +153,106 @@ decision 111 and marked here.)*
   `build` methods → `context.l10n`), and `didPopNext` is untouched and still gated —
   decision 106.
 
-### The six routes
+### The eleven routes, and the shell that holds the tabs
 
 | Route | Screen | Data source |
 | --- | --- | --- |
 | `/login` | Onboarding + login (email, password, social buttons) | `FakeAuthRepository` |
-| `/` | Home — greeting, streak flame, today's-reading panel | **API** |
+| `/` | **The dock shell** — the three real tabs live inside it | **API** |
 | `/reading` | Reading sanctuary, EN and AR, zero chrome | **API** |
 | `/quiz` | Quiz with instant per-question feedback | **API** |
-| `/result` | Result — score, streak, stat tiles | **API** (submit response) |
-| `/settings` | Appearance, reading, about | local |
+| `/settings` | The Workshop — language, theme, light, sky, ritual, communion | local |
+| `/communion` | The cohort's board | **API** |
+| `/journey` | The reader's journey — orb, streak, rings, medals, account | **API** (streak) · local (medals stub) |
+| `/servant` | The servant portal's hub — the sections this role has | **API** |
+| `/servant/report` | The cohort's daily roster completion report | **API** |
+| `/servant/schedule` | Scheduling a reading for a cohort (admin servants only) | **API** |
+| `/servant/questions` | Authoring and committing a reading's questions (admin servants only) | **API** |
+
+**THE FOUR `/servant*` ROWS ARE THE 2026-10-21 AMENDMENT, AND THEY LAND WITH THE
+CODE THAT REGISTERS THEM** — the pending-implementation paragraph below says
+which commits. Decision 5 was **reversed** on 2026-10-21 (ADR-0026), so the
+backend's admin, AI and report routes are client surface for the first time.
+`/servant` is a **hub page**: its body is the list of the sections this role
+has, and it is **not** an `AutoTabsRouter`, because a `viewer_servant` has
+exactly **one** section — the daily report — and a tab bar holding one tab is
+chrome for nothing. Its three sub-routes are therefore **root-level absolute
+paths** and not children of the hub. **The eleven rows are TWO SURFACES, not
+eleven screens in one**: decision 1's seven screens are the **reader's**
+app, and the portal's four are a **second** surface that a `kid` cannot reach.
+
+**`landingRouteFor()` GETS ITS FIRST CALLER WITH THE PORTAL, AND IT IS THE
+ROLE'S OWN ROUTE.** `lib/core/navigation/landing_route.dart` is the one place a
+`UserRole` turns into a path, and the function was built for this with **no
+caller at all**: a `kid` lands on `/` and either servant role lands on
+`/servant`.
+
+**THE ROLE GATE IS ADVISORY UX, NOT AUTHORISATION, AND THE MEASUREMENT IS TWO
+GREPS.** The backend parses `X-User-Role` at
+`src/middleware/identity.middleware.ts:24`, assigns it to `request.user.role` at
+`:31`, and **never reads it again**: `rg 'user\??\.role' src/` returns **no
+matches** and `rg '403' src/` returns **no matches**, across all **seventeen**
+route registrations in `src/`. So the `RoleGuard` refuses a navigation to
+prevent an **accident** — a child is not dropped onto a scheduling screen that
+makes no sense for them — and it buys nothing an attacker would have to defeat,
+because there is nothing on the server to defeat. The header is set by the
+client and every endpoint answers whoever asks.
+
+**THE PARAGRAPH THAT SAID "`/servant` IS DECLARED, NOT YET ROUTED" IS REPLACED,
+NOT ANNOTATED.** `lib/core/navigation/app_routes.dart`'s
+`servant` constant said it in its own words, ending with "the successor that
+registers the portal route replaces this paragraph". The probe behind it is
+dated: `router.matcher.match('/servant')` yielded `name=HomeRoute`, `path=/`,
+**`redirectedFrom=*`** — field-for-field identical to
+`router.matcher.match('/not-a-route')`, and **not** to
+`router.matcher.match('/')`, whose `redirectedFrom` is `null`. The `*` is the
+evidence that the wildcard handled the path rather than any route matching it,
+and the same probe is recorded in `core/navigation/landing_route.dart`.
+
+**`/result` IS GONE, AND `/` IS A SHELL.** Phase 6 turned the result into a
+**modal** (`eva/redesign.html:718-727`), so it is no longer a route and
+`AppRoutes.result` no longer exists; the screen is reached from the quiz and
+from nowhere else. And the redesign's navigation is a **five-slot dock**
+(`eva/redesign.html:702-708`), so `/` is now the **shell** that hosts the three
+real tabs — **home** (`/`), **communion** (`/communion`) and **journey**
+(`/journey`) — while **Read** and **Today** are *push actions* that open
+`/reading` and `/quiz` over the shell, which is what hides the dock on them
+(`eva/redesign.html:1251` — the dock is visible on `home`, `journey` and `board`
+only).
+
+**THE THREE TAB PATHS ARE RELATIVE AND DERIVED.** auto_route rejects a child
+path that begins with a slash, so the shell's children are `''`, `communion`
+and `journey` — and `AppRoutes.homeTab` / `communionTab` / `journeyTab` derive
+them from the absolute paths, so the URLs are unchanged and there is one source
+of truth for each.
 
 Routes carry **no `:passageId` parameter**. There is no library to browse, so the passage
 is always *today's*. The quiz re-fetches to obtain fresh `already_answered` flags, because
 the backend has **no `GET /readings/:id`** endpoint.
+
+**Pending implementation.** The table above is what `lib/app/router/app_router.dart`
+registers **today** and it is deliberately not written to a future state; a route
+named here that is not registered is the failure mode `docs/DRIFT.md` §1 records.
+`docs/adr/0022-full-fidelity-redesign-supersedes-0001.md` adds **two** routes
+and retires one, and each lands with the code that registers it: `/communion`
+arrived in **Phase 5.5** (renamed from `/leaderboard`); **`/journey`** (the
+profile) arrived in **Phase 5.6**; **`/result`** retired to the modal in
+**Phase 6**. The library carousel returned to `/` in **Phase 5** as a surface
+rather than a route. **The four `/servant*` rows are the one exception this
+paragraph has to name**, and they follow the same rule: the three
+sub-route constants and the router's four `AutoRoute`s land **together, with
+the code that registers them**
+(`docs/superpowers/plans/2026-10-21-servant-admin-portal.md`, Tasks 2 and 5).
+Until each of those commits lands, this table is the truth and the ADR is the
+plan.
+
+**`/journey` AND `/communion` ARE TABS NOW, AND THAT IS A RECORDED CHANGE.**
+The paragraph below used to say the journey was *pushed* and needed a back
+chevron the prototype's journey does not have. **Phase 6 made both of them
+tabs**, so the journey's chevron is **gone** (the prototype's journey has a 68px
+spacer instead, `eva/redesign.html:578`) and the board's chevron returns to the
+**previous tab** (`eva/redesign.html:1282` — `boardEntry==='push' ?
+pop('journey') : tab('home')`).
 
 ---
 
@@ -187,7 +273,8 @@ lib/
   app/                     composition root: DI, router, bootstrap
   core/
     design_system/         tokens, theme, effects, widgets  (imported by everyone)
-    common/                Result<T>, Failure, AppConfig
+    common/                Result<T>, Failure, AppConfig, range arithmetic
+    diagnostics/           frame timing: statistics (PURE DART) + the engine adapter
     network/               Dio client, interceptors, error mapper
     domain/                SHARED KERNEL — see below. PURE DART.
   features/<f>/
@@ -213,6 +300,9 @@ core/domain/
     submit_result.dart      SubmitResult                  — quiz, result
     auth_session.dart       AuthSession                   — auth, app
     user_settings.dart      UserSettings, AppThemeMode    — settings, app
+    curtain_shape.dart      CurtainShape                  — settings, design system
+    sky_star_shape.dart     SkyStarShape                  — settings, design system
+    sky_star_field.dart     SkyStarField                  — settings, design system
   repositories/
     reading_repository.dart  streak_repository.dart
     auth_repository.dart     settings_repository.dart
@@ -285,21 +375,46 @@ Remediation: `dart fix --apply --code=deprecated_member_use`
 
 ## 5. Backend contract — verified facts, not guesses
 
-Base URL: `http://localhost:3000` (in-memory backend, zero infrastructure).
-Prefix: `/api/v1`. CORS is wide open. Auth is **not** implemented — identity is a header.
+Base URL: **`https://evangelion-backend.vercel.app`** (the deployed backend — Vercel
+serverless, Neon Postgres, Redis). Prefix: `/api/v1`. CORS is wide open. Auth is
+**not** implemented — identity is a header.
+
+**The local backend is still `http://localhost:3000`, and it is a second target,
+not the first.** The deployed host is what `AppConfig.apiBaseUrl` defaults to
+(ADR-0023); the loopback one is reached with
+`--dart-define=API_BASE_URL=http://localhost:3000`. Every claim in this section
+was re-measured against **both**, on 2026-10-20, and the two disagree in three
+places — see [§5.1](#51-the-two-backends-and-where-they-disagree) and
+`docs/BACKEND-VERIFICATION.md`.
 
 ### Identity headers — required on every request
 
 | Header | Rule |
 | --- | --- |
-| `X-User-Id` | **Must be a non-empty string.** Absent → **400** (Fastify schema, `headers must have required property 'x-user-id'`). Present but **empty** → **401**. A **non-UUID** value such as `not-a-uuid` is accepted with **200** and echoed back as `user_id`. |
+| `X-User-Id` | **Must be a non-empty string.** Absent → **400** (Fastify schema, `headers must have required property 'x-user-id'`). Present but **empty** → **401**. A **non-UUID** value such as `not-a-uuid` is **accepted with 200 and echoed back** by the **local** backend, and is a **500** by the **deployed** one. |
 | `X-Group-Id` | Required for reading + leaderboard routes. Integer string. Use **`3`**. |
 | `X-User-Role` | Parsed but **never checked**. Send `kid`. Decorative. |
 
 Missing required header returns **400, not 401**. Do not write client logic that
 distinguishes "unauthenticated" from "bad request" on a missing header.
 
-### Seeded working data (in-memory fallback)
+**The non-UUID row is the one that changed, and the client is unaffected — but
+its documented reason did not survive.** The local backend's in-memory fallback
+stores the id as a string and echoes it; the deployed backend is real Postgres,
+where the id column is `uuid`, so a non-UUID is a cast error and the request
+**500s**. `buildApiDio` therefore still rejects a non-UUID at composition time
+(`isValidUserId`) — the check now prevents a **server fault** rather than a
+mystery, and it is worth more than it was. What is wrong is the *reason* the
+check's own doc gives, which says the server "accepts and stores" the value.
+`docs/DRIFT.md` carries the entry.
+
+### Seeded working data
+
+The deployed backend's Neon database was seeded once, on **2026-10-19**, by
+`src/db/seeds/001_seed_groups_and_scripture.sql`. The local backend's
+in-memory fallback seeds the same three users and the same John 3:1-5 reading,
+but computes `scheduled_date` from the clock at module load, so its "today" is
+always today. **The deployed one does not** — see below.
 
 | Entity | Value |
 | --- | --- |
@@ -307,9 +422,12 @@ distinguishes "unauthenticated" from "bad request" on a missing header.
 | Reading | `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` — John 3:1-5 |
 | Question | `bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb` |
 
-**Group 3 / John 3:1-5 is the only path that works end-to-end.** The in-memory fallback
-fabricates non-UUID ids (`question-group-3`) for any other group or date, and
-`POST /readings/:id/submit` then rejects them with `400 body/question_id must match format "uuid"`.
+**Group 3 / John 3:1-5 is the only path that works end-to-end.** The local
+in-memory fallback fabricates non-UUID ids (`question-group-3`) for any other
+group or date, and `POST /readings/:id/submit` then rejects them with
+`400 body/question_id must match format "uuid"`. The deployed backend has no
+such fabrication: its ids come from Postgres, and the only rows that exist are
+the seeded ones.
 
 ### Endpoints this client uses
 
@@ -446,7 +564,8 @@ today_completed, next_milestone, days_to_milestone, … }`.
     disable what `already_answered == true` says is done, rather than spending the
     request to learn it.
 
-11. **`readings/today` IS THE ONLY READING, AND ITS ID IS DATE-STAMPED.** §2's route
+11. **`readings/today` IS THE ONLY READING, AND ITS ID IS DATE-STAMPED — ON THE
+    LOCAL BACKEND ONLY.** §2's route
     table gives `/` one reading and `/reading` another, and Phase 8 found the two are
     the **same resource**. `GET /readings/today/{lang}` returns
     `reading_id: "reading-group-3-2026-10-04"`, and that value is what
@@ -459,17 +578,94 @@ today_completed, next_milestone, days_to_milestone, … }`.
     passages through `englishPassageWith` rather than transcribing the block per
     fixture, so the date lives in exactly one place.
 
-    This is also why `/result` has **no repository, no use case and no endpoint**:
-    the submit response is the only artifact it renders, and that response exists
-    only as the POST's reply. There is nothing to re-fetch it from, which is what
-    makes `QuizBloc.lastResult` the only holder and `ResultPage({required
-    SubmitResult})` a required parameter rather than a resolved dependency.
+    **AND THE DEPLOYED BACKEND DOES NOT FABRICATE AT ALL.** That date-stamped id is
+    the **local in-memory fallback** auto-provisioning a reading for a date it has
+    no row for. The deployed backend has one row — the seeded one, with the
+    **UUID** `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` — and every other date answers
+    **404**. `docs/BACKEND-VERIFICATION.md` already corrected this once for the
+    local backend ("today's reading is the seeded UUID; anything else is
+    auto-provisioned"), and the deployed backend removes the second half of the
+    correction entirely: there is no auto-provisioning there, so there is no
+    second kind of id at all.
 
-    **A consequence with a cost, recorded so nobody re-derives it:** `/result` is
-    therefore **not deep-linkable**. `ResultRoute` requires its `result`, so
-    `pushPath('/result')` cannot build the page. `app_router_test.dart` asserts the
-    failure deliberately rather than working around it. The only way in is
-    `QuizPage`'s terminal `finish` arm.
+    This is also why the result has **no repository, no use case and no
+    endpoint**: the submit response is the only artifact it renders, and that
+    response exists only as the POST's reply. There is nothing to re-fetch it
+    from, which is what makes `QuizBloc.lastResult` the only holder and
+    `ResultSheet({required SubmitResult})` a required parameter rather than a
+    resolved dependency.
+
+    **A consequence with a cost, recorded so nobody re-derives it: the result
+    is NOT DEEP-LINKABLE — and as of Phase 6 it is not a route at all.** It was
+    a route whose `ResultRoute` required its `result`, so `pushPath('/result')`
+    could not build the page; recorded decision 81 recorded that cost and
+    `app_router_test.dart` asserted the failure deliberately. **Phase 6 retired
+    the route**: the result is a **modal** over the quiz
+    (`eva/redesign.html:718-727`), presented by `QuizPage`'s terminal `finish`
+    arm, and `AppRoutes.result` no longer exists. The invariant the old test
+    pinned is **gone because the route is gone**, and the test was **deleted
+    rather than weakened** — a test asserting that a path literal fails to
+    match would be a test about a typo, not about the app.
+
+12. **A DATE WITH NO SCHEDULED READING IS A 404, AND ON THE DEPLOYED BACKEND
+    THAT IS THE COMMON CASE.** `GET /readings/today/{lang}` answers
+    `404 {"error":"Not Found","message":"No scheduled reading found for your
+    cohort today"}` for a date the database has no row for.
+
+    The local backend never produced a 404 here, because its fallback
+    auto-provisioned a reading for any date. The deployed backend does, because
+    `daily_readings.scheduled_date` was written **once**, as `CURRENT_DATE`, when
+    the Neon database was seeded on **2026-10-19** — and `runSeeds()` is a CLI
+    (`npm run migrate`), not a boot step, so the schedule does not roll forward.
+    Nineteen consecutive dates were probed on 2026-10-20: **2026-10-19 answers
+    200 and every other one answers 404.**
+
+    **The client's answer to it is unchanged and already written**: the 404 maps
+    to `FailureKind.notFound` (`api_error_mapper.dart:217`) and the Reading page
+    renders it through `ErrorView` with the server's verbatim message and a live
+    retry. **A designed empty state is NOT part of this change** — see
+    `docs/adr/0023-the-deployed-backend-is-the-vercel-instance.md`'s "What this
+    change does not do" — so the reader sees the server's English sentence in an
+    Arabic app until someone schedules tomorrow's reading.
+
+### 5.1 The two backends, and where they disagree
+
+`AGENT_CONTEXT` §5 is the contract, and the contract is now held by **two**
+servers. They agree on the shape of everything the client depends on, and they
+disagree on three things. Measured on 2026-10-20 against both; the raw
+transcripts are in `docs/BACKEND-VERIFICATION.md`.
+
+| # | Claim | Local `:3000` | Deployed `.vercel.app` |
+| --- | --- | --- | --- |
+| 1 | absent `X-User-Id` | 400 | **400** — same |
+| 2 | empty `X-User-Id` | 401 | **401** — same |
+| 3 | **non-UUID `X-User-Id`** | **200**, echoed back | **500** ← *differs* |
+| 4 | EN `text_clean` | absent | **absent** — same |
+| 5 | AR `text_clean` | present | **present** — same |
+| 6 | `/api/v1` prefix | yes | **yes** — same |
+| 7 | **a date with no scheduled reading** | 200, a fabricated id | **404** ← *differs* |
+| 8 | `?date=YYYY-MM-DD` | 400 | **400** — same |
+| 9 | leaderboard | 3 rows | **3 rows**, and **durable** (real Redis) |
+| 10 | `today_status` | `pending` | **`off_day`** (real Postgres) |
+| 11 | `current_streak` | 4 | **0** (real Postgres, not the fallback seed) |
+
+Rows 3, 7 and 11 are the same cause seen three times: **the deployed backend has
+a database and the local one does not.** The local fallback stores what it is
+given; Postgres enforces the types and holds only the rows that exist.
+
+**What this means for the client, concretely:**
+
+* **Nothing in `lib/` changes shape.** Every response the client's mappers
+  parse has the same keys on both servers. `today_reading_mapper.dart`,
+  `submit_result_mapper.dart`, `streak_summary_mapper.dart` and
+  `leaderboard_mapper.dart` are unchanged by this move, and the golden tests
+  that hold them are unchanged.
+* **The streak the app shows is now 0, not 4.** The fallback seeded
+  `current_streak: 4`; the Neon row says `0`. That is the truth of the
+  database, and a smaller number on the home screen is not a regression.
+* **The leaderboard is now durable.** The deployment has a real Redis, so a
+  quiz submission moves the reader up the board and the board survives a cold
+  start. `USE_STUB_LEADERBOARD` stays available and stays off by default.
 
 ---
 
@@ -634,14 +830,20 @@ discovered in Phase 9.
 A golden captures **whatever the widget currently renders**. Every transcription
 claim in Phase 3 is therefore checked against the *token* (`EvaColors.ember`,
 `kEvaButtonHeight = 52`, `EvaSpacing.sm`) and against the *assertion in the widget's
-doc comment* (`ds.tsx:240`, `SettingsScreen.tsx:39`) — never against `eva/` itself.
+doc comment* (the prototype's `ButtonPrimary` — `borderRadius: 14`, `height: 52` — and
+its `44`×`44` settings back button, **neither of which the redesign carries**: its
+`.cta` is a pill at `border-radius: 999px` with no declared height
+(`redesign.html:381`), and its back control is a bare `.chev` with no size at all
+(`redesign.html:149`)) — never against `eva/` itself.
 So a systematic transcription error present in **both** the widget and its golden is
 invisible to this suite by construction: the golden ratifies the mistake, the token
 assertion confirms the mistake was applied consistently, and the doc comment quoting
 the prototype is prose rather than a test input. Phase 3's review found one instance
-of the adjacent failure — `TextLink`'s chevron inked `ink` where `ds.tsx:283` writes
-`hex.ember` and `EvaButton` inked it `ember`, one prototype glyph in two colours — by
-reading the prototype, not by any test failing.
+of the adjacent failure — `TextLink`'s chevron inked `ink` where the prototype's own
+`ButtonText` writes `color: hex.ember` on its `›` and `EvaButton` inked it `ember`,
+one prototype glyph in two colours — by reading the prototype, not by any test
+failing. **The redesign has no counterpart for that widget**: it draws one chevron,
+`.chev` (`redesign.html:149`), inked `--ink-1`.
 
 `test/golden_pairs_test.dart` closes the *narrower* half of this: a `*_dark.png` /
 `*_light.png` pair that is byte-identical cannot detect a theming regression, which
@@ -656,8 +858,8 @@ prototype-comparison harness — a `ds.tsx` line map plus a test that renders th
 React component and the Flutter widget over the same inputs and compares geometry
 — or records here again why not. Until then, **every transcription claim in this
 repository is a claim a human verified by reading `eva/`, not a claim a test
-enforces.** A reviewer reading a `ds.tsx:NNN` citation should treat it as an
-unverified assertion unless a test names it.
+enforces.** A reviewer reading a `file:line` citation into a design reference should
+treat it as an unverified assertion unless a test names it.
 
 **Phase 5 built the harness, for `LoginPage`, and it found two of its own
 citations wrong on its first run.** `test/features/auth/presentation/pages/login_geometry_test.dart`
@@ -678,10 +880,14 @@ rather than copied into a table.
 
 Two findings, both of which are the decision-8 failure class:
 
-* **Three of this phase's own citations were wrong.** The social button's height
-  and `borderRadius` are on `LoginScreen.tsx:91`, not `:92`, and its `gap` on `:92`,
-  not `:93`. The line map failed on its first run, three times, before the table was
-  corrected. A doc comment quoting `ds.tsx:NNN` is exactly the unverified assertion
+* **Three of this phase's own citations were wrong.** The prototype's social button's
+  height (`50`) and `borderRadius` (`14`) and the row's `gap` (`10`) were each
+  attributed to the wrong line, and the line map failed on its first run, three times,
+  before the table was corrected. **The prototype's line numbering has no counterpart
+  to check it against, so the numbers are what a reader has** — and the redesign draws
+  that row in two rules: the row's `gap: 10px` (`redesign.html:387`) and the pill's
+  `border-radius: 999px` with no declared height (`redesign.html:388`). A doc comment
+  quoting a prototype `file:line` is exactly the unverified assertion
   this decision describes; from this phase forward, on this screen, it is not.
 * **A `symbol`-less line map proves nothing about the widget.** The first version
   checked only that the *prototype* still said `72`. Changing
@@ -878,6 +1084,29 @@ the seed is `kSeedUserId` / `kSeedGroupId` / `kSeedUserRole` in
 `features/auth/data/datasources/auth_local_data_source.dart`. `core_module.dart` is
 the one line in the app that touches both, which is the point — it is the single
 place the two facts have to agree.
+
+**16a. Decision 16's prediction is now OBSERVABLE, and it was HALF RIGHT — so the
+"amended" note is here rather than a rewrite of the decision above.** Decision 16
+said: *"A deployment pointed at a real database keeps the first and loses the
+second"* — the base URL, and the hard-coded `11111111-…`.
+
+**It kept both.** The deployed backend is a real Postgres, and its Neon
+database was seeded by the same `src/db/seeds/001_seed_groups_and_scripture.sql`
+that seeds the local fallback's memory, so `11111111-1111-1111-1111-111111111111`
+is a row in `users` there — the same David Mina, in the same group 3, with the
+same `total_points`. The reason the prediction was wrong is a fact about **how
+the seed was written**: it seeds the same three users whether the target is
+Postgres or the memory fallback, so "a real database" did not mean "a different
+set of users". It would have meant that if the real database had been seeded
+differently — or not seeded at all.
+
+**What the split bought, therefore, is not that the seed is gone; it is that the
+seed is somewhere the base URL is not.** That is the property the decision
+actually wanted, and it survives: `AppConfig` holds transport, the seed lives
+beside `FakeAuthRepository`, and `core_module.dart` is the one place they meet.
+The deployed backend is now the default target (ADR-0023), and the seed still
+works against it — verified live, 2026-10-20: `GET /streak/summary` with
+`X-User-Id: 11111111-…` answers 200 for that user and 500 for a non-UUID one.
 
 **17. `AuthBloc` is hand-registered, and that made `configureNavigation` DEPEND on
 `configureDependencies` for the first time.** Decision 11 predicted the wall exactly:
@@ -1101,9 +1330,13 @@ the language at *launch* for the rest of the run. A private nullable field with 
 be empty.
 
 **25. THE `home` FEATURE REUSES `AuthRepository` TO GET A NAME, AND THEREFORE
-DECLARES ITS OWN `GetReaderSession`.** `HomeScreen.tsx:27` renders `Miriam` and
-`ds.tsx:516` renders `MK`; there is no user endpoint and the profile screen is cut,
-so those two literals are the prototype's only "who is this". `AuthSession` already
+DECLARES ITS OWN `GetReaderSession`.** The prototype's home greeted `Miriam` — the
+redesign greets `peace, Mariam` (`redesign.html:515`, and `redesign.html:993` sets
+it per language) — and the prototype's top bar rendered the monogram `MK` on an
+avatar the redesign does not draw at all: its journey carries a `M` orb
+(`redesign.html:586`) and the name `Mariam Hanna` (`redesign.html:587`). There is no
+user endpoint and the profile screen is cut, so those two literals were the
+prototype's only "who is this". `AuthSession` already
 carries `displayName: 'David Mina'` and `initials: 'DM'`, and `/` reads them through
 the **port** — which is legal precisely because the port lives in `core/domain/`.
 
@@ -1128,9 +1361,12 @@ an unreachable branch can be reached from — and "no test reaches it" is not th
 claim as "nothing reaches it".
 
 **27. THE PROGRESS BEADS COUNT QUESTIONS, AND THE CLAMP IS CURRENTLY
-UNOBSERVABLE — both stated rather than one.** `HomeScreen.tsx:65` is
+UNOBSERVABLE — both stated rather than one.** The prototype's bead row was
 `<ProgressBeads total={5} completed={2} current={2} />`, which describes *passage*
-progress across the four-card library grid §2 decision 1 cut. The live reading
+progress across the four-card library grid §2 decision 1 cut — and **the redesign has
+no counterpart for it**: its dot row is the **quiz's** (`.dots`,
+`redesign.html:328`, drawn at `redesign.html:568`) and counts quiz questions. The
+live reading
 carries **one** reflection question, so the row counts
 `TodayReading.questionCount` / `answeredQuestionCount`, and `current` is
 `firstUnansweredQuestionIndex(answered, total)`.
@@ -1158,14 +1394,17 @@ have had, so the row's absence always has a reason. `home_page_test.dart` assert
 it in the failing direction.
 
 **29. THE DROP CAP IS LATIN-ONLY, AND PHASE 7 INHERITS THE RULE.**
-`HomeScreen.tsx:55-58` splits a literal `I` off `"n the beginning…"` with a 76px
-ember `I`. The Arabic first verse begins `كَانَ`, and enlarging a joined,
-right-to-left Arabic letter to 76px breaks its connection to the word it belongs to
-and puts an accent glyph where ink should be. That is a defect rather than a
-rendering of the design, and it is the same class as defect #2 ("Arabic never uses
-the mono family"), which Phase 7 owns in the sanctuary. So `PassageDropCap` is used
-for the Latin arm only and the Arabic preview is rendered whole — the rule is
-recorded next to the use so Phase 7 does not re-derive it from the prototype.
+The prototype split a literal `I` off `"n the beginning…"` with a 76px ember `I`;
+the redesign does the same thing with a `::first-letter` rule at **56px** in gold
+(`redesign.html:172`) — and applies it **only in the English arm**
+(`redesign.html:1360`: `i===0&&lang==='en'?' drop':''`). The Arabic first verse
+begins `كَانَ`, and enlarging a joined, right-to-left Arabic letter breaks its
+connection to the word it belongs to and puts an accent glyph where ink should be.
+That is a defect rather than a rendering of the design, and it is the same class as
+defect #2 ("Arabic never uses the mono family"), which Phase 7 owns in the
+sanctuary. So `PassageDropCap` is used for the Latin arm only and the Arabic preview
+is rendered whole — the rule is recorded next to the use so Phase 7 does not
+re-derive it from the prototype.
 
 The branch is on `TodayReading.language` and **not** on "does the text look Latin":
 the corpus is the decision (NKJV is Latin, Smith & Van Dyck is Arabic) and the
@@ -1179,8 +1418,24 @@ budget (56, the prototype's own preview length), a boundary (back up to the last
 space in the final fifth) and one character (`…`, U+2026 — the prototype's own glyph,
 and §5's payloads contain real ones inside quoted scripture).
 
+**AMENDED IN TASK 5.6: THE AVATAR THIS DECISION IS ABOUT NO LONGER EXISTS.**
+`AppTopBar` — the widget that carried the avatar, and the only reason this
+decision's "one argument at one call site" had a call site — was **deleted in
+Task 5.2**, when `/` was rebuilt against the redesign: the redesign's home
+(`eva/redesign.html:513-538`) has **no app bar and no avatar**, and the greeting
+block replaced both. The paragraphs below are therefore a record of a decision
+about a widget this client no longer ships, kept because the **rule** they
+established still governs anything drawn at a 44px target — and because
+decision 155's reasoning was written against the same avatar, and 5.6 amends
+that decision with the fact.
+
+**The parameters named below — `streakSemanticLabel`, `avatarSemanticLabel` and
+`avatarUnavailableReason` — do not exist in the tree.** A reader who goes
+looking for them will not find them, and that is the drift this note is for.
+
 **31. THE AVATAR IS 32 PAINTED INSIDE A 44 BOX, AND THAT IS THE ONE DELIBERATE §14
-DIVERGENCE FROM THE PROTOTYPE.** `ds.tsx:517` is `width: 32, height: 32`. The painted
+DIVERGENCE FROM THE PROTOTYPE.** The prototype's avatar button declared `width: 32,
+height: 32`. The painted
 circle is exactly that; the **tap and focus box** around it is 44, because
 `IconActionButton`'s default and `iOSTapTargetGuideline`'s minimum are both 44 and a
 32px target is below what a finger reliably hits. The extra 12 pixels are a
@@ -1189,8 +1444,8 @@ bar's row is 44 tall rather than 32**, because a row is as tall as its tallest
 child, and that one number is the whole divergence.
 
 **The avatar's gradient is NOT the prototype's, and that is a recorded
-substitution.** `ds.tsx:517-521` fills it with `rgba('#14B8A6', .5)` →
-`rgba('#3B5BDB', .5)` and rims it with the same teal. **Neither hue is a token** —
+substitution.** The prototype's avatar filled it with `rgba('#14B8A6', .5)` →
+`rgba('#3B5BDB', .5)` and rimmed it with the same teal. **Neither hue is a token** —
 `03-design-system.md` §5.1 publishes fourteen — and `no_colour_literals_test.dart`
 refuses every colour in `lib/` that does not resolve through `EvaColors`. So the
 badge is the **ink** ramp at two alphas with a `canvas` monogram, which is the
@@ -1212,8 +1467,10 @@ This is **visible product debt** and it is stated as such: `/` ships one permane
 inert control, and the fix is one argument at one call site.
 
 **33. `AppTopBar` HAS NO DEFAULTS AT ALL — AND REQUIREDNESS IS **NOT** THE
-WHOLE OF DEFECT #11.** `ds.tsx:508,525,516` hard-code `Evangelion`, `MK` and `12`.
-Every value is a **required named parameter** — including the wordmark, which is a
+WHOLE OF DEFECT #11.** The prototype's top bar hard-coded `Evangelion`, `MK` and
+`12` — **the redesign draws no app bar and no avatar at all**, so none of the three
+has a counterpart there. Every value is a **required named parameter** — including
+the wordmark, which is a
 product name, because a hard-coded value and a passed-in value are identical in a
 diff and only one of them can be wrong. Three more parameters exist because §14
 requires them and a feature widget cannot invent them: `streakSemanticLabel`,
@@ -1242,11 +1499,16 @@ whose two spellings happened to coincide.
 **34. ONE BLUR SITE ON `/`, NOT TWO. §13 RULE 4'S PER-SCREEN LINE WAS WRONG, AND IT
 WAS WRONG AGAINST ITS OWN INVENTORY.** The rule counts eight prototype sites and its
 per-screen line said "`/`: `.blur` on the today's-reading panel **and the top bar**".
-`ds.tsx:499-530` is `TopBar`: a `display: flex` `div` with a `padding` and a
-`zIndex` and **no `backdropFilter` in its 32 lines**. The prototype deliberately
-leaves the bar see-through so the orbs show behind it.
+The prototype's `TopBar` was a `display: flex` `div` with a `padding` and a
+`zIndex` and **no `backdropFilter` in its 32 lines** — and the redesign's own app bar
+is the same shape (`.appbar` and `.abrow`, `redesign.html:142-143`: a padded flex row
+with no backdrop filter; the redesign's home carries no app bar at all). The prototype
+deliberately leaves the bar see-through so the orbs show behind it.
 
-**One** blur ships, on the panel (`HomeScreen.tsx:39`, `blur(24px)`). `AppTopBar`
+**One** blur ships, on the panel — the client's `24` is the prototype's own
+`blur(24px)` on its hero panel, and **the redesign's home card blurs `12`, not
+`24`** (`.hcard`, `redesign.html:250`), so the two sides differ and the client is on
+the prototype's. `AppTopBar`
 stays transparent. A `BackdropFilter` is a `saveLayer` plus a full read-back of
 everything behind it, per frame, and adding one to a surface the prototype
 deliberately leaves see-through is exactly the "improve the design" this project
@@ -1259,10 +1521,11 @@ had". **All three clauses were wrong**, and the whole of `glass_surface.dart`'s 
 repeated them:
 
 * the radii were misattributed — it named Home's panel as a `20` and the FAB button as
-  a `24`. Measured: the panel is `HomeScreen.tsx:39`'s `blur(24px)` and the FAB button
-  is `ds.tsx:561`'s `blur(20px)`. The two are swapped, and **no `20` site survives at
+  a `24`. Measured: the panel is the prototype's own `blur(24px)` and the FAB button
+  is its `blur(20px)`. The two are swapped, and **no `20` site survives at
   all** (`PassageCard` and `SealFAB` are both cut with the screens that used them);
-* `20` is not the median of its own list. The eight are `8, 12, 12, 16, 16, 20, 20,
+* `20` is not the median of its own list. The prototype had **NINE** blur sites, and
+  they measure `8, 12, 12, 16, 16, 20, 20, 24, 24` —
   24`; sorted, the median is **16**;
 * so "the blur that ships is the blur Home's panel had" was false: the sigma was `20`
   against the panel's `24`.
@@ -1697,10 +1960,14 @@ reading duration is rendered: the live payload's is `null` and §5 records that,
 number would be invented.
 
 **54. THE ARABIC ARM IS ALL AMIRI, AT NINE SITES, AND THE DEFECT WAS UNDER-COUNTED.**
-`01-source-analysis.md` §2 row 2 said two; the source says **nine** — `ReadingArScreen.tsx:35`
-(metadata), `:86` (CTA caption) and `:49,51,56,58,63,68,70` (the seven `<sup>` verse
-markers). The row has been corrected. `ds.tsx:298,341` are the two **English-only** sites
-and stay in Space Mono, which is the point of the split. `reading_glyph_test.dart` parses
+`01-source-analysis.md` §2 row 2 said two; the source says **nine** — in the
+prototype's Arabic reading screen: the metadata row, the CTA caption and the **seven
+`<sup>` verse markers**. The row has been corrected. The two **English-only** sites —
+the prototype's input label and its category-chip label, both `Space Mono` — stay in
+Space Mono, which is the point of the split; **the redesign writes the same split
+itself**, with the verse marker in the mono family (`redesign.html:170`) against the
+Arabic arm's Amiri (`redesign.html:140`), and the metadata row the same way
+(`redesign.html:146` against `redesign.html:148`). `reading_glyph_test.dart` parses
 the five bundled TTFs and asserts every character on the screen is carried by the family
 that renders it — so a future font swap that drops a codepoint fails here rather than
 shipping as tofu.
@@ -1719,7 +1986,9 @@ it lives in `ReadingCubit` for the life of the cubit. `reading_text_scale.dart`'
 in prose that the choice does not survive leaving `/reading`, which is the honest
 alternative to silently implying persistence. Two alternatives were rejected: a
 `shared_preferences` call now (a dependency added in a phase that does not own it), and
-dropping the control (it is in the prototype and `SettingsScreen.tsx:66`).
+dropping the control (it is in the prototype **and** in the redesign — where the
+type-size row is a `16`–`26` px range input (`redesign.html:693`), a **different
+model** from the prototype's `1`–`5` stepper, and the client keeps the prototype's).
 
 **57. NO VERSE-NUMBER FLAG.** The `Ss`/`١٢` toggle exists in the prototype. Nothing in the
 live payload or the six screens needs it, and it would be a state flag with no consumer.
@@ -1755,8 +2024,11 @@ supplies the direction and there is no `Directionality` anywhere under `lib/`.
 
 **62. THE CTA IS A BARE `Container` INSIDE A `Stack`, NOT GLASS, AND THE `Stack` PUTS IT
 ABOVE THE `Scaffold`.** `04-widget-inventory.md` line 54 already says the prototype's CTA is
-not glass; `ReadingEnScreen.tsx:88-92` draws `rgba(15,17,26,0.96)` at `4px 24px 32px` blur
-`20px` over the scrolling page, which is a scrim, not a `GlassSurface`. A `GlassSurface`
+not glass: the prototype's sticky CTA was a plain
+`linear-gradient(to bottom, transparent, rgba('#05081A', 0.95) 40%)` over the scrolling
+page with **no backdrop filter at all** — a scrim, not a `GlassSurface`. (The prototype
+carried no `4px 24px 32px` blur behind that CTA; the gradient was the whole of it, and
+it is the value `neural_scaffold.dart`'s `bottomFade` cites.) A `GlassSurface`
 there would be a second backdrop on screen and `reading_geometry_test.dart` measures the
 padding and the radius against the prototype. The `Stack` ordering is asserted by
 `reading_geometry_test.dart`: the CTA is a sibling **after** `Scaffold` and the bottom fade,
@@ -1940,8 +2212,10 @@ Phase-7 note both said the gate asserts "**every character on the screen**". It 
 the difference was **thirty tofu boxes**.
 
 The prototype's nine Arabic sites were the **floor, not the ceiling**. Its four top controls
-are bare `<button>`s with an inline `<svg>` and **no label at all**
-(`ReadingEnScreen.tsx:14-16`, `ReadingArScreen.tsx:21-29`), so §14's requirement for an
+were bare `<button>`s with an inline `<svg>` and **no label at all** — the reader's back
+button and its `Aa` and bookmark controls, on both arms — and **the redesign still leaves
+two of them glyph-only** (the reader app bar's `‹` and `✦`, `redesign.html:542` and
+`redesign.html:544`), so §14's requirement for an
 accessible name forced three Arabic strings into this client that the prototype never
 wrote — and they render through `IconActionButton`'s `Tooltip`, whose
 `Tooltip(message: …)` carried **no `textStyle`**, so Flutter resolved `null` to
@@ -2293,6 +2567,17 @@ shape as the thing it would override is not a fix.
 
 ### Recorded decisions — Phase 8 review
 
+> **AMENDED BY PHASE 6 OF THE LUMEN REDESIGN — the decision HOLDS, the mechanism
+> died with the route.** The result is a **modal** now
+> (`eva/redesign.html:718-727`), `AppRoutes.result` no longer exists, and
+> `features/result/` has moved into `features/quiz/`. So `ResultPage` is
+> `ResultSheet`, the required constructor parameter is unchanged, and the
+> "`/result` is not deep-linkable" cost is now "the result is **not a route**".
+> The reasoning below — the response has to survive the reader leaving `/quiz`,
+> and Gate 2 forbids the two directions of the import — is **exactly** why the
+> result lives in `features/quiz/` now, and it is why it is presented by the
+> quiz rather than fetched. What changed is the delivery, not the constraint.
+
 **81. `/result` TAKES ITS SUBMIT RESPONSE AS A **REQUIRED CONSTRUCTOR PARAMETER**, AND
 THE PRICE IS THAT THE ROUTE IS **NOT DEEP-LINKABLE**.
 
@@ -2402,8 +2687,11 @@ something that is not true.
 
 It is a **disabled `EvaButton` whose visible label is still the prototype's** and whose
 *accessible* name carries the reason as a suffix — the same shape as `LoginPage`'s disabled
-field, and decision 18's rule applied twice. The split is deliberate: the label is transcribed
-(`QuizScreen.tsx:127`) and the reason is written, and the reader who cannot see the button is the
+field, and decision 18's rule applied twice. The split is deliberate: the label is
+transcribed — the prototype's own `Check answer`, the unchecked arm of its
+`{checked ? 'Next question' : 'Check answer'}` switch, which the redesign has no
+label for at all (its grader is one-tap, `redesign.html:1423`) — and the reason is
+written, and the reader who cannot see the button is the
 one who needs the reason.
 
 **What this cost, and it is worth stating because the test found it rather than the code.** The
@@ -2514,7 +2802,11 @@ the date lives in exactly one place and a fixture can only vary in the one thing
 
 **92. `/result` HAS **TWO** STAT TILES, NOT THREE, AND THE HEADLINE IS THE SCORE.**
 
-`ResultScreen.tsx:69-73` is a three-tile row, and the plan transcribes three. The first draft
+The prototype's result screen had a three-tile row (`14 Read` / `9 Reflected` /
+`5/5 Best`) and the plan transcribes three. **The redesign draws no tiles at all** —
+its result card is a ring (`.bigring`, `redesign.html:447`) and a recap dot row
+(`redesign.html:453`) — so the two tiles this screen ships are the client's own count
+and not a transcription. The first draft
 built three, and the third duplicated `currentTotalPoints` — which is already the headline, in
 Arabic-Indic digits, one line above. Two tiles is the honest count: *this answer* and *your
 longest run*. There is no `/N` anywhere either, because the submit response carries no total
@@ -2714,7 +3006,7 @@ planted in a `core/domain` part makes Gate 1 exit 1).
 
 Shipped on `refactor/gen-l10n`. Five `*Strings` tables deleted; `lib/l10n/app_en.arb`
 
-* `app_ar.arb` (72 keys) and the three generated `app_localizations*.dart` files
+* `app_ar.arb` (72 keys **then** — the pair now holds **182**) and the three generated `app_localizations*.dart` files
 replace them. No new dependency — `flutter_localizations` and `intl` were already
 present — and `pubspec.yaml` changed by exactly one line, `generate: true`.
 
@@ -2760,7 +3052,9 @@ AND NAMED.** Genuinely plural-dependent: the **question count**
 with the reason each: **streak days** (`resultDay`, and `homeStreakLabel`) — a *label
 form*, `Day 12` / `اليوم ١٢`, correct for every count in both arms; a plural would
 render `Days 12` in English, altering a transcribed prototype string
-(`ResultScreen.tsx:65`) to fix nothing. **verse counts** (`readingVerse`) — the marker
+(`Day 12 — your longest yet` — and **the redesign has no counterpart**: its streak
+chip shows the number `12` and the label `days`, `redesign.html:516` and
+`redesign.html:248`) to fix nothing. **verse counts** (`readingVerse`) — the marker
 names an index, it does not count a set; a plural there would select an `other` branch
 identical to its `one` branch, a test that cannot fail. **quiz progress**
 (`questionProgress`) — no noun agrees with either number; `of` / `من` is invariant.
@@ -2828,16 +3122,19 @@ written where none did, and the alternatives rejected. `gen_l10n` discards
 `@key` descriptions after using them for tooling, so the descriptions are not
 documentation — they are the record, and ARB is the only place it can live. Two gates
 hold it: every key needs a description over 40 characters, and 17 keys are pinned to the
-exact `file:line` they must still name. Proven by mutation: removing `HomeScreen.tsx:30`
-from one description fails 1 test by name.
+exact `file:line` they must still name. Proven by mutation: removing one description's
+citation — the prototype's streak line, `Your streak is glowing. Keep it alive.` —
+fails 1 test by name.
 
 **111. §2.1's COUNTS WERE WRONG, AND THE CORRECTION IS RECORDED RATHER THAN QUIETLY
 REUSED.** There were **five** tables, not six — `LoginStrings`, `HomeStrings`,
 `QuizStrings`, `ReadingStrings`, `ResultStrings`; the sixth feature, `/settings`, has
 never had a table. They carried **73** string fields, of which **67** were distinct
 bare names before namespacing (the three collisions account for the other 6), and they
-are **72** ARB keys after `questionSingular`/`questionPlural` merge into one plural and
-`resultTotalCaption` becomes one. §2.1's "69 distinct string fields across the six
+are **72** ARB keys — **at the time** — after `questionSingular`/`questionPlural` merge into one plural and
+`resultTotalCaption` becomes one. **The pair holds 182 today**, and the count is a
+**gate**: `test/l10n/app_localizations_test.dart` asserts it exactly, so a key cannot
+be dropped without the number moving. §2.1's "69 distinct string fields across the six
 tables" matches none of those three numbers.
 
 ### Recorded decisions — Phase 10 review
@@ -2934,8 +3231,9 @@ why.
 Three further reasons, all recorded in `_SettingsFailureNotice`'s doc:
 
 * `ErrorView` **fills** its box (`Center` → `SingleChildScrollView`) and `/settings`' root
-  already scrolls (`SettingsScreen.tsx:36`'s `overflowY: 'auto'`), so dropping it above
-  three groups either nests two scroll views or eats the form.
+  already scrolls — the prototype's settings root carried `overflowY: 'auto'`, and the
+  redesign's own scroll container is `.scroll` (`redesign.html:157`) — so dropping it
+  above three groups either nests two scroll views or eats the form.
 * `ErrorView.message` is required and its contract is `ApiErrorMapper`'s — true of `/`,
   `/reading` and `/quiz`. `/settings` is the first **non-network** failure surface, and
   `SettingsRepositoryImpl._unreachable` builds
@@ -3086,7 +3384,32 @@ tool/verify_purity.sh                                      # architecture gates
 dart fix --dry-run                                         # Nothing to fix!
 flutter test --coverage                                    # must not drop
 tool/verify_linux_build.sh                                 # the app REALLY builds
+python3 tool/gates/citation_check.py                       # every citation resolves
+python3 tool/gates/orphan_widget_check.py                  # every widget is placed
 ```
+
+**THE TWO `python3` GATES BELONG IN THIS LIST, AND THEY WERE MISSING.** They are
+gate 4 in `CONTRIBUTING.md`'s table, and §7 is *"the commands that must pass
+before you report work done"* — so a list that omits two of the gates is a list
+a sub-agent can satisfy while breaking the tree. What they check:
+
+* **`citation_check.py`** — every `redesign.html:NNN` claim in the
+  source resolves to a **real line of the design reference**. It checks **existence
+  and range only** — *not* that the line still says what the comment claims — so a
+  citation that points at the right line for the wrong reason is green, and
+  the per-widget re-pointing is on the writer.
+* **`orphan_widget_check.py`** — **a widget anywhere under `lib/` is built,
+  tested, and no screen's tree contains it.** The inventory is **all of
+  `lib/`** — *not* the `*/widgets/` directories, which is what let three
+  widgets sit on no screen at all — and the roots are the **registered pages
+  PLUS THE APP ROOT** (the widget that installs `MaterialApp.router`, derived
+  by content the way the router is derived). The **router is derived** from
+  auto_route's own `@AutoRouterConfig()` marker rather than named by path, and
+  **zero matches or more than one is FATAL (exit 2)** — because "this page is
+  not registered" and "the router moved" must not be the same answer. **A bogus
+  `@RoutePage()` is a FAILURE (exit 1), not a diagnostic**: the annotation
+  claims "this is a screen the app can navigate to", and if it cannot, either
+  the annotation is decoration or the registration was forgotten.
 
 **`flutter build linux --release` WAS A GATE THAT COULD NOT FAIL, AND WAS REPLACED.**
 See recorded decision 142. `tool/verify_linux_build.sh` runs `flutter doctor`, clears
@@ -3379,10 +3702,15 @@ which nothing in this app uses — the price of the package, not a request for i
 **134. "ALL CURVES ARE EASE-OUT" WAS WRONG ABOUT THE PROTOTYPE, AND THE SPRING PATH I FIRST PROPOSED DOES NOT WORK.**
 
 §5.3's *"All curves are ease-out. No bounce, no spring"* was implemented literally and is
-now **partly superseded**. "No bounce, no spring" is **still true** — `grep -ri spring
-eva/src` returns nothing. What was wrong is the implication that every curve is a plain
-`easeOut`: the prototype's own `QuizOption` (`ds.tsx:438`), the most-tapped element in the
-app, uses `all 250ms cubic-bezier(0.16,1,0.3,1)`, which is `Curves.easeOutExpo`.
+now **partly superseded**. "No bounce, no spring" was **true of the superseded
+prototype** — and **it is the CLIENT'S OWN rule now**: the tokens this app ships
+carry no spring and no bounce, and `EvaMotion.achievementSpring` is a
+`SpringDescription` for achievement moments only, which is a different thing from a
+spring *curve*. What was wrong is the implication that every curve is a plain
+`easeOut`: the prototype's own `QuizOption`, the most-tapped element in the
+app, used `all 250ms cubic-bezier(0.16,1,0.3,1)`, which is `Curves.easeOutExpo` —
+and **the redesign keeps the same curve as a token**, `--e-light:
+cubic-bezier(.16,1,.3,1)` (`redesign.html:18`).
 
 *Rejected: adopting a spring wholesale.* A spring on **every** tap says nothing; a spring
 on *your streak went up* says the thing happened. One curve cannot distinguish those, so
@@ -3795,9 +4123,10 @@ belong to the user.
 
 An external craft floor asks that elevation be declared once, calling a 1px border under
 a wide soft shadow a "ghost card". `GlassSurface` does both, and that is not the defect
-the phrase describes — `ds.tsx:380-387` writes the rim (`1px solid rgba(…, 0.08)`) **and**
-the shadow (`0 4px 24px rgba(0,0,0,0.35)`) **and** `backdropFilter: blur(20px)` on the
-same element. In a glass idiom the rim is what makes the surface legible against a busy
+the phrase describes — the prototype's passage card wrote the rim (`1px solid rgba(…,
+0.08)`) **and** the shadow (`0 4px 24px rgba(0,0,0,0.35)`) **and** `backdropFilter:
+blur(20px)` on the same element. In a glass idiom the rim is what makes the surface
+legible against a busy
 background and the shadow is what lifts it off the canvas; they are not two competing
 elevations. A committed world overrides a category default, so this stays.
 
@@ -4005,13 +4334,45 @@ accent run — the chip label, the segment label, and a 13×12 chevron.
 asserting that no sub-AA pair had gone unrecorded. The hand-read found the first defect;
 the mechanical check found the next three.
 
-**155. `SealFab` COMES BACK TO `/` WITH TWO ITEMS, AND FOUR GATES ARGUED ABOUT IT.**
+**155. `SealFab` COMES BACK TO `/` — TWO ITEMS, THEN THREE, AND FOUR GATES ARGUED
+ABOUT IT.**
 
-`ds.tsx:533-573` defines a 56×56 glass circle carrying the display-serif `E`, outlined in
-ember, expanding into pill destinations. `ds.tsx:541` places it `bottom: 28, right: 20`, on
-`HomeScreen.tsx:100` and **nowhere else**. It was cut, and the reason was sound: its menu
+The prototype's `SealFAB` defined a 56×56 glass circle carrying the display-serif `E`,
+outlined in ember, expanding into pill destinations, and placed it `bottom: 28,
+right: 20` on the home screen and **nowhere else**. It was cut, and the reason was sound: its menu
 was Profile, Settings and Language, and by then Profile had no endpoint, Settings was
 already the avatar's job on `/`, and Language was already a row inside `/settings`.
+
+**AMENDED IN TASK 5.6: THE DIAL HAS THREE ITEMS, AND THIS DECISION NAMED THE WAY.**
+This decision names two ways to get a third item back — further down: "promote
+`language_sheet.dart` into the shared kernel … or give `/` another live route" — and
+says neither is taken, so **the second one was taken**. Task 5.6 gives `/` another live
+route: `/journey`, the profile ADR-0001 cut and ADR-0022 restored. The redesign makes
+that screen a **dock tab** (`eva/redesign.html:707`), and the dock is Phase 6's, so the
+dial is the interim holder of the destinations Home cannot otherwise reach — which is
+what the dial already was, and it already held the **board**, the prototype's other
+dock tab (`:706`).
+
+**The label is "Journey", not "Profile".** The redesign renamed the screen
+(`eva/redesign.html:933`), so the dial offers the journey and the "Profile stays
+absent" assertion in `seal_fab_test.dart` still holds: the *name* the cut screen had
+is still absent, and the screen itself is here under the name the redesign gives it.
+The assertion was **updated, not deleted**, and it now also asserts that the journey
+item is present and navigates.
+
+**LANGUAGE IS STILL ABSENT, and the first of the two ways was not taken.**
+`showLanguageSheet` is still in `features/settings/`, and there is still deliberately
+no `sealFabLanguage` key — a getter with no call site is a string in the bilingual
+surface no reader can reach.
+
+**AND THE PREMISE THIS DECISION WAS WRITTEN ON HAS ROTTED, WHICH IS WHY THE AMENDMENT
+IS HERE AND NOT A QUIET EDIT.** The paragraph above says "Settings was already the
+avatar's job on `/`" — and the avatar **no longer exists**: Phase 5.2 rebuilt `/`
+against the redesign, and the redesign's `/` (`eva/redesign.html:513-538`) has **no
+app bar and no avatar** at all. The `AppTopBar` this decision's reasoning was written
+against is gone from `lib/`, and the dial is now the only way Home reaches Settings
+and the board. A decision that names a screen's chrome has to be re-read when that
+screen's chrome is rebuilt, and this one had not been.
 
 **TWO ITEMS, NOT THREE, AND GATE 2 IS WHY.** The third destination would be Language, and
 `showLanguageSheet` lives in `features/settings/` — so the import was written, and
@@ -4030,7 +4391,8 @@ another live route. Both are the user's.
 SAFE.** The content is inside a `SingleChildScrollView` on five of six screens, so a
 caller placing a floating control in its own column produces one that **scrolls away** —
 which is not a floating control. The `Stack` this widget already owns is the prototype's
-`position: absolute; inset: 0` container (`ds.tsx:162`), so the overlay is the shape the
+`position: absolute; inset: 0` container — and the redesign's own canvas layer has
+exactly that shape (`redesign.html:46`) — so the overlay is the shape the
 prototype had rather than a mechanism invented for Flutter. It sits **after** the content
 and **before** `bottomFade`'s scrim, so a scrolling screen's CTA gradient still covers a
 bottom-right overlay. `null` on the five screens that have none.
@@ -4045,7 +4407,7 @@ translucent fill, the prototype's hairline rim, the ember bloom — and costs no
 **Raising the budget to three was available and not taken:** a floating affordance is a
 poor reason to spend it on.
 
-**THE PROTOTYPE'S 40ms STAGGER IS NOT REPRODUCED.** `ds.tsx:548` writes
+**THE PROTOTYPE'S 40ms STAGGER IS NOT REPRODUCED.** The prototype's dial wrote
 `screen-in 200ms ease-out ${i * 40}ms both`. Reproducing it needs a **delay**, and
 `EvaAnimate` has none by design — its doc says timings are the enum's job and "there is no
 `duration` or `curve` argument anywhere below, so a literal cannot reach an effect even by
@@ -4097,7 +4459,7 @@ feature that added a field.
 the three largest and kept on the three smallest:
 
 | state | fields | `copyWith` | alternative in use |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `HomeState` | **13** | disabled `home_bloc.dart:418` | 6 named `with*` writers, each restating all 13 |
 | `AuthState` | **10** | disabled `auth_bloc.dart:239` | 2 writers + a **hand-rolled** `copyWith` `auth_bloc.dart:366` |
 | `QuizState` | **5** | disabled `quiz_bloc.dart:213` | inline full constructors, 11 sites |
@@ -4132,3 +4494,1051 @@ grows should be re-examined whenever the thing grows. The cost here was accepted
 `LeaderboardState`'s dead one, and dropping `AuthState`'s hand-rolled one are each
 defensible, and each is a refactor needing its own decision and tests — not a drift fix
 applied silently to a pattern 2541 tests currently agree on. See `docs/DRIFT.md` §6.
+
+---
+
+### Recorded decisions — the Lumen redesign, Phase 7 (the ritual)
+
+Shipped on `feat/navigation-dock`. **3691 tests, 98.83% coverage.** The phase's full
+decision log lives in `docs/superpowers/plans/2026-10-13-lumen-redesign.md`'s Phase 7 —
+that plan is where the Lumen phases record theirs, and this file carries only the
+**invariants** a sub-agent must not violate. Read the plan section before touching the
+ritual, the ambient or the witness sky.
+
+**157. THE RITUAL'S ARITHMETIC IS PURE DART, AND THE FIVE FILES THAT HOLD IT ARE
+NAMED.**
+
+AGENT_CONTEXT §6 splits a decoration's **arithmetic** (domain) from its **clock**
+(widget). Phase 7 is the first phase to have five decorations at once, and the split is
+load-bearing rather than tidy — a widget that computed a countdown inline would be
+untested logic wearing a `build` method, which is exactly what §6 names.
+
+| behaviour | the arithmetic | the clock |
+| --- | --- | --- |
+| the selah countdown | `core/domain/entities/selah_countdown.dart` | the card's own `Timer` — `features/home/presentation/widgets/selah_card.dart:191`, **cancelled on dispose** |
+| the vespers auto-dim | `core/domain/entities/vespers.dart` | the **injected** wall clock — see 158 |
+| the breath guide | `features/reading/domain/breath_guide.dart` | the line's own controller |
+| the haptics | `core/domain/entities/ritual_haptic.dart` | `core/design_system/effects/ritual_haptics.dart` — the only file that calls the platform |
+| the shared breath triangle | `core/common/cycle_phase.dart` | the two callers' own controllers |
+
+**The triangle is ONE number, and the curve is not in it.** The selah's ring
+(`eva/redesign.html:269-270`) and the breath guide (`:174-175`) declare the same keyframes
+at 0%, 50% and 100%, so they breathe on the same shape — `core/common/cycle_phase.dart`
+owns the arithmetic, because two spellings of one number is what this repository refuses.
+The **curve** stays with the widgets: Flutter's `Curves.easeInOut` **is** CSS's
+`ease-in-out` (`Cubic(0.42, 0.0, 0.58, 1.0)`), so applying it is a presentation concern
+and the file is Flutter-free by construction.
+
+**The timer is the card's, and a leaked timer is a hung suite.** This repository has one
+of those recorded. A `Timer` in a `StatefulWidget` is cancelled in `dispose`, always.
+
+**158. THE AMBIENT READS AN **INJECTABLE** CLOCK, AND A RULE THAT READS THE WALL CLOCK
+IS A RULE WHOSE OUTPUT DEPENDS ON WHEN IT WAS ASKED.**
+
+The vespers auto-dim made the ambient's **target** a function of the wall clock, and the
+**sixteen background goldens** (eight screens × two themes) would have **passed at 09:00
+and failed at 22:00**. Sixteen goldens whose result depends on the hour the suite ran in
+are sixteen goldens that cannot be compared across two commits, which is the only reason
+a golden exists.
+
+So `NeuralMotionScope` takes a `now`
+(`core/design_system/effects/neural_motion.dart:314`, `:376`), `LumenScene` takes one too
+(`core/design_system/effects/lumen_scene.dart:163`, `:195`), and the harnesses pin it —
+`test/support/design_system_harness.dart:72` and `:346`,
+`test/support/home_harness.dart:648`, both at `DateTime(2026, 10, 3, 9, 30)`. The two
+vespers tests that need the night ask for it explicitly
+(`test/core/design_system/effects/lumen_scene_test.dart:143`, `:183`).
+
+**The rule for the next reader: a golden's subject must not be a function of the hour.**
+The same discipline killed the focus dim's unwired 4-second literal in favour of the
+reader's own `UserSettings.focusDelaySec`. If a new feature reads the wall clock, it must
+read it through an injected seam, and the harness must pin it.
+
+**159. THE HAPTICS' **RHYTHM** IS LOST, AND THE **PEAK** DECIDES.**
+
+The prototype's `haptic(p)` is `navigator.vibrate(p)` (`eva/redesign.html:914`) — a
+duration, or a list of durations. Flutter's `HapticFeedback` has **no pattern API**: four
+*named* impulses and a `vibrate()` that asks the platform for its *default* vibration. So
+a duration must become a name, and the rule is **magnitude** — 10–12 ms is a click,
+15–25 ms a bump, 30 ms a firm bump, 40 ms and above a buzz. The prototype's two rhythms
+(`[30,40,30]`, `[40,60,40]`) both peak above 30 ms and both become **one heavy impact**.
+
+**The strength survives; the rhythm does not**, because §8.4 forbids the dependency that
+would carry it. **A per-call-site table is forbidden**: it would be a second table of the
+same thirteen moments, and the two would drift. `RitualHaptic` is the vocabulary and
+`hapticImpactFor` is the single mapping — a new haptic is an **enum member**, never a
+literal at a call site.
+
+**160. THE ORPHAN GATE'S INVENTORY IS **ALL OF `lib/`**, AND THE REASON IS A GATE THAT
+COULD NOT SEE A THIRD OF THE DESIGN SYSTEM.**
+
+`tool/gates/orphan_widget_check.py` built its inventory from the files under
+`*/widgets/` only:
+
+```python
+if "/widgets/" not in p.as_posix():
+    continue
+```
+
+so a widget under `core/design_system/effects/`, `.../motion/` or `.../tokens/`
+was **not in the set the gate reasoned about at all** — not reported and passed over,
+but *invisible*. Three widgets were built, exported, fully tested and placed on
+**nothing**: `GoldFlecks`, `EvaAnimate` and `EvaTypeScale`. Decision 144's exact
+shape, with every §7 gate green throughout.
+
+**A gate that quietly skips a class of declarations is the same defect as one that
+cannot fail** — `docs/DRIFT.md` §7 records `EvaChip`, and §7's fourth bullet is the
+same shape again. The inventory is now **all of `lib/`** (generated files still
+excluded), and the gate's notion of "placed" had to grow a meaning for the classes
+that come with it: the **pages** are roots and therefore placed by definition, and
+the non-widget helper classes are excluded by the `DECL` pattern, which only matches
+`StatelessWidget` and `StatefulWidget`.
+
+**The rule for the next reader: a gate's inventory is a CLAIM about where the
+subject can live, and it must be checked against the tree.** The design system's
+three directories — `effects/`, `motion/` and `tokens/` — are all outside
+`*/widgets/`, and the gate's own doc never said so.
+
+**161. THE GOLD FLECKS CAME BACK, AND THE REASON IS THE **ORIGINAL PLAN'S VERIFY
+LINE** — NOT A PREFERENCE FOR AN ORNAMENT.**
+
+The redesign's `.opt` paints border, fill and badge and nothing else
+(`eva/redesign.html:337-341`), and the client's suite used to assert the flecks'
+**absence**: *"the flecks died with the prototype that drew them, and the sweep above
+is what keeps them from coming back."* That was a **drift and not a decision**:
+
+* **`docs/plans/08-build-phases.md:112`** — the original build plan's Phase 8 verify
+  line reads *"a widget test that `QuizOptionCard` shows `correct` + `GoldFlecks`
+  after checking"*. The flecks were **required**, and the Lumen redesign dropped them
+  without recording that it was dropping them.
+* the brief's own rule — "the ONLY sacred cues are: gold flecks (tiny, sparse,
+  decorative)" (`eva/brief.txt:51`).
+
+They are now on the quiz's correct option, as a `Positioned.fill` overlay inside a
+`Stack(clipBehavior: Clip.none, fit: StackFit.passthrough)` — `Clip.none` because two
+of the four sit **outside** the card's left edge, and `StackFit.passthrough` because
+the card's own layout must not change. **The offsets are derived**: the prototype's
+right-hand pair (`356`, `362`) are screen pixels on a 390px frame, so they are
+**6 and 12 pixels past the card's right edge** and the client's pair is
+`cardWidth + 6` / `cardWidth + 12`. The left-hand pair (`-10`, `-15`) is already
+card-relative and does not move.
+
+**The test was rewritten, not deleted.** A reversal that leaves no trace is a
+reversal nobody can audit.
+
+**162. THE TYPE SCALE IS INSTALLED BY THE **WIDGET**, AND THE CLAMP IS DEFENCE IN
+DEPTH — NOT A NEW RULE.**
+
+`MaterialApp.router.builder` used to spell the install out by hand as a `MediaQuery`
+with a `copyWith(textScaler: evaScalerFor(settings.fontStep))`. That was the **third**
+spelling of the same rule — `/reading`'s §14 overflow suite and `/settings`'s
+stepper were the other two — and "a bare `MediaQuery` spelled three times is three
+rules" is `barrel.dart`'s own argument for one import surface. It is now
+`EvaTypeScale(step: settings.fontStep, child: …)`, **at the site its own doc always
+named**.
+
+**The widget clamps and the hand-written install did not**, and the clamp changes
+**nothing a reader can reach**: `clampFontStep` is the identity on every step in
+`kFontStepMin`…`kFontStepMax` (1…5), and `SettingsCubit` is the authoritative
+boundary — it clamps on `load` and on every write. The two agree, so the rendered
+scale is byte-identical for every persistable step, and the only input the clamp
+changes is the one neither the stepper nor the cubit can produce.
+
+**163. THE TOAST IS **ONE** WIDGET IN THE DESIGN SYSTEM, AND THE **PAGE** OWNS THE
+CLOCK.**
+
+The prototype's `.toast` is **one** CSS rule (`eva/redesign.html:466-468`), and
+this client had **three** implementations of it: a feature-local copy in
+`features/leaderboard/`, a feature-local copy in `features/settings/`, and the
+amen, which had no toast at all. AGENT_CONTEXT §3's rule that **no feature may
+import another feature** is what made the shared copy the only possible home
+rather than a preference — and the shared copy is
+`core/design_system/widgets/eva_toast.dart`.
+
+**The PAGE owns the clock, not the widget.** The prototype's `toast(m)` (`:1393`)
+shows the message for 1800 ms and then removes it, and that is a `setTimeout` at
+the **screen root**: the screen knows when the event happened and when the
+screen is disposed, and a widget that owned its own timer would have to be
+told to stop. **The page raises it, times it, and takes it away; the widget
+draws.**
+
+**And the label is announced ONCE.** A `Semantics(label: message)` over a
+`Text(message)` announces the message **twice**. The shared toast's own test
+*pinned the doubling* and said it was not fixed there, because the two
+implementations it replaced had that announcement as their behaviour — a
+constraint that **expired** when those implementations became this widget. The
+fix is `excludeSemantics: true`, and the **appearance is untouched** because
+semantics are not painted.
+
+**164. THE QUIZ'S ANSWER HAPTICS FIRE ON THE **EDGE**, AND `null` MEANS "NO
+VERDICT".**
+
+`eva/redesign.html:1428`'s `haptic(30)` and `:1429`'s `haptic([40,60,40])` are
+the prototype's firm bump and buzz. The mapping is a **pure domain function**
+(`features/quiz/domain/answer_haptic.dart`) because "domain logic must not be
+buried inside a widget" (AGENT_CONTEXT §6), and it returns `null` for an
+answer that is not graded.
+
+**The haptic fires on the EDGE — ungraded → graded — and not from `build`.** A
+`build`-time call fires per rebuild, and **a rebuild is not a check**. The
+prototype grades on the tap (`:1423`'s `pick`); this client grades on a *second*
+press, because the grade is a `POST`, so the event is "the verdict arrived" and
+only a listener can see that edge.
+
+**`null` is the "say nothing" answer**: a chosen-but-unchecked answer and a
+failed submit both land there, and a haptic there would announce a verdict the
+server never sent (AGENT_CONTEXT §5's traps).
+
+**165. THE SHADER CLOCK IS **HELD AT ZERO** UNDER REDUCED MOTION — NOT AT
+"WHEREVER IT HAD REACHED".**
+
+`core/design_system/effects/lumen_clock.dart` holds `u_time` at **zero** when
+the reader has asked for reduced motion, and
+`core/design_system/effects/neural_motion.dart` drives it. The prototype's
+answer is different and is a **divergence, not a port**: `eva/redesign.html:888`
+**scales** the accumulator (`timeAcc += dt*(reduceMotion?0.15:1)`), so its
+aurora keeps drifting, slowly.
+
+**Why zero and not the value it had.** A freeze at the value it had is a
+function of **how long the app had been running** and of **when the reader
+toggled the setting** — so two readers with the same settings would see two
+different auroras, and a reduced-motion golden would be a fact about the
+session that captured it. **At zero it is a function of the setting alone.**
+That is the same discipline the vespers' injectable hour came from, one level
+up.
+
+**The hold is a REPORTING rule, not a destruction of history.** The accumulator
+keeps the elapsed time, so turning reduced motion **off** restores the aurora
+to the phase it had reached. The visible cost is stated rather than smoothed
+over: the shader's phase snaps back in one frame. **The other three clocks
+(float, hue, aurora) are untouched and still stop wherever they stood.**
+
+**166. THE OS'S OWN REDUCE-MOTION SWITCH IS HONOURED **MID-SESSION**, AND THE
+COMPOSITION ROOT IS THE OBSERVER.**
+
+`lib/app/app.dart` observes `didChangeAccessibilityFeatures` and rebuilds, so
+the **combined** answer — the platform's signal *and* the reader's stored
+preference — is recomputed and handed to `NeuralMotionScope`, whose
+`didUpdateWidget` already had the mechanism to stop or restart the clocks.
+
+**It was not honoured before, and the reason is a dead branch.**
+`NeuralMotionScope.didChangeAccessibilityFeatures` acts only
+`if (widget.animationsEnabled == null)`, and `app.dart` **always** passes an
+explicit value. So the scope's observer was dead code, and a reader who turned
+the OS's switch on while the app was open got it for the per-widget
+`MediaQuery.disableAnimationsOf` checks but **not** for the four shared clocks.
+
+**And the file argued with itself about it**: the class doc said the signal was
+"honoured again if the reader toggles it mid-session" and the helper's own doc,
+three paragraphs below, said the opposite. **Both were in the same file.** A
+file that documents the same mechanism twice is a file with two claims, and only
+one of them is checked.
+
+**167. THE PROTOTYPE'S I18N TABLE IS **MEASURED**, AND A ROW THE CLIENT DOES NOT
+DRAW GETS **NO KEY**.**
+
+`eva/redesign.html:924-977` holds **128 rows**. Measured against the ARB pair
+**by English value** — parsing the prototype's own `I18N` literal rather than
+quoting it — **103** are carried verbatim, **13** are carried under another
+name or as a live composition, and **12** are excluded with a reason each.
+**Zero keys were added**, and that is the correct outcome: a row the client does
+not draw gets **no key**, because a key nobody reads is a key a translator will
+translate for a screen that does not exist.
+
+**And the measurement is a GATE.** `test/l10n/app_localizations_test.dart` holds
+a map of the prototype's 128 rows to their fate, and asserts that the map is
+**exactly** the tail, that no row is missing, that no entry is stale, and that
+the verbatim count is 103. **A row cannot be silently dropped from the
+prototype's table.**
+
+**168. THE OLD DESIGN'S ORBS ARE RETIRED, THE FALLBACK IS THE **FLAT CANVAS**, AND
+`NeuralVariant` AND `NeuralTier` ARE GONE WITH THEM.**
+
+`NeuralBackground` was the redesign's **fallback** — the plan's Task 1.5 Step 3
+kept the legacy painter because it was *"the thing that was already there"* —
+and what was already there was the **old design's per-screen orb groups**, which
+this redesign replaced with **one canvas for every screen**
+(`eva/redesign.html:46`). The prototype's own answer for "no aurora" is the
+canvas fill: the screen root is `background: T.canvas` with a transparent
+background layer above it — and the redesign's own canvas layer is exactly that
+shape, `position: absolute; inset: 0` over the screen root (`redesign.html:46`).
+
+**So the fallback is now a `ColoredBox(color: colors.canvas)`**, and the rules a
+reader needs:
+
+* **`NeuralScaffold` takes no `variant:`, and `LumenBackground` takes none
+  either.** `NeuralVariant`'s only job was to select an orb group, and there
+  are no orb groups. Eight pages stopped passing one.
+* **`NeuralTier` and `NeuralTiers` are gone.** The tier counted **orb layers**;
+  `mid` and `high` meant the same thing to the shader, so the three tiers
+  collapse into the **`LumenShaderTier`** that already existed
+  (`core/design_system/effects/lumen_tier.dart`): `off` / `noShafts` / `full`.
+  `NeuralTier.low` became `LumenShaderTier.off`; `mid` and `high` both became
+  `full`, because the shader's decision never read the difference and the
+  **pixel budget** still gates the shafts.
+* **The bundle has TWO clocks, not four.** The `hue` and `aurora` controllers
+  and the `pointer` notifier were read only by the old painter — **two
+  `AnimationController`s were ticking every frame for nothing.**
+
+**AND THE FLOAT CLOCK OUTLIVED THE ORBS, WHICH IS THE PART WORTH KEEPING.** It
+was the old design's *orb* float, and the orbs are gone, but `GoldFlecks` and
+the witness sky's twinkle both read it — so the clock stayed and the orbs went.
+**The honest test of a retirement is "who reads it now", not "what was it
+for".**
+
+**AND THE TWELVE DEAD `EvaMotion` MEMBERS ARE THE SAME DEFECT ONE LEVEL DOWN.**
+Twelve members had **no live use in `lib/` at all** — their own test suites
+assert them and nothing else does: **ten** are the old design's
+(`auroraCurve` / `aurora` / `orbFloatCurve` / `orbHueCurve` / `orbFloatMin` /
+`orbFloatMax` / `orbHueMin` / `orbHueMax` and the two spreaders `orbFloatFor`
+/ `orbHueFor` that used them), **one** is `fleckAlternates` — a flag whose own
+test says *"for Phase 2 to act on"*, and Phase 2 came and went — and their
+**private helper** `_spread` went with the spreaders.
+
+**A token is not a widget, so the orphan gate could not see any of it.** That is
+the same shape as decision 144 and decision 160, and the same blind spot: a
+gate that walks one kind of declaration cannot see a defect in another kind.
+
+**AND THE MEASUREMENT THAT FOUND THEM FELL INTO THE TRAP FOUR TIMES, WHICH IS
+WORTH RECORDING BECAUSE THE TRAP IS EASY.** A search for a member's name
+**outside** the file that declares it reports it dead — and that is wrong for
+every member used by **another member of the same file**. A first pass reported
+**nineteen**, and they split four ways: **nine** were live
+(`achievementSpring` → `achievementBounce`, `fadeSlide` → `screenCurve`,
+`goneSlide` → the four `gone*` numbers, `tabSwap` → the two `tabPre*` ones,
+`screenSlideBeginFor` → `screenSlidePixels`); **two** were **legitimate**
+(`tabOutOffset` / `tabOutScale` record the prototype's tab-out pose so the
+divergence has values, and the suite asserts the builder never applies them);
+**one** had a **documented call site that was never made** (`tabTransition` —
+the dock passed the `transitionBuilder` and not the duration, so the tab swap
+ran auto_route's 300 ms default where the prototype says 400 ms, and the fix
+was to make the call); and **five** more were dead and the first pass **missed**
+them. **The number was settled by deleting the candidates and letting the
+compiler answer**, which is the only measurement that cannot be wrong about
+that — and it is also why there is **no dead-token gate**: a regex cannot decide
+it, and a gate that reports a live member as dead is turned off within a week,
+and a turned-off gate is worse than a missing one.
+
+**AND ONE OF THE NINETEEN WAS NOT DEAD AT ALL — IT HAD A CALL SITE THAT WAS
+NEVER MADE.** `EvaMotion.tabTransition` is 400 ms, the prototype's tab swap is
+400 ms (`eva/redesign.html:128`), and the app's own **route** transition is 400 ms
+(`app_router.dart`'s `duration: EvaMotion.routeTransition`). **The dock passed
+the `transitionBuilder` and not the duration**, so the tab swap ran auto_route's
+own default of **300 ms** (`auto_tabs_router.dart:249`) — 100 ms faster than the
+design, with the tab-out poses at half the prototype's.
+
+**The token's own doc showed the call site:**
+
+```dart
+AutoTabsRouter(
+  duration: EvaMotion.tabTransition,
+  transitionBuilder: EvaMotion.tabSwap,
+)
+```
+
+**And the fix was to MAKE THE CALL, not to delete the token.** That is the
+general rule this whole retirement turns on: **a token with no caller is a
+question, not a verdict.** Sometimes the answer is "dead"; sometimes it is "the
+call site was never made"; and sometimes — as with `tabOutOffset` and
+`tabOutScale`, which record the prototype's tab-out pose so the divergence has
+values and whose test asserts the builder never applies them — it is "it is a
+recorded divergence, and the receipt is the point".
+
+**AND THE SIXTEEN GOLDENS PHOTOGRAPHED A DESIGN THAT DOES NOT SHIP.** The
+ambient's only pixel-level net was
+`test/core/design_system/effects/goldens/neural_background_*.png` — sixteen
+images of the **old design's orbs**. **The LUMEN shader, which is what the app
+paints, had no golden at all.** The goldens went with the orbs they
+photographed, and **the ambient now has no pixel net** — which is not a
+regression, because it had none for the design that ships. It is a **hole that
+was always there**, and it is the next thing to close: the shader's own
+goldens, with the capture harness re-checked against the plan's recorded risk
+(`flutter test` ≠ Impeller — the tests run Skia software).
+
+**169. THE REACT PROTOTYPE IS **RETIRED**, AND EVERY CITATION INTO IT WAS
+REWRITTEN **BY HAND**.**
+
+`eva/src/` — the React prototype this redesign replaces — is gone, and so is the
+Figma Make scaffolding around it. **What remains in `eva/` is the two things the
+design is transcribed from**: `redesign.html` (the design source of truth) and
+`brief.txt` (the original brief, and the source of the design *language*).
+
+**THE PROTOTYPE WAS NOT DEAD — IT WAS A 554-CITATION RECEIPT, AND 327 OF THOSE
+CITATIONS WERE LIVE, IN `lib/`, IN CLAIMS THE SHIPPED CODE MAKES.** They said
+*"the redesign's `.opt` has no counterpart, and the superseded prototype's
+option card had one"*. **And a line number in a file that does not exist is a
+fiction**, so every one of them was rewritten: **237 distinct targets across 554
+sites**, each re-pointed at `redesign.html` where the redesign has the same thing,
+rewritten as a **divergence note carrying the value and the fact** where it does
+not, or dropped where the citation was decoration.
+
+**AND THE GATE IS WHAT ENFORCES IT.** `tool/gates/citation_check.py`'s pattern
+**still matches `.tsx`**, on purpose: a `.tsx` citation is now a **broken**
+citation, named by the gate. A pattern that stopped matching would report a clean
+run over a surface it no longer examines — the ADR-0020 shape, and the third time
+this repository has met it. **The retirement is enforced by the gate, not by a
+convention**, and `tool/verify_gates_selftest.sh` plants a `.tsx` citation and
+requires the failure.
+
+**AND THE GATE NOW SCANS THE LIVE DOCUMENTS.** The authority document, the ADRs,
+the plan, the drift catalogue and the seams map are where the client's claims
+live, and **113 of them had never been checked by anything**. `docs/plans/` is
+the one exception, and it is deliberate: it is a historical record of analyses
+made against the prototype, it is owned by somebody else (AGENTS.md: "Do not
+rewrite `docs/plans/`"), and about fifty of its citations point at a prototype
+that has since been retired. **A document that records a past analysis is allowed
+to point at the past.**
+
+**AND THE BRIEF'S LINES ARE NOW CHECKED, WHICH THEY WERE NOT.** Its filename had
+a **hyphen** in it and the pattern matched `[A-Za-z0-9_]+`, so
+`pasted-attachment.txt:97` **never matched** and its eight line citations were
+**verified by nothing at all** — and they are the ones that say *"the ONLY sacred
+cues are: gold flecks, the verse marker, and beautiful typography"*, the rule the
+gold flecks' return rests on. Moving it to `brief.txt` closed that hole, and the
+brief is now the gate's **second named reference**.
+
+**THE RULE THAT DECIDED EVERY CASE IS THE PLAN'S OWN.** The Lumen plan's Task
+4.2 Step 4: *"Re-point citations per widget … **only for widgets that actually
+changed**. A citation that still describes a surviving widget is not wrong;
+moving it would be churn."* So the surviving `ds.tsx` citations were
+**deliberate** — they are where the redesign has no counterpart and the old
+number is the receipt of the difference — and what they needed was not a new
+line but a **sentence that stands on its own**.
+
+---
+
+**170. A STATE CHANGE REBUILDS ITS TARGET AND NOTHING ELSE, AND THE BOUNDARY IS
+A GATE.**
+
+§13 rule 1 says *"No `setState` per frame"*, and ADR-0019 says *"No `setState`
+per frame"* — and **neither was ever enforced against anything**. ADR-0019 is
+marked *superseded by ADR-0022*, with the note that *"`lib/` carries the old
+values until the plan's Phases 2–6 land it."* Those phases landed. **The values
+were never checked.**
+
+**AND THE MEASUREMENT IS NOT A GUESS.** A Hue slider drag rebuilt **1,236
+widgets** — every one of `/settings`'s thirty-three rows, for a change to one
+number. A verse tap rebuilt **211** — the whole screen, the **forty-four-star
+sky** included. Both figures are now **budgets** in
+`test/rebuild_isolation_budget_test.dart`, and the budgets are **27** and
+**55**. The instrument is `test/support/rebuild_counter.dart`, which counts the
+framework's own `debugOnRebuildDirtyWidget` hook.
+
+**THE MECHANISM IS FLUTTER'S AND IT IS ONE LINE.** `Element.update`
+short-circuits when the new widget is **identical** to the old, so a rebuild
+stops descending at the first unchanged subtree. The cost of a state change is
+therefore decided by **how wide the thing that changed is** — and it was the
+whole screen. ADR-0024 records the decision; `docs/PERFORMANCE.md` records the
+measurements and the commands that reproduce them.
+
+**171. THE SELECTORS AND THE SCOPE ARE **ONE** CHANGE, AND THE ORDER WAS
+MEASURED, NOT ASSUMED.**
+
+The per-row `BlocSelector` split on `/settings` was landed **first**, and the
+number got **worse**: 1,236 → **1,358**. Each of the twenty-eight selectors
+added its own rebuild, because `BlocSelector.build` calls its builder
+**unconditionally** — so a selector whose **parent** rebuilt rebuilds its child
+anyway.
+
+**So narrowing the scope is the selectors' PRECONDITION, not their
+refinement.** `SettingsScope` was one `InheritedNotifier` over the whole
+thirty-field `UserSettings` and notified on every write, and every dependent
+rebuilt on every write — including the three invisible tab screens the dock
+keeps alive. It now publishes four **slices**, each with its own notifier and
+each a **distinct runtime type**, because `InheritedWidget`'s dependency
+granularity is per type. **And the handle is read WITHOUT a dependency**,
+because its identity never changes.
+
+**172. THE COMPOSITION ROOT REBUILDS ONLY FOR WHAT `MaterialApp` READS.**
+
+`app.dart` rebuilt the **entire application** on every settings write,
+including the ones `MaterialApp` does not read at all. It now compares the
+**four** settings that reach the shell — `themeMode`, `locale`, `fontStep` and
+**`reducedMotion`** — against the last built values, and a write that touches
+none of them does not rebuild the shell.
+
+**`reducedMotion` WAS MISSING FROM THE GUARD THE FIRST TIME**, and
+`app_settings_wiring_test.dart` said so. It reaches `NeuralMotionScope`, which
+is **above** `MaterialApp` — so it is a shell-level setting even though it is
+not a `MaterialApp` property. **A guard that watches three of the four fields
+is a guard that breaks the fourth**, which is the whole argument for the test
+existing.
+
+**173. A PAGE'S OWN STATE LIVES IN NOTIFIERS, NOT IN `setState`.**
+
+`/reading` called `setState` five times, and every one of them rebuilt the
+**whole screen** — the scaffold, the sky, every visible verse — because the
+page's `build` carries them. The selected verse, the reveal frontier, the
+focus dim, the bookmark and the language arm are now five `ValueNotifier`s,
+each with a `ValueListenableBuilder` around its **one** consumer.
+**`/reading` no longer calls `setState` at all.**
+
+**AND TWO OF THE FIVE ARE FREE.** Tapping the **already selected** verse costs
+**nothing**: a `ValueNotifier` ignores an equal value, where the `setState` it
+replaced rebuilt the screen every time. And the reveal frontier no longer
+rebuilds the screen **once per verse** — a thirty-verse chapter used to rebuild
+it thirty times in its first second.
+
+**174. THE AURORA'S PIXEL BUDGET IS COUNTED IN **LOGICAL** PIXELS, AND THE
+COST IS IN **DEVICE** PIXELS.**
+
+`lumen_tier.dart:89`'s `kShaftsPixelBudget` is compared against
+`MediaQuery.sizeOf(context)` — **logical** pixels — while the cost it protects
+is GPU fragments, which are **device** pixels. On a 1080×2400 phone at dpr
+2.75 that is **0.343 Mpx** against **2.592 Mpx**: the gate under-counts by
+**dpr²**, about **7.6×**. At the file's own recorded rates (2.98 ns/px for
+shapes 0–2) the default band costs **7.7 ms** of a 60 Hz frame — and **93 %**
+of a 90 Hz one.
+
+**AND THE AURORA REPAINTS ON EVERY VSYNC, WITH NO CAP** — no
+`devicePixelRatio` read anywhere in `lib/`, no `TickerMode`, no
+`setFrameRate`, no resolution scaling. §13 rule 4 asked for exactly this
+("a tier that drops to `low` on low-end devices … at **30 % cost**") and
+`LumenTiers` has no such member.
+
+**Both are OPEN, and both are GPU problems rather than rebuild problems** — so
+they are recorded in `docs/PERFORMANCE.md` §3 with the fixes, the order and
+their costs, and **not** decided here. The one that needs a decision is
+rendering the aurora at half resolution: **4× fewer fragments**, the shape
+unchanged, and **visible as a slightly softer aurora**.
+
+**175. THE AMBIENT PAINTS AT THIRTY TIMES A SECOND AND NOTIFIES AT TWENTY, AND
+BOTH ARE COUNTED IN **TICKS** RATHER THAN IN TIME.**
+
+The ambient is the app's most expensive layer and it had **no budget at all**.
+The **aurora** is a full-screen fragment shader re-rasterised at **device**
+resolution — **2.6 M fragments a frame** on a 1080×2400 phone, which at the
+tree's own measured rate is **7.7 ms**, or **93 % of a 90 Hz frame** — and the
+**notification** rebuilds the witness sky's **forty-four stars** on every vsync.
+
+§13 rule 4 asked for exactly this — *"a `NeuralTier` … drops to `low` on
+low-end devices: no orbs, aurora only, at **30 % cost**"* — and `LumenTiers`
+never grew one. **The ambient's cost is not a pixel cost; it is a frame-rate
+cost, and nothing in the tree counted frames.**
+
+**AND THE BUDGET GATES THE **PAINT** AND THE **NOTIFICATION**, NEVER THE
+**STATE**.** The eased ambient, the eased hue and the decaying spike still
+advance on every tick, with the prototype's per-frame constants untouched — so
+the aurora's trajectory is **exactly** what it was, and only the painting is
+rarer. **Converting the per-frame eases to per-second would have been a
+divergence from the prototype** (`redesign.html:891-892`'s `0.06` is a
+per-frame constant, and the prototype's own `dt` is used for the *auto hue* and
+the *time accumulator*, never for the eases), and
+`lumen_scene_test.dart`'s twelve-decimal-place assertions on one frame's ease
+are **right**.
+
+**AND IT COUNTS TICKS RATHER THAN TIME, BECAUSE EVERY CLOCK HERE IS WRONG.**
+A wall clock can go backwards; a `Stopwatch` makes the goldens
+non-deterministic; `SchedulerBinding.currentFrameTimeStamp` asserts that a
+frame is in progress (and the ambient's notification can arrive **outside**
+one); and the shader clock's own elapsed time is **one frame behind** the
+float clock's, because the two tickers tick in sequence and the float ticks
+first. **All four were tried.** The tick count is exact, reproducible, and the
+unit the thing being budgeted is **already counted in**.
+
+**A GOLDEN MUST ASK FOR AN UN-BUDGETED SCOPE.** The budget decides *which tick*
+a frame is captured on, and a golden captures a **design** — so
+`evaAmbientHarness` takes a `budget` and the witness sky's goldens pass
+`kNoAmbientBudget`. **A golden that captured a budgeted frame would move every
+time the budget did.**
+
+See ADR-0025.
+
+**176. THE `setState` POLICY IS A **GATE**, AND THE SIXTEEN THAT REMAIN ARE
+THE ONES WHOSE `build` OUTPUT *IS* THE STATE.**
+
+§13 rule 1 says **"No `setState` per frame"**, and it has said it since the
+first phase. **It was never enforced against anything**, so the tree grew to
+**twenty-nine** of them, and several of those rebuilt a **whole screen** to
+change one boolean.
+
+**A RULE THAT CANNOT FAIL IS WORSE THAN NO RULE**, and this repository has met
+that three times (ADR-0020, decision 142). So the rule is now a gate:
+`test/setstate_budget_test.dart`.
+
+**THE KEY IS A FILE PLUS THE MULTISET OF ITS NORMALISED STATEMENTS, AND NOT
+A `file:line`.** A line key is brittle in the worst way: any edit above a
+site moves it, and the gate would cry wolf on a change that changed nothing.
+The multiset catches all three things a gate must — a **new** statement, a
+**removed** one, and an **edited** one — and a *set* would collapse the four
+identical `setState`s in `selah_card.dart` into one and let a fifth slip
+through.
+
+**AND THE GATE FAILS ON THREE THINGS.** A `setState` outside the allowlist; a
+**stale** allowlist row, because a row whose site has gone is a row that still
+permits a `setState` nobody has looked at; and **zero matches**, because a
+scan that finds nothing is a scan whose matcher has rotted — and a gate that
+reports a pass over a surface it no longer examines is the ADR-0020 shape.
+`tool/verify_gates_selftest.sh` plants each of the three and requires the
+gate to fire.
+
+**THE SIXTEEN THAT REMAIN ARE ALL THE SAME ANSWER.** Each one's `State.build`
+output *is* the state: a button's press highlight, a row's hover wash, the
+dial's measured thumb, the dock slot's scale, the selah card's own countdown
+(the one `setState` in the tree that fires on a **timer**), the quiz CTA's
+hover, the aurora's backing widget (three widgets, once at startup), and the
+composition root's **two** — the first **guarded** on the four settings that
+reach the shell, the second on the platform's accessibility signal.
+
+**And the six toasts became notifiers** in the same change: a toast is one
+widget in the overlay slot, and a `setState` rebuilt the whole screen to
+show it and to take it away again.
+
+---
+
+### Recorded decisions — the servant portal (2026-10-21)
+
+The portal is `docs/adr/0026-the-servant-admin-portal.md`; the design is
+`docs/superpowers/specs/2026-10-21-servant-admin-portal-design.md`; the plan is
+`docs/superpowers/plans/2026-10-21-servant-admin-portal.md`. **Decision 5 was
+reversed** — see §2 — and these are the decisions the build took inside it.
+
+**177. THE PORTAL'S SHELL IS A **HUB**, NOT A TAB SHELL, AND THE REASON IS THE
+ROLE LADDER'S BOTTOM RUNG.**
+
+`/servant` is a page that lists the sections this role has. It is **not** an
+`AutoTabsRouter`, and the alternative was measured rather than assumed: a
+`viewerServant` holds exactly **one** capability beyond the reader's three
+(`UserRole.grantsFor` — `viewServantReport`), so a tab shell would have
+rendered a tab bar holding a single tab, which is chrome for nothing. A hub
+degrades to one entry and a tab shell does not.
+
+*Rejected: one tab shell with a hidden tab for the viewer.* The hidden tab is
+the tab bar again, and the reader's app keeps its five-slot dock — the portal
+is a **second surface**, not a fourth slot in the first.
+
+**178. THE ROLE IS **ONE FACT READ FROM TWO ANGLES**, AND THE WIRE READS IT
+TOO.**
+
+`AuthSession.role` is the source of truth. `RoleAccess` is a **reader** over it
+(`LiveRoleAccess`, `lib/core/navigation/role_access.dart`), and two things ask
+that reader: the **navigation guard** and the **`X-User-Role` header**.
+
+The header was a frozen `kid` string baked into `IdentityHeadersInterceptor` at
+composition, so a client that believed it was an `admin_servant` sent `kid` on
+every request. It is now a **reader called per request**
+(`role: () => roleAccess.role.wireValue`), so the wire carries what the client
+believes. **The backend does not care** — it parses the header at
+`src/middleware/identity.middleware.ts:24`, assigns it at `:31`, and never reads
+it again — and the client should not lie about it anyway.
+
+**There is exactly one place the session is held**, and it is the
+`AuthLocalDataSource`'s in-memory field. The `RoleAccess` is registered in the
+**pure** DI half (`lib/app/di/modules/auth_module.dart`) so `injection.dart`'s
+Flutter-free import-graph gate still holds; the guard and the wire read that
+one registration. **One session, one role, two readers** — never a mirror.
+
+**179. THE SEAM ANSWERS FOR A **GIVEN** ROLE, AND THE GUARD READS THE ROLE
+**ONCE**.**
+
+`RoleAccess` gained **`allowsRole(UserRole role, UserCapability capability)`**,
+and `allows(capability)` answers through it. The member exists because a seam
+built on a reader guarantees **liveness, not atomicity**: `role_access.dart`'s
+own hazard #2 says two reads "can be handed two different roles, because the
+bloc emitted in between".
+
+**The guard's decision and its destination are therefore one snapshot.** It
+captures the role once, asks `allowsRole` for the grant, and refuses to
+`landingRouteFor` of **that same role**. The reads of the seam's `role` per
+navigation went from **2** to **1** — and the "before" number is measured, not
+asserted: it is the `Actual: <2>` a planted two-read guard produced against the
+new test.
+
+*Rejected: the guard calling `UserRole.grantsFor` itself, which the old hazard
+#2 text prescribed.* That would make the caller a **second holder of the grant
+table** — the shape decisions 5 and 68 each removed — and it would put the
+guard and the hub on **two answers to one question**. The seam answers; the
+table is consulted in exactly one place.
+
+**180. THE GRANT TABLE HAS **EXACTLY ONE CALL SITE**, AND A GATE HOLDS IT.**
+
+`UserRole.grantsFor(` is called from exactly one file in `lib/`:
+`lib/core/navigation/role_access.dart`. The hub originally read the table
+directly — the same table, so the two answers agreed, which is precisely what
+made the duplication invisible — and it now asks the **seam** instead.
+
+**The gate is structural, not a count in a paragraph**: a test walks every
+`.dart` file under `lib/`, skips comment lines, matches the **qualified**
+`UserRole.grantsFor(` (so the enum's own declaration is not counted as a caller
+of itself), and asserts the call sites are exactly
+`lib/core/navigation/role_access.dart`. Planting the table back into the hub
+turns it red.
+
+**181. TWO PORTS, NOT ONE, AND THE PORT IS **WIDER THAN ITS ADAPTER** ON ONE
+METHOD.**
+
+`ServantAdminRepository` (schedule / commit / ai-draft) and
+`ServantReportRepository` (the daily roster) are **two narrow ports** in
+`features/servant/domain/repositories/`, not one fat one (§3's ISP). They live
+in the feature's `domain/` and **not** in `core/domain/`, because each has
+exactly **one** consumer — §3's placement test.
+
+**The AI-draft port is wider than its adapter, and that is recorded rather than
+hidden.** `QuestionType` has three members (`mcq`, `true_false`,
+`short_answer`) because the **commit** route accepts all three
+(`admin.routes.ts:38`), while the **ai-generate** route accepts only two
+(`ai.routes.ts:10`). The refusal for `short_answer` therefore lives in the
+**mapper**, as a `validation` failure, rather than narrowing the port: the
+domain type stays as wide as the union it names, and the port's doc says so.
+
+**182. THE AI QUESTION HAS **THREE DOORS**, AND A DRAFT IS COMMITTABLE
+BECAUSE THE TWO BODIES SHARE A SHAPE.**
+
+1. **AI at schedule time** — `generate_ai_questions: true` makes the server
+   generate and attach the question inside the schedule transaction. One call.
+2. **Hand-written** — `generate_ai_questions: false`, and the admin writes the
+   question and the answers on `/servant/questions`, which receives the
+   `reading_id` from the schedule response.
+3. **AI draft, then edit, then commit** — schedule without AI, ask
+   `ai-generate` for a draft, edit it, commit it.
+
+**Door 3 works because the draft's `options` has the same shape as the commit
+body's**: `Record<string, {ar, en}>` — `ai.service.ts:9` and its
+`responseSchema` — so a draft needs no conversion before it is committed.
+
+**And there is no fourth door, because there is no endpoint for one.** The
+backend has **no "list my scheduled readings" route**, so the questions screen
+accepts a **typed** `reading_id` for a reading scheduled in an earlier session,
+and says where it came from rather than pretending a lookup exists.
+
+**183. THE SCHEDULE ENDPOINT **UPSERTS**, AND WITH AI ON IT **DELETES THE
+QUESTIONS** — SO THE UI STATES BOTH.**
+
+The insert is `ON CONFLICT (group_id, scheduled_date) DO UPDATE`
+(`admin.routes.ts:157`), so scheduling the same cohort and date again
+**replaces** the passage. And with `generate_ai_questions` on, the route runs
+`DELETE FROM questions WHERE reading_id = $1` (`admin.routes.ts:195`) — so
+re-scheduling with AI on **removes the previous questions** for that reading.
+
+Both are **stated on the schedule screen**, not hidden: a screen that silently
+replaces a passage and silently deletes its questions is the kind of screen
+that loses a week of preparation. The wording is **written, not transcribed** —
+`eva/redesign.html` draws no portal.
+
+**184. THE GOLDEN'S "TODAY" IS A **SEAM**, NOT A CLOCK.**
+
+`ServantReportPage` pre-fills the report's date with today. A golden is a
+**picture**, not a shape, so a golden of a screen that reads the wall clock
+fails **every morning** — a flaky test nobody can debug. The date is therefore
+a parameter of the page, `null` meaning the real clock, following
+`CommunionCountdownLine`'s `now` precedent. The form default is still today's
+date, because a screen that asked an adult to type it by hand would be a worse
+product.
+
+**185. THE LANDING IS **DEFERRED ONE FRAME**, AND THE REASON IS MEASURED.**
+
+`landingRouteFor` had **no caller** since it was written, and its own doc said
+the two call sites would arrive separately so they could not drift. The login
+result handler is now the first.
+
+**But issuing the landing straight from the sign-in listener produced TWO
+copies of the reader's own screen.** `replacePath` removes the last route
+**synchronously** and pushes **asynchronously**, so the removal took the
+*login* route and the guard's resume then pushed the interrupted route **on
+top**: measured `[DockShellRoute, ServantHomeRoute]`, and
+`[DockShellRoute, DockShellRoute]` for a kid. **The landing is therefore
+deferred to the end of the next frame**, where the removal takes the **guard's**
+route: measured `[ServantHomeRoute]` — one route, and it is the landing.
+
+**186. THE ROLE LABELS ARE **SHORT**, AND THE MEASUREMENT IS WHY.**
+
+"Kid", "Servant" and "Admin", not "Viewer servant" and "Admin servant". At
+320px and 1.22× — §14's own numbers — the two-word labels do not fit the
+default `SegmentedControl` geometry: the content column is
+`320 − 2×34 = 252px`, the track takes 8, three segments share 244 → **81.3px**
+each, and the default's `segmentPadding` leaves **57.3px** of text where
+"SERVANT" wants **64.9px**. The default mode **ellipsises** it, and a clipped
+label is §14's "the reader's words deleted". The wide mode's numbers fix it
+(**62.5px against 81.3px**), and `login_text_scale_test.dart` asserts each
+label's rendered width against the width it wants, in **both** arms.
+
+**The two servant roles are told apart in a church by what they do** — one reads
+the report, one administers — not by the word "servant".
+
+**187. THE THREE CUBITS WERE **NOT WRITTEN TEST-FIRST**, AND THAT IS RECORDED
+HERE RATHER THAN CLAIMED ELSEWHERE.**
+
+AGENT_CONTEXT §6 requires red-first for **every cubit**. The three portal
+cubits (`ServantReportCubit`, `ScheduleReadingCubit`, `QuestionAuthoringCubit`)
+were implemented before their tests were written.
+
+**The recovery is a mutation run, and it is a weaker instrument than a genuine
+red**: it proves the tests **bite**, not that they **drove** the design. Five
+tests went red with the intended messages. A reviewer should read this slice's
+record as *"the tests were written after the cubits and were shown to fail when
+the cubits were broken"*, never as a §6 red-first record.
+
+**The honest remedy was not taken and is not hidden**: re-deriving the cubits
+from their tests would have been a rewrite of working code for a process
+record, and the tests' bite was demonstrated instead. A future cubit in this
+repository gets the red-first the protocol asks for — **this one did not, and
+this paragraph is where that fact lives.**
+
+**188. A SCREEN AND THE STATE IT MIRRORS MUST AGREE, AND THE **REQUEST** IS THE
+ONE THAT WRITES.**
+
+**Six defects of one class** were found in this repository's servant-portal work,
+and **every one of them was found by an agent reading the code — not by a gate.**
+The class is:
+
+> **A screen and the state it mirrors can stop agreeing — and the request is the
+> one that writes.**
+
+**THE ROOT CAUSE IS THAT THE CORRECT PATTERN WAS NOT EXPRESSIBLE.** A page that
+mirrors a cubit-held value into a `TextEditingController` has to hand-roll it,
+and hand-rolling has **three** ways to be wrong — **the write is reported**, the
+field is **seeded instead of read back**, the mirror runs in the **wrong
+direction** — and **no way to be caught**. `LoginPage` gets away with it only
+because its state is cleared on every path that unmounts the page, and **that is
+a coincidence, not a design.**
+
+**THE SIX, BY SCREEN, SO THAT THE NEXT ONE CAN BE RECOGNISED.**
+
+| # | screen | what it got wrong |
+| --- | --- | --- |
+| 1 | `/servant/questions` | **A programmatic write reported as a user edit.** The editor wrote the state's `pointsText` into a controller that had started **empty**, the controller notified, and the cubit was told the **reader** had edited the question. The cubit's edit writer then dropped the **server's failure** with it — **a server's refusal erased itself in one frame.** |
+| 2 | `/servant/questions` | **A seed that reported the controllers' contents at mount.** The controllers start empty, so the seed told the cubit *"the reader cleared the question"* — and the admin's in-progress question was wiped on re-entry, over the **singleton** cubit whose one purpose is to survive the route. |
+| 3 | `/servant/schedule` | **The same seed, on the schedule form.** The form was never read back, so the admin saw an **empty form** while the state held a passage, and the button sent the passage the admin could no longer see. The server's insert is `ON CONFLICT (group_id, scheduled_date) DO UPDATE` (`admin.routes.ts:157`), so that **replaces the cohort's scheduled passage**. |
+| 4 | `/servant/report` | **The same seed, on the report page.** The servant's cohort and date were wiped, and the roster they had loaded was dropped with them. |
+| 5 | `/servant/questions` | **An edit dropping the server's failure.** The server's answer vanished the moment the admin corrected the field it was about: the cubit's edit writer answers a keystroke by replacing the form's text, and the answer went with it. |
+| 6 | `/servant/report` | **An in-flight answer landing under a form that had moved on.** The report cubit's answer for **cohort 3** landed under a form that said **7**. |
+
+**AND THEY REDUCE TO TWO MISTAKES**, which are the two the mechanism is built to
+remove:
+
+1. **A write the program made, reported as a write the reader made.** Instances
+   **1** and **5** are that mistake seen twice: the page wrote the state's value
+   into a controller, the controller told its listener, and the listener was the
+   page's own way of reporting a keystroke.
+2. **A controller seeded from the program instead of read back from the state.**
+   Instances **2**, **3** and **4** are that mistake three times: the page
+   *seeded* the cubit with the controllers' contents at mount, and the
+   controllers start empty.
+
+**INSTANCE 6 IS THE CLASS'S THIRD SHAPE, AND IT LIVES IN THE CUBIT.** A request
+that answers a form that has moved on is the request writing over a state the
+reader has already changed, and **no field can see it** — the fix there is a
+staleness rule in the cubit, not a mirror. It is named here so that nobody
+mistakes the mechanism for a fix for it.
+
+**THE RULE THAT STOPS THE CLASS.**
+
+> **A value that is mirrored into a control is mirrored by the **one** controlled
+> field, in **one** direction, and a programmatic write is never reported as the
+> reader's.**
+
+**THE MECHANISM IS `lib/core/design_system/widgets/eva_controlled_field.dart`** —
+a controlled field that takes the value, reports **only the reader's input**, and
+owns its `TextEditingController` so that the page does not have to.
+
+**AND HOW IT TELLS THE READER'S INPUT FROM ITS OWN WRITE IS **THREE
+COMPARISONS**, NOT A FLAG.** The servant pages use a `_writing` boolean, and it
+works — but a boolean has to be set and cleared around **every** write, and the
+failure mode of a boolean that is not set is exactly defect **1**. The
+controlled field compares instead:
+
+| question | answer | what it buys |
+| --- | --- | --- |
+| *is the controller's new text the controlled value?* | then it is **the widget's own write** — or an echo of a value the state already holds — and **nothing is reported** | the server's draft arrives, the field fills, and the cubit is **not** told the admin typed it |
+| *is the controlled value the last text the widget reported?* | then the state has **caught up with the reader**, and **nothing is mirrored back** | the mirror's trigger stays unambiguous: **the state moving somewhere the reader did not put it** |
+| *did the controlled value move at all?* | if it did not, **nothing is mirrored** | a rebuild that does not change the value does not take the character the reader has just typed off the screen and put it back on the next one |
+
+**The first comparison is the crux, and it works because the widget only ever
+writes the controlled value into its controller.** There is no other write, so
+"the controller's text is the controlled value" is not a coincidence to be
+detected — it is the only thing that can have happened. **And the comparison is
+against the controlled value and not only against the last reported text**,
+because the state can move for a reason the reader had nothing to do with — the
+server's draft arrives, the cubit resets the form — and a comparison against the
+last reported value alone would read those as *the reader typing* and report
+them, which is defect **1** again.
+
+**THE GATE IS `test/core/design_system/widgets/mirrored_controller_check_test.dart`,
+and the command is**
+
+```bash
+flutter test test/core/design_system/widgets/mirrored_controller_check_test.dart
+```
+
+**IT SCANS ALL OF `lib/`** — not the widget directories, which is the structural
+mistake `orphan_widget_check.py` was built to fix, and here the filter would have
+found **none** of the six sites, because every one of them is a page. The rule is
+that a `TextEditingController` may only be **created** in the controlled field or
+in the login page; the allowlist is a **file plus the normalised text of each
+declaration**, and **a stale row is a failure** — the same rule
+`test/setstate_budget_test.dart` applies to its `setState` rows — so the
+servant rows are **live** and the portal's migration cannot land without the row
+it retires being re-read.
+
+**THE LOGIN PAGE IS THE ONE DELIBERATE EXCEPTION, AND ITS RECEIPT IS CHECKED
+RATHER THAN ASSERTED.** It is allowed to own controllers because its form is
+**one-way**: the reader types, the page reports, the bloc records, and **nothing
+ever flows back** — the gate asserts that the page **never assigns to a
+controller's text**, so the bloc's state is never mirrored into the field and
+there is no mirror here to get wrong. And the state is cleared on every path
+that unmounts the page: `LoginPage.build` dispatches `AuthStarted` on every
+build, `AuthBloc._onStarted` emits a **fresh** `AuthState` in both of its arms,
+and a fresh `AuthState` holds an empty email and an empty password — while the
+page's two controllers are created empty. The screen and the state therefore
+start every mount in agreement, and only the reader's own keystroke moves either
+of them afterwards.
+
+**AND THE COST, STATED RATHER THAN HIDDEN.** The controlled field is **one more
+abstraction over `EvaTextField`**, and a reader who knows `EvaTextField` now has
+to know this too. The price is paid in exchange for the gate: the gate can say
+*one file may create a `TextEditingController`*, because the pattern is in one
+place instead of in every page that mirrors a value — and **a page that needs a
+controller for something other than a mirrored value has to say why it is not
+mirroring one**, which is the question the gate asks. The mechanism also does
+**not** fix the cubit half of instances **5** and **6**: whether a keystroke
+clears a failure, and whether a stale answer may land on a form that has moved
+on, are rules in the cubit, and no field can see either.
+
+**189. THE PORTAL'S MIGRATION LANDED, AND IT BROUGHT A **SEVENTH** DEFECT WITH
+IT.**
+
+**THE EIGHTEEN HAND-ROLLED MIRRORS ARE GONE.** The three pages and the option
+editor held **eighteen** `TextEditingController`s between them, and every one of
+them was the shape decision 188 forbids. They are on `EvaControlledField` now,
+so the mirrored-controller gate's allowlist went from **twenty-one** reviewed
+sites to **three** — the mechanism's one and the login page's two — and the
+number is **pinned at three**, so a row that comes back has to be re-read to
+bring it. The orphan gate's entry for the mechanism was deleted in the same
+change, with the receipt left in its place, and the gate said so:
+`STALE ALLOWLIST  EvaControlledField  is allowlisted but IS placed`.
+
+**AND THE PORTAL'S **SEVENTH** DEFECT IS THE **SAME CLASS**, AND IT IS THE
+**FIRST ONE THE MIGRATION'S OWN MECHANISM DID NOT CATCH.** A draft is a
+question the **AI** wrote about **one** reading's passage, and the reading id
+is a field the admin may correct — so a draft for reading A can be on screen
+while the form names reading B, and the commit would then store **B's id with
+A's question**. MEASURED over `QuestionAuthoringCubit`:
+
+```text
+the request asked for = [aaaaaaaa-…aaa]
+the form says = bbbbbbbb-…bbb
+the draft on screen = A question about the FIRST reading
+the commit went to reading = bbbbbbbb-…  the committed prompt = A question about the FIRST reading
+```
+
+**`requestDraft` IS A **READ** — THE `ai-generate` ROUTE WRITES NOTHING.** It
+selects the reading, extracts the verses, calls the AI and returns the draft
+(`ai.routes.ts:47-110`), so its answer is a **picture of the form's result** and
+it goes when the form moves on. And **the reading id and the question type are
+BOTH part of the request** and both are editable mid-flight — the reading id is
+a field and the type is a control, and neither is disabled while the request is
+open.
+
+**SO THE TWO HALVES ARE THE HOUSE'S RULE, APPLIED TO A SECOND CUBIT.**
+
+* **THE READ'S HALF — the draft is applied only if the form still describes
+  the request.** The request's identity is **two** facts — the **reading** and
+  the **type** — and both are remembered and both are compared when the answer
+  lands. A comparison that forgot the type would be incomplete, and the defect
+  it would leave is the same one. The shape is `ServantReportCubit`'s, and the
+  cost is its cost: **a press whose answer arrives too late leaves the screen
+  with nothing to show for it, and the admin presses again.**
+* **THE WRITE'S HALF — a commit refuses a draft that belongs to another
+  reading.** Even with the read fixed, an admin can have a draft for reading A
+  on screen, change the reading id to B, and commit. **The draft remembers the
+  reading it was asked for** — `QuestionAuthoringState.draftReadingId` — and
+  the commit refuses to send it against a different one. **A refusal is better
+  than a wrong write**, and it is **visible**: the admin is told why, and the
+  way out is in the sentence.
+
+**AND THE REFUSAL IS ABOUT A **DRAFT**, AND NOT A BAN.** `draftReadingId` is
+`null` for a question the **admin** wrote, and a question the admin wrote is
+the admin's — so the counter is in the suite, and the counter is what makes the
+rule a rule and not a prohibition.
+
+**AND THE READING ID IS **NOT** LOCKED WHILE THE REQUEST IS IN FLIGHT, AND
+THAT IS A PRODUCT DECISION.** Disabling the field would close the window at
+the source, and it was **not** done: the two rules above make the window
+**harmless** — a stale read is dropped and a wrong write is refused — while
+locking it would take away the admin's ability to **correct** a reading id
+they mistyped while a request was open, which the screen explicitly supports
+("the one the schedule answered with **or one you typed**"). A field that
+cannot be corrected while a request is open is a field that strands the admin
+with a request they cannot stop and an id they cannot fix.
+
+**190. THE HOUSE'S RULE HAS **TWO HALVES**, AND TWO CUBITS WERE ON THE **WRONG
+SIDE** OF ONE OF THEM.**
+
+The rule is the one decision 189 quotes, and it is recorded in three cubits'
+own words so that the next reader sees **why they differ** rather than
+assuming one of them is wrong:
+
+> **A READ's answer is a display of the form's result, and it goes when the
+> form moves on. A WRITE's answer reports a write that happened, and it
+> stays.**
+
+`ServantReportCubit` is the **read's** half: a roster is a picture of the
+cohort and the day on the form, and it names a cohort's **children**, so a
+roster that outlives its form puts one cohort's children under another
+cohort's name. `ScheduleReadingCubit` and `QuestionAuthoringCubit` are the
+**write's** halves.
+
+**AND TWO OF THEM DID NOT OBEY THEIR OWN RULE.** `ScheduleReadingCubit._edit`
+dropped the schedule's **receipt** with the **read's** reason — "it answered a
+form that no longer exists" — and `QuestionAuthoringCubit`'s edit writers
+dropped the **commit result** for the same reason. **A WRITE'S RECEIPT
+STAYS**, and it stays for two reasons that are the same reason:
+
+* **THE WRITE HAPPENED.** The request carried the form **as it was when the
+  button was pressed**, and the server did that write. A keystroke that came
+  **after** the request does not undo it — so a confirmation that lands under a
+  form that has since moved on is still a **true statement**: *that* write
+  happened. Discarding it would leave an admin who pressed "Schedule" with
+  **no confirmation that it landed**, and a write that landed without a
+  confirmation is a write the admin has to guess about.
+* **THE RECEIPT IS LOAD-BEARING.** The schedule's receipt carries the
+  `reading_ids` the questions flow needs — the ids the schedule answered with
+  are how the admin writes questions against the reading they just scheduled,
+  and the question editor's reading id is a **typed** one (the backend has no
+  route that lists a cohort's scheduled readings). **Dropping it on an edit
+  would take that away.**
+
+**AND THE ARM THAT PROMISED IT STAYS WITH IT.** A `scheduled` state with no
+receipt on screen is a status about nothing, and the status is what says the
+server answered.
+
+**AND A NEW ATTEMPT STILL REPLACES THE OUTCOME** — that is the other half of
+the established rule, and it is unchanged: a second "Schedule", a second
+commit, and the form's own **refusal** are **new answers**, and a new answer
+replaces the last one. **The rule is about the form moving on, and not about
+a new request**, and the receipt comes back with the next successful attempt.
+
+**AND THE FAILURES AND THE ARMS ARE EXACTLY AS THE LAST TWO FIXES ESTABLISHED**:
+the server's failure and the arm that names the failed request stay, and the
+form's own refusal goes.
+
+**AND THE **EIGHTH** DEFECT IS **FOUND, NOT FIXED**, AND IT IS THE WRITE'S
+RECEIPT **NAMING NOTHING**.** A write's receipt stays, and the rule cannot
+reach this: the receipt lands under a form that has moved on, and it names
+neither the question nor the passage. MEASURED over the two write cubits:
+
+```text
+while the commit is open = working
+the question the port was asked to commit = The question that was COMMITTED
+the question on screen = The question that is ON SCREEN
+the receipt = Committed 1 questions for reading
+the receipt names the question ids = [bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb]
+
+while the schedule is open = submitting
+the passage the port was asked for = 43
+the passage on screen = 66
+the receipt = Successfully scheduled reading for 1 groups
+the receipt names the reading ids = [aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa]
+```
+
+The server's own sentence names no passage and no cohort, and
+`ScheduleResult` and `CommitResult` carry the ids and nothing else — so the
+admin is told that a write happened and is given the **reading's** id, and is
+**not** told which question or passage was written. **The house's rule cannot
+fix it**, because the write's answer **stays**: dropping it would be the
+read's rule, and the read's rule is forbidden here. The fix would be in the
+answer's **content** — the client remembering what it sent and saying so — and
+that is a product decision and a state change, and it is **not** made here.
+The measurement is in the two cubits' own docs, and the schedule cubit's doc
+carries the correction of a claim that used to be false in it ("the result
+names the passage that was scheduled").

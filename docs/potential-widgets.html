@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUMEN · Extracted · K5 · K6 · PH9 · PH2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@300..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void-1:#06070C; --ink-0:#F4F6FF; --ink-1:#A9B0C8; --ink-2:#8b92a6;
+  --gold:#E8B04B; --ember:#FF5A48; --cyan:#59D2E8; --magenta:#E457D6; --violet:#8B5CF6;
+  --glass-fill:rgba(255,255,255,.04); --glass-line:rgba(255,255,255,.10);
+  --scr:'EB Garamond',serif; --ui:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
+  --e-out:cubic-bezier(0,0,.2,1); --spring:cubic-bezier(.34,1.56,.64,1); --e-light:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--void-1);color:var(--ink-0);font-family:var(--ui);font-size:15px;line-height:1.6;overflow-x:hidden}
+body.rm{--spring:cubic-bezier(0,0,.2,1)}
+::selection{background:var(--gold);color:#1c1608}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;opacity:.05;mix-blend-mode:overlay;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+#errbox{position:fixed;left:0;right:0;bottom:0;z-index:200;display:none;background:#2a0a08;border-top:1px solid var(--ember);color:#ffb4ab;font-family:var(--mono);font-size:11px;padding:10px 16px;white-space:pre-wrap}
+.wrap{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:0 26px 90px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:26px 0 10px;flex-wrap:wrap}
+.wm{font-weight:800;font-size:15px;letter-spacing:.32em;position:relative}
+.wm::after{content:"";position:absolute;inset:-12px -18px;background:radial-gradient(ellipse,rgba(232,176,75,.22),transparent 70%);filter:blur(8px);z-index:-1}
+.tagline{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+.sec{margin:54px 0 18px;display:flex;align-items:baseline;gap:14px}
+.sec .no{font-family:var(--mono);font-size:11px;color:var(--gold);letter-spacing:.2em}
+.sec h2{font-family:var(--scr);font-size:26px;font-weight:600}
+.sec .ln{flex:1;height:1px;background:linear-gradient(90deg,var(--glass-line),transparent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.wide{grid-column:1/-1}
+.lcard{position:relative;border:1px solid var(--glass-line);background:var(--glass-fill);border-radius:22px;padding:18px;overflow:hidden;backdrop-filter:blur(10px);transition:transform .4s var(--spring),border-color .3s}
+.lcard:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.2)}
+.lc-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;position:relative}
+.lc-id{font-family:var(--mono);font-size:9.5px;color:var(--gold);letter-spacing:.16em;border:1px solid rgba(232,176,75,.35);border-radius:6px;padding:2px 6px}
+.lc-name{font-weight:600;font-size:14px}
+.lc-stage{position:relative;min-height:120px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:8px 0}
+.spec{position:relative;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--ink-2);margin-top:12px;cursor:pointer;border-top:1px dashed rgba(255,255,255,.08);padding-top:9px;transition:color .2s;user-select:none}
+.spec:hover{color:var(--gold)}
+.mini{border:1px solid rgba(232,176,75,.5);background:transparent;color:var(--gold);border-radius:99px;padding:7px 14px;font-family:var(--mono);font-size:10px;cursor:pointer;transition:.2s var(--spring)}
+.mini:active{transform:scale(.92)}
+/* ---------- KNOTS (K5 / K6) ---------- */
+.ksvg{width:100%;height:70px;overflow:visible}
+.ksvg path{fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(232,176,75,.55))}
+.knotcard{width:100%;cursor:pointer}
+.needle{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--gold));box-shadow:0 0 12px rgba(232,176,75,.9);pointer-events:none;opacity:0}
+/* ---------- PHYSICS PLAYGROUND (PH9 / PH2) ---------- */
+.pstage{width:100%;height:160px;border:1px solid var(--glass-line);border-radius:14px;background:#04060f;position:relative;overflow:hidden;touch-action:none}
+.pstage canvas{position:absolute;inset:0;width:100%;height:100%}
+.jelly{border:none;border-radius:18px;padding:14px 26px;background:var(--gold);color:#1c1608;font-weight:700;font-size:13px;cursor:pointer}
+.jelly.j{animation:jel .7s var(--spring)}
+@keyframes jel{0%{transform:scale(1,1);border-radius:18px}25%{transform:scale(1.25,.7);border-radius:40% 40% 30% 30%}45%{transform:scale(.75,1.3);border-radius:30% 30% 45% 45%}65%{transform:scale(1.12,.92)}82%{transform:scale(.96,1.05)}100%{transform:scale(1,1);border-radius:18px}}
+#gtoast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:120;background:rgba(12,14,24,.95);border:1px solid rgba(232,176,75,.5);color:var(--ink-0);font-family:var(--mono);font-size:10px;letter-spacing:.12em;padding:9px 18px;border-radius:99px;opacity:0;transition:.35s var(--spring);pointer-events:none}
+#gtoast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="errbox"></div>
+<div class="wrap">
+  <div class="top">
+    <span class="wm">LUMEN</span>
+    <span class="tagline">extracted specimens · k5 · k6 · ph9 · ph2</span>
+  </div>
+
+  <div class="sec"><span class="no">12</span><h2>Knot Family</h2><span class="ln"></span></div>
+  <div class="grid" style="--bh:rgba(232,176,75,.35)">
+
+    <!-- ================= K5 · SIGNATURE RITE ================= -->
+    <article class="lcard"><div class="lc-head"><span class="lc-id">K5</span><span class="lc-name">Signature Rite</span></div>
+      <div class="lc-stage" style="flex-direction:column;gap:8px"><div class="knotcard" id="k5" style="cursor:default"><svg class="ksvg" viewBox="0 0 104 60"><path id="k5p" d="M8,42 C18,10 26,54 38,26 C46,8 50,46 62,24 C70,10 76,42 96,16"/></svg><span class="needle" id="k5n"></span></div>
+        <div style="display:flex;gap:8px"><button class="mini" id="k5sign">sign</button><button class="mini" id="k5reset">reset</button></div></div>
+      <div class="spec">pen dot draws 1.1s easeLight · seal ✓ blooms at end · the confirm-as-rite pattern</div></article>
+
+    <!-- ================= K6 · BRAID OF THREE ================= -->
+    <article class="lcard"><div class="lc-head"><span class="lc-id">K6</span><span class="lc-name">Braid of Three</span></div>
+      <div class="lc-stage"><div class="knotcard" id="k6"><svg class="ksvg" viewBox="0 0 104 60">
+        <path id="k6a" d="M4,30 C20,10 36,50 52,30 C68,10 84,50 100,30" style="stroke:var(--gold)"/>
+        <path id="k6b" d="M4,30 C20,50 36,10 52,30 C68,50 84,10 100,30" style="stroke:var(--magenta);opacity:.85"/>
+        <path id="k6c" d="M4,34 C24,26 40,42 52,34 C64,26 80,42 100,34" style="stroke:var(--cyan);opacity:.8"/></svg></div></div>
+      <div class="spec">three threads draw staggered 0/140/280ms · weave = alternating z-lift · off = unravel in reverse</div></article>
+
+  </div>
+
+  <div class="sec"><span class="no">14</span><h2>Physics Playground</h2><span class="ln"></span></div>
+  <div class="grid" style="--bh:rgba(255,90,72,.35)">
+
+    <!-- ================= PH9 · FIREWORKS SKY ================= -->
+    <article class="lcard wide"><div class="lc-head"><span class="lc-id">PH9</span><span class="lc-name">Fireworks Sky</span></div>
+      <div class="lc-stage"><div class="pstage" id="ph9w" style="height:170px"><canvas id="ph9"></canvas></div></div>
+      <div class="spec">tap = rocket from floor to tap point · burst 30 sparks · gravity .06 · drag .985 · trail fade per frame · hue per burst</div></article>
+
+    <!-- ================= PH2 · JELLY BUTTON ================= -->
+    <article class="lcard"><div class="lc-head"><span class="lc-id">PH2</span><span class="lc-name">Jelly Button</span></div>
+      <div class="lc-stage"><button class="jelly" id="ph2">squish me</button></div>
+      <div class="spec">squash-stretch keyframes · border-radius morphs with mass · spring recovery · M3-expressive emphasis, edible edition</div></article>
+
+  </div>
+</div>
+<div id="gtoast">spec copied</div>
+
+<script>
+window.addEventListener('error',e=>{const b=document.getElementById('errbox');b.style.display='block';b.textContent='⚠ JS ERROR · '+(e.message||'unknown')+' · line '+(e.lineno||'?');});
+const $=id=>document.getElementById(id);
+const haptic=p=>{if(navigator.vibrate)navigator.vibrate(p)};
+const RM=()=>document.body.classList.contains('rm');
+const registry=[];const reg=f=>registry.push(f);
+function gtoast(m){const t=$('gtoast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),1500)}
+let spike=0;
+document.querySelectorAll('.spec').forEach(s=>s.onclick=()=>{const txt=s.textContent.trim();
+ if(navigator.clipboard)navigator.clipboard.writeText(txt).catch(()=>{});gtoast('spec copied · '+txt.slice(0,26)+'…');haptic(10);});
+
+/* ---------- K5 signature ---------- */
+(function(){const p=$('k5p'),n=$('k5n'),wrap=$('k5'),L=p.getTotalLength();
+ p.style.strokeDasharray=L;p.style.strokeDashoffset=L;let signed=false;
+ function sign(){if(signed)return;signed=true;const t0=performance.now(),dur=1100;
+  (function step(){const q=Math.min((performance.now()-t0)/dur,1);const e=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2;
+   p.style.strokeDashoffset=L*(1-e);
+   const pt=p.getPointAtLength(e*L);const r=wrap.getBoundingClientRect();
+   n.style.opacity=e<1?1:0;n.style.left=(pt.x/104*r.width)+'px';n.style.top=(pt.y/60*r.height)+'px';
+   if(q<1)requestAnimationFrame(step);else{n.style.opacity=0;spike=.4;haptic(25);gtoast('✓ sealed');}})();}
+ $('k5sign').onclick=sign;
+ $('k5reset').onclick=()=>{signed=false;p.style.strokeDashoffset=L;haptic(10)};
+ reg(sign);})();
+
+/* ---------- K6 braid ---------- */
+(function(){const card=$('k6'),ps=['k6a','k6b','k6c'].map(id=>$(id));
+ ps.forEach(p=>{const L=p.getTotalLength();p.dataset.l=L;p.style.strokeDasharray=L;p.style.strokeDashoffset=L;
+  p.style.transition='stroke-dashoffset .8s cubic-bezier(.16,1,.3,1)';});
+ let on=false;
+ card.onclick=()=>{on=!on;ps.forEach((p,i)=>{p.style.transitionDelay=(on?i*140:(2-i)*120)+'ms';p.style.strokeDashoffset=on?0:p.dataset.l;});
+  haptic(12);if(on)spike=.3;};
+ reg(()=>card.onclick());})();
+
+/* ---------- PH9 fireworks ---------- */
+(function(){const w=$('ph9w'),c=$('ph9'),ctx=c.getContext('2d');let W,H;const rockets=[],parts=[];
+ const HUES=['#E8B04B','#E457D6','#59D2E8','#F4F6FF'];
+ function size(){W=w.clientWidth;H=w.clientHeight;c.width=W*2;c.height=H*2;ctx.setTransform(2,0,0,2,0,0);}
+ size();addEventListener('resize',size);
+ w.addEventListener('pointerdown',e=>{const r=w.getBoundingClientRect();launch(e.clientX-r.left,e.clientY-r.top);});
+ function launch(tx,ty){rockets.push({x:tx,y:H,vx:(tx-W/2)*.004,vy:-(H-ty)*.045+ -4,ty,hue:HUES[Math.floor(Math.random()*4)]});haptic(12);}
+ function burst(x,y,hue){for(let i=0;i<30;i++){const a=(i/30)*Math.PI*2+Math.random()*.2,sp=1.6+Math.random()*3;
+   parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,hue});}spike=.5;}
+ (function step(){
+  ctx.fillStyle=document.body.dataset.mode==='light'?'rgba(237,233,223,.3)':'rgba(4,6,15,.3)';ctx.fillRect(0,0,W,H);
+  for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.x+=r.vx;r.y+=r.vy;r.vy+=.12;
+   ctx.fillStyle='#fff';ctx.fillRect(r.x-1,r.y-3,2,6);
+   if(r.y<=r.ty||r.vy>-1){burst(r.x,r.y,r.hue);rockets.splice(i,1);}}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.vx*=.985;p.vy=p.vy*.985+.06;p.x+=p.vx;p.y+=p.vy;p.life-=.014;
+   if(p.life<=0){parts.splice(i,1);continue;}
+   ctx.globalAlpha=Math.max(p.life,0);ctx.fillStyle=p.hue;ctx.fillRect(p.x-1.2,p.y-1.2,2.4,2.4);ctx.globalAlpha=1;}
+  requestAnimationFrame(step);})();
+ reg(()=>launch(W*.5,H*.35));})();
+
+/* ---------- PH2 jelly ---------- */
+$('ph2').onclick=function(){this.classList.remove('j');void this.offsetWidth;this.classList.add('j');haptic(20);};
+reg(()=>$('ph2').onclick.call($('ph2')));
+</script>
+</body>
+</html>

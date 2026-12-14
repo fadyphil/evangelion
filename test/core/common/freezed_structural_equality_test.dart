@@ -6,6 +6,7 @@ import 'package:evangelion/core/domain/entities/question.dart';
 import 'package:evangelion/core/domain/entities/quiz_session.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/scripture_verse.dart';
+import 'package:evangelion/core/domain/entities/streak_history_entry.dart';
 import 'package:evangelion/core/domain/entities/streak_summary.dart';
 import 'package:evangelion/core/domain/entities/submit_result.dart';
 import 'package:evangelion/core/domain/entities/today_reading.dart';
@@ -14,65 +15,35 @@ import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/features/auth/domain/login_credentials.dart';
 import 'package:evangelion/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:evangelion/features/home/domain/greeting_period.dart';
+import 'package:evangelion/features/home/domain/library_book.dart';
 import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
+import 'package:evangelion/features/journey/domain/journey_rings.dart';
+import 'package:evangelion/features/journey/domain/medal.dart';
+import 'package:evangelion/features/journey/domain/medal_repository.dart';
+import 'package:evangelion/features/journey/presentation/bloc/journey_cubit.dart';
 import 'package:evangelion/features/leaderboard/domain/usecases/load_leaderboard.dart';
 import 'package:evangelion/features/leaderboard/presentation/bloc/leaderboard_cubit.dart';
 import 'package:evangelion/features/quiz/domain/refreshed_questions.dart';
 import 'package:evangelion/features/quiz/domain/usecases/submit_answer.dart';
 import 'package:evangelion/features/quiz/presentation/bloc/quiz_bloc.dart';
 import 'package:evangelion/features/reading/presentation/bloc/reading_cubit.dart';
+import 'package:evangelion/features/servant/domain/entities/commit_result.dart';
+import 'package:evangelion/features/servant/domain/entities/question_draft.dart';
+import 'package:evangelion/features/servant/domain/entities/reading_schedule.dart';
+import 'package:evangelion/features/servant/domain/entities/roster_student.dart';
+import 'package:evangelion/features/servant/domain/entities/schedule_result.dart';
+import 'package:evangelion/features/servant/domain/entities/servant_report.dart';
+import 'package:evangelion/features/servant/domain/usecases/commit_questions.dart';
+import 'package:evangelion/features/servant/domain/usecases/generate_ai_draft.dart';
+import 'package:evangelion/features/servant/domain/usecases/load_daily_report.dart';
+import 'package:evangelion/features/servant/presentation/cubit/question_authoring_cubit.dart';
+import 'package:evangelion/features/servant/presentation/cubit/schedule_reading_cubit.dart';
+import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/freezed_types.dart';
 
-/// Structural equality over **every** class the `freezed` migration converted.
-///
-/// ## WHY THIS FILE EXISTS
-///
-/// AGENT_CONTEXT §2.1, hazard 3: "`freezed` generates `const` constructors,
-/// which adds new `const`-canonicalisation surfaces", against a project that has
-/// already shipped **eight** canonicalisation bugs. The two gates that hazard asks
-/// for are this one and
-/// `test/core/common/no_identical_on_converted_types_test.dart`.
-///
-/// ## TWO CLAIMS PER TYPE, AND THE SECOND ONE IS THE ONE WITH TEETH
-///
-/// 1. **two structurally-equal instances compare equal**, after asserting they are
-///    not the same object — see the construction note below;
-/// 2. **changing _any one_ field makes them unequal**, and the list of fields is
-///    **exhaustive**: `_differsInEveryField` is handed the field count and fails if
-///    the list is shorter.
-///
-/// ## 2 IS NOT A NICETY. THE FIRST VERSION SAMPLED, AND THE MUTATION GOT THROUGH.
-///
-/// It asserted `isCorrect` and `currentStreak` for `SubmitResult`, and dropping
-/// `readingCompleted` from the generated `==` — the exact mutation this file
-/// exists to catch — left the whole file **green**. Two of seven fields is a
-/// sample, and a sample is a gate with a hole in it shaped like the fields nobody
-/// thought to name. Every call below now lists one variant per declared field and
-/// passes the count, so a new field is a compile-time-shaped omission rather than
-/// a silent one.
-///
-/// ## WHAT IT DOES **NOT** CLAIM
-///
-/// Nothing about `freezed`'s output being *correct*: freezed derives `==` from the
-/// constructor, so claim 1 says the fields are still declared and claim 2 says a
-/// `==` is complete. There are no hand-written `==`s among the converted types —
-/// the two in `lib/` (`Failure` and `SignInParams`) are **not** converted, and the
-/// one that matters is pinned by `failure_equality_test.dart`. So this file is
-/// insurance over a generator's *inputs*, which are hand-written, and it is cheap
-/// because it is mechanical.
-///
-/// ## AND THE CONSTRUCTION IS DELIBERATELY **NOT** `const`
-///
-/// Every builder returns a fresh object, so two calls are two allocations.
-/// `const Verse(...)` written twice is canonicalised by Dart into one instance,
-/// `expect(a, b)` becomes `identical`, and every assertion here would pass against
-/// a `==` that returned `false`. `identical(…, isFalse)` is asserted **first** in
-/// each pair, so a construction change that made the pair one canonicalised
-/// instance turns this file red instead of quietly turning it into
-/// `expect(x, x)` everywhere.
 void main() {
   group('entities', () {
     test('`Verse`', () {
@@ -174,11 +145,14 @@ void main() {
       _differsInEveryField(
         'LeaderboardRow',
         _row(),
-        fields: 3,
+        fields: 6,
         variants: <({String field, LeaderboardRow value})>[
           (field: 'rank', value: _row(rank: 2)),
           (field: 'score', value: _row(score: 120)),
           (field: 'initials', value: _row(initials: 'DM')),
+          (field: 'userId', value: _row(userId: 'someone-else')),
+          (field: 'fullName', value: _row(fullName: 'David Mina (Grade 5)')),
+          (field: 'currentStreak', value: _row(currentStreak: 21)),
         ],
       );
     });
@@ -199,9 +173,6 @@ void main() {
     test(
       '`LeaderboardStanding`, and a null `rank` is a value not an absence',
       () {
-        // The one field in `core/domain` whose equality has to distinguish "rank 0" from
-        // "no rank". If `rank` were dropped from `==`, a `Standing` with no position would
-        // compare equal to one in 0th place — which is the bug its doc names.
         const LeaderboardStanding unranked = LeaderboardStanding(
           rank: null,
           score: 0,
@@ -212,12 +183,6 @@ void main() {
     );
 
     test('`LeaderboardBoard`, and its `rows` compares by CONTENT', () {
-      // `LeaderboardBoard` is the **first entity in `core/domain` with a `List` field.**
-      // `result.dart` records that dropping Equatable made `Right<Failure, List<_>>` compare by
-      // identity, and warns that a collection-valued type is where the decision has to
-      // be written. freezed generates `DeepCollectionEquality` for collection fields, so
-      // the board compares by content — and the first two assertions below are what
-      // makes that a fact about this type rather than an assumption about freezed.
       _equalAndDistinct('LeaderboardBoard', _board(), _board());
       expect(_board(), _board());
       expect(
@@ -240,8 +205,7 @@ void main() {
             field: 'standing',
             value: _board(standing: _standing(rank: 1, score: 80)),
           ),
-          // `null` and a number must differ, or a screen could not tell "there are 12"
-          // from "there are more than this page holds".
+
           (field: 'cohortSize', value: _board(cohortSize: null)),
         ],
       );
@@ -261,11 +225,6 @@ void main() {
     });
 
     test('`LeaderboardState`, and `failure`/`board` are independent', () {
-      // The cubit state a fourth section slots into. `window` is the field with the
-      // most surprising equality: two states differing **only** in window must not be
-      // equal, because that is what stops the previous window's rows being drawn under
-      // a new window's heading — the confusion `LeaderboardCubit.load` empties first
-      // to prevent, and this asserts the state can represent the difference.
       _equalAndDistinct(
         'LeaderboardState',
         _leaderboardState(),
@@ -274,7 +233,7 @@ void main() {
       _differsInEveryField(
         'LeaderboardState',
         _leaderboardState(),
-        fields: 4,
+        fields: 7,
         variants: <({String field, LeaderboardState value})>[
           (
             field: 'status',
@@ -298,6 +257,15 @@ void main() {
               ),
             ),
           ),
+          (
+            field: 'metric',
+            value: _leaderboardState(metric: LeaderboardMetric.streaks),
+          ),
+          (
+            field: 'cheered',
+            value: _leaderboardState(cheered: const <String>{'peter'}),
+          ),
+          (field: 'readerName', value: _leaderboardState(readerName: 'David')),
         ],
       );
     });
@@ -342,9 +310,63 @@ void main() {
           (field: 'longestStreak', value: _submit(longestStreak: 7)),
           (field: 'readingCompleted', value: _submit(readingCompleted: false)),
         ],
-        // The field this mutation was caught by. It is the seventh of seven and
-        // the list above is the seventh entry — the count assertion is what turns
-        // "someone remembered to name it" into "the list is complete".
+      );
+    });
+
+    test('`StreakHistoryEntry`', () {
+      _equalAndDistinct('StreakHistoryEntry', _historyRow(), _historyRow());
+      _differsInEveryField(
+        'StreakHistoryEntry',
+        _historyRow(),
+        fields: 12,
+        variants: <({String field, StreakHistoryEntry value})>[
+          (field: 'readingId', value: _historyRow(readingId: _otherUserId())),
+          (
+            field: 'scheduledDate',
+            value: _historyRow(scheduledDate: '2026-10-04'),
+          ),
+          (field: 'bookNumber', value: _historyRow(bookNumber: 19)),
+          (field: 'bookNameEn', value: _historyRow(bookNameEn: 'Psalms')),
+          (field: 'bookNameAr', value: _historyRow(bookNameAr: 'المزامير')),
+          (field: 'referenceEn', value: _historyRow(referenceEn: 'Ps 23:1')),
+          (
+            field: 'referenceAr',
+            value: _historyRow(referenceAr: 'المزامير 23: 1'),
+          ),
+          (field: 'totalQuestions', value: _historyRow(totalQuestions: 6)),
+          (
+            field: 'answeredQuestions',
+            value: _historyRow(answeredQuestions: 2),
+          ),
+          (field: 'correctAnswers', value: _historyRow(correctAnswers: 1)),
+          (field: 'pointsEarned', value: _historyRow(pointsEarned: 10)),
+          (field: 'isCompleted', value: _historyRow(isCompleted: true)),
+        ],
+      );
+    });
+
+    test('`LibraryBook`', () {
+      _equalAndDistinct('LibraryBook', _libraryBook(), _libraryBook());
+      _differsInEveryField(
+        'LibraryBook',
+        _libraryBook(),
+        fields: 7,
+        variants: <({String field, LibraryBook value})>[
+          (field: 'id', value: _libraryBook(id: 'john')),
+          (field: 'nameEn', value: _libraryBook(nameEn: 'john')),
+          (field: 'nameAr', value: _libraryBook(nameAr: 'يوحنا')),
+          (
+            field: 'category',
+            value: _libraryBook(category: LibraryCategory.gospel),
+          ),
+          (field: 'sealed', value: _libraryBook(sealed: true)),
+          (field: 'bloomArgb', value: _libraryBook(bloomArgb: 0x80F4E3B2)),
+          (field: 'verseCount', value: _libraryBook(verseCount: null)),
+        ],
+
+        note:
+            'the nullable `verseCount` is varied to null, which is the sealed '
+            'books\' real state (`redesign.html:1032-1035` holds no verse array)',
       );
     });
 
@@ -360,10 +382,7 @@ void main() {
           (field: 'displayName', value: _session(displayName: 'Someone')),
           (field: 'initials', value: _session(initials: 'XX')),
           (field: 'role', value: _session(role: UserRole.adminServant)),
-          // A different **instant**. `DateTime`'s `==` is by value, so this field
-          // was never identity-compared — `equatable` used plain `==` and freezed
-          // does the same. Worth saying, because "a `DateTime` field" is the one
-          // field type where identity and equality genuinely differ.
+
           (field: 'createdAt', value: _session(createdAt: _laterInstant())),
         ],
       );
@@ -396,6 +415,104 @@ void main() {
       );
     });
 
+    test('`JourneyState`', () {
+      _equalAndDistinct('JourneyState', _journeyState(), _journeyState());
+      _differsInEveryField(
+        'JourneyState',
+        _journeyState(),
+        fields: 8,
+        variants: <({String field, JourneyState value})>[
+          (
+            field: 'status',
+            value: _journeyState(
+              status: JourneyStatus.failed,
+              session: _session(),
+              summary: _streak(),
+              rings: _rings(),
+              shelf: _shelf(),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'session',
+            value: _journeyState(
+              session: _session(displayName: 'Another Reader'),
+              summary: _streak(),
+              rings: _rings(),
+              shelf: _shelf(),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'summary',
+            value: _journeyState(
+              session: _session(),
+              summary: _streak(currentStreak: 9),
+              rings: _rings(),
+              shelf: _shelf(),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'rings',
+            value: _journeyState(
+              session: _session(),
+              summary: _streak(),
+              rings: _rings(completion: 0.5),
+              shelf: _shelf(),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'constellations',
+            value: _journeyState(
+              session: _session(),
+              summary: _streak(),
+              rings: _rings(),
+              constellations: 3,
+              shelf: _shelf(),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'starsLit',
+            value: _journeyState(
+              session: _session(),
+              summary: _streak(),
+              rings: _rings(),
+              starsLit: 11,
+              shelf: _shelf(),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'shelf',
+            value: _journeyState(
+              session: _session(),
+              summary: _streak(),
+              rings: _rings(),
+              shelf: _shelf(total: 24),
+              failure: _failure(),
+            ),
+          ),
+          (
+            field: 'failure',
+            value: _journeyState(
+              session: _session(),
+              summary: _streak(),
+              rings: _rings(),
+              shelf: _shelf(),
+              failure: Failure(
+                kind: FailureKind.network,
+                message: _text('boom'),
+                statusCode: _int(500),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+
     test('`RefreshedQuestions`', () {
       _equalAndDistinct('RefreshedQuestions', _refreshed(), _refreshed());
       _differsInEveryField(
@@ -419,6 +536,383 @@ void main() {
           (field: 'readingId', value: _params(readingId: 'other')),
           (field: 'questionId', value: _params(questionId: 'question-2')),
           (field: 'answer', value: _params(answer: 'B')),
+        ],
+      );
+    });
+  });
+
+  group('the servant portal', () {
+    test('`ExcludedVerse`', () {
+      _equalAndDistinct('ExcludedVerse', _excludedVerse(), _excludedVerse());
+      _differsInEveryField(
+        'ExcludedVerse',
+        _excludedVerse(),
+        fields: 2,
+        variants: <({String field, ExcludedVerse value})>[
+          (field: 'chapter', value: _excludedVerse(chapter: 4)),
+          (field: 'verse', value: _excludedVerse(verse: 7)),
+        ],
+      );
+    });
+
+    test('`ReadingSchedule`', () {
+      _equalAndDistinct('ReadingSchedule', _schedule(), _schedule());
+      _differsInEveryField(
+        'ReadingSchedule',
+        _schedule(),
+        fields: 9,
+        variants: <({String field, ReadingSchedule value})>[
+          (field: 'groupIds', value: _schedule(groupIds: <int>[4])),
+          (
+            field: 'scheduledDate',
+            value: _schedule(scheduledDate: '2026-10-22'),
+          ),
+          (field: 'bookNumber', value: _schedule(bookNumber: 44)),
+          (field: 'startChapter', value: _schedule(startChapter: 2)),
+          (field: 'startVerse', value: _schedule(startVerse: 3)),
+
+          (field: 'endChapter', value: _schedule(endChapter: null)),
+          (field: 'endVerse', value: _schedule(endVerse: 6)),
+          (
+            field: 'excludedVerses',
+            value: _schedule(excludedVerses: <ExcludedVerse>[]),
+          ),
+          (
+            field: 'generateAiQuestions',
+            value: _schedule(generateAiQuestions: true),
+          ),
+        ],
+      );
+    });
+
+    test('`ScheduleResult`', () {
+      _equalAndDistinct('ScheduleResult', _scheduleResult(), _scheduleResult());
+      _differsInEveryField(
+        'ScheduleResult',
+        _scheduleResult(),
+        fields: 2,
+        variants: <({String field, ScheduleResult value})>[
+          (field: 'message', value: _scheduleResult(message: 'other')),
+          (field: 'readingIds', value: _scheduleResult(readingIds: <String>[])),
+        ],
+      );
+    });
+
+    test('`QuestionOption`', () {
+      _equalAndDistinct('QuestionOption', _option(), _option());
+      _differsInEveryField(
+        'QuestionOption',
+        _option(),
+        fields: 2,
+        variants: <({String field, QuestionOption value})>[
+          (field: 'ar', value: _option(ar: 'آخر')),
+          (field: 'en', value: _option(en: 'Another')),
+        ],
+      );
+    });
+
+    test('`QuestionDraft`', () {
+      _equalAndDistinct('QuestionDraft', _questionDraft(), _questionDraft());
+      _differsInEveryField(
+        'QuestionDraft',
+        _questionDraft(),
+        fields: 8,
+        variants: <({String field, QuestionDraft value})>[
+          (field: 'type', value: _questionDraft(type: QuestionType.trueFalse)),
+          (field: 'promptAr', value: _questionDraft(promptAr: 'سؤال آخر')),
+          (
+            field: 'promptEn',
+            value: _questionDraft(promptEn: 'Another question'),
+          ),
+          (
+            field: 'options',
+            value: _questionDraft(options: <String, QuestionOption>{}),
+          ),
+          (field: 'correctAnswer', value: _questionDraft(correctAnswer: 'B')),
+          (field: 'pointsValue', value: _questionDraft(pointsValue: 20)),
+          (field: 'sortOrder', value: _questionDraft(sortOrder: 2)),
+          (field: 'isApproved', value: _questionDraft(isApproved: false)),
+        ],
+      );
+    });
+
+    test('`CommitResult`', () {
+      _equalAndDistinct('CommitResult', _commitResult(), _commitResult());
+      _differsInEveryField(
+        'CommitResult',
+        _commitResult(),
+        fields: 2,
+        variants: <({String field, CommitResult value})>[
+          (field: 'message', value: _commitResult(message: 'other')),
+          (field: 'questionIds', value: _commitResult(questionIds: <String>[])),
+        ],
+      );
+    });
+
+    test('`RosterStudent`', () {
+      _equalAndDistinct('RosterStudent', _rosterStudent(), _rosterStudent());
+      _differsInEveryField(
+        'RosterStudent',
+        _rosterStudent(),
+        fields: 8,
+        variants: <({String field, RosterStudent value})>[
+          (field: 'userId', value: _rosterStudent(userId: 'other')),
+          (field: 'fullName', value: _rosterStudent(fullName: 'Someone Else')),
+          (field: 'preferredLang', value: _rosterStudent(preferredLang: 'ar')),
+          (field: 'totalPoints', value: _rosterStudent(totalPoints: 90)),
+          (field: 'currentStreak', value: _rosterStudent(currentStreak: 7)),
+          (
+            field: 'pointsEarnedToday',
+            value: _rosterStudent(pointsEarnedToday: 20),
+          ),
+          (
+            field: 'completedToday',
+            value: _rosterStudent(completedToday: false),
+          ),
+          (
+            field: 'questionsProgress',
+            value: _rosterStudent(questionsProgress: '5/5'),
+          ),
+        ],
+      );
+    });
+
+    test('`ServantReport`', () {
+      _equalAndDistinct('ServantReport', _servantReport(), _servantReport());
+      _differsInEveryField(
+        'ServantReport',
+        _servantReport(),
+        fields: 5,
+        variants: <({String field, ServantReport value})>[
+          (field: 'groupId', value: _servantReport(groupId: 4)),
+          (
+            field: 'reportDate',
+            value: _servantReport(reportDate: '2026-10-22'),
+          ),
+          (field: 'totalStudents', value: _servantReport(totalStudents: 9)),
+          (field: 'completedCount', value: _servantReport(completedCount: 0)),
+          (
+            field: 'students',
+            value: _servantReport(students: <RosterStudent>[]),
+          ),
+        ],
+      );
+    });
+
+    test('`CommitQuestionsParams`', () {
+      _equalAndDistinct(
+        'CommitQuestionsParams',
+        _commitParams(),
+        _commitParams(),
+      );
+      _differsInEveryField(
+        'CommitQuestionsParams',
+        _commitParams(),
+        fields: 2,
+        variants: <({String field, CommitQuestionsParams value})>[
+          (field: 'readingId', value: _commitParams(readingId: 'other')),
+          (
+            field: 'questions',
+            value: _commitParams(questions: <QuestionDraft>[]),
+          ),
+        ],
+      );
+    });
+
+    test('`GenerateAiDraftParams`', () {
+      _equalAndDistinct(
+        'GenerateAiDraftParams',
+        _draftParams(),
+        _draftParams(),
+      );
+      _differsInEveryField(
+        'GenerateAiDraftParams',
+        _draftParams(),
+        fields: 2,
+        variants: <({String field, GenerateAiDraftParams value})>[
+          (field: 'readingId', value: _draftParams(readingId: 'other')),
+          (field: 'type', value: _draftParams(type: QuestionType.trueFalse)),
+        ],
+      );
+    });
+
+    test('`DailyReportQuery`', () {
+      _equalAndDistinct('DailyReportQuery', _reportQuery(), _reportQuery());
+      _differsInEveryField(
+        'DailyReportQuery',
+        _reportQuery(),
+        fields: 2,
+        variants: <({String field, DailyReportQuery value})>[
+          (field: 'groupId', value: _reportQuery(groupId: 4)),
+          (field: 'date', value: _reportQuery(date: '2026-10-22')),
+        ],
+      );
+    });
+  });
+
+  group('the servant portal\'s states', () {
+    test('`ServantReportState`', () {
+      _equalAndDistinct(
+        'ServantReportState',
+        _servantReportState(),
+        _servantReportState(),
+      );
+      _differsInEveryField(
+        'ServantReportState',
+        _servantReportState(),
+        fields: 6,
+        variants: <({String field, ServantReportState value})>[
+          (
+            field: 'status',
+            value: _servantReportState(status: ServantReportStatus.ready),
+          ),
+          (field: 'groupIdText', value: _servantReportState(groupIdText: '4')),
+          (
+            field: 'dateText',
+            value: _servantReportState(dateText: '2026-10-22'),
+          ),
+          (
+            field: 'report',
+            value: _servantReportState(report: _servantReport()),
+          ),
+          (field: 'failure', value: _servantReportState(failure: _failure())),
+          (
+            field: 'formError',
+            value: _servantReportState(
+              formError: ServantReportFormError.invalidGroupId,
+            ),
+          ),
+        ],
+      );
+    });
+
+    test('`ScheduleReadingForm`', () {
+      _equalAndDistinct(
+        'ScheduleReadingForm',
+        _scheduleForm(),
+        _scheduleForm(),
+      );
+      _differsInEveryField(
+        'ScheduleReadingForm',
+        _scheduleForm(),
+        fields: 9,
+        variants: <({String field, ScheduleReadingForm value})>[
+          (field: 'groupIdsText', value: _scheduleForm(groupIdsText: '4')),
+          (
+            field: 'scheduledDateText',
+            value: _scheduleForm(scheduledDateText: '2026-10-22'),
+          ),
+          (field: 'bookNumberText', value: _scheduleForm(bookNumberText: '44')),
+          (
+            field: 'startChapterText',
+            value: _scheduleForm(startChapterText: '4'),
+          ),
+          (field: 'startVerseText', value: _scheduleForm(startVerseText: '2')),
+          (field: 'endChapterText', value: _scheduleForm(endChapterText: '5')),
+          (field: 'endVerseText', value: _scheduleForm(endVerseText: '6')),
+          (
+            field: 'excludedVersesText',
+            value: _scheduleForm(excludedVersesText: '3:2'),
+          ),
+          (
+            field: 'generateAiQuestions',
+            value: _scheduleForm(generateAiQuestions: true),
+          ),
+        ],
+      );
+    });
+
+    test('`ScheduleReadingState`', () {
+      _equalAndDistinct(
+        'ScheduleReadingState',
+        _scheduleReadingState(),
+        _scheduleReadingState(),
+      );
+      _differsInEveryField(
+        'ScheduleReadingState',
+        _scheduleReadingState(),
+        fields: 6,
+        variants: <({String field, ScheduleReadingState value})>[
+          (
+            field: 'status',
+            value: _scheduleReadingState(
+              status: ScheduleReadingStatus.submitting,
+            ),
+          ),
+          (
+            field: 'form',
+            value: _scheduleReadingState(
+              form: _scheduleForm(groupIdsText: '4'),
+            ),
+          ),
+          (
+            field: 'result',
+            value: _scheduleReadingState(result: _scheduleResult()),
+          ),
+          (field: 'failure', value: _scheduleReadingState(failure: _failure())),
+          (
+            field: 'formError',
+            value: _scheduleReadingState(
+              formError: ScheduleReadingFormError.reversedRange,
+            ),
+          ),
+          (
+            field: 'formField',
+            value: _scheduleReadingState(
+              formField: ScheduleReadingField.startChapter,
+            ),
+          ),
+        ],
+      );
+    });
+
+    test('`QuestionAuthoringState`', () {
+      _equalAndDistinct(
+        'QuestionAuthoringState',
+        _questionAuthoringState(),
+        _questionAuthoringState(),
+      );
+      _differsInEveryField(
+        'QuestionAuthoringState',
+        _questionAuthoringState(),
+        fields: 8,
+        variants: <({String field, QuestionAuthoringState value})>[
+          (
+            field: 'status',
+            value: _questionAuthoringState(
+              status: QuestionAuthoringStatus.working,
+            ),
+          ),
+          (
+            field: 'readingId',
+            value: _questionAuthoringState(readingId: 'reading-2'),
+          ),
+          (
+            field: 'draft',
+            value: _questionAuthoringState(draft: _questionDraft()),
+          ),
+          (
+            field: 'commitResult',
+            value: _questionAuthoringState(commitResult: _commitResult()),
+          ),
+          (
+            field: 'failure',
+            value: _questionAuthoringState(failure: _failure()),
+          ),
+          (
+            field: 'formError',
+            value: _questionAuthoringState(
+              formError: QuestionAuthoringFormError.emptyPrompt,
+            ),
+          ),
+          (
+            field: 'pointsText',
+            value: _questionAuthoringState(pointsText: '20'),
+          ),
+          (
+            field: 'sortOrderText',
+            value: _questionAuthoringState(sortOrderText: '2'),
+          ),
         ],
       );
     });
@@ -462,7 +956,7 @@ void main() {
       _differsInEveryField(
         'AuthState',
         _authState(),
-        fields: 10,
+        fields: 11,
         variants: <({String field, AuthState value})>[
           (
             field: 'status',
@@ -486,6 +980,8 @@ void main() {
           ),
           (field: 'formError', value: _authState().withFormError('boom')),
           (field: 'session', value: _authState(session: _session())),
+
+          (field: 'role', value: _authState(role: UserRole.adminServant)),
         ],
         note:
             'the four nullable fields are reachable ONLY through the writers — '
@@ -493,12 +989,6 @@ void main() {
             '`withFormError`, which is the mechanical half of that decision',
       );
 
-      // The clearing half, asserted as an **equality** rather than a difference:
-      // two calls, because `withFormError(null)` on a state that carries no error
-      // yet *is* the state, and asserting them unequal would be asserting that a
-      // writer did nothing. This is the one writer that can clear a nullable
-      // field, so it is asserted here — "switched off" must not quietly become
-      // "nobody noticed it was missing".
       _equalAndDistinct(
         'AuthState',
         _authState().withFormError('boom').withFormError(null),
@@ -595,20 +1085,12 @@ void main() {
       );
     });
 
-    // ## PHASE 9'S TWO, AND THE ONE THAT MATTERS MOST IS THE NULLABLE ONE
-    //
-    // `UserSettings.language` is the only nullable field in either type, and it is
-    // nullable **on purpose** — `null` means "follow the platform", a third answer
-    // rather than an absence. So it gets a variant in **both** directions: setting it
-    // and clearing it must both produce an unequal instance, and only a *generated*
-    // `copyWith` gives the clearing half. That is the §2.1 hazard this file was built
-    // for and the reason it lists a variant per field rather than sampling.
     test('`UserSettings`', () {
       _equalAndDistinct('UserSettings', _userSettings(), _userSettings());
       _differsInEveryField(
         'UserSettings',
         _userSettings(),
-        fields: 4,
+        fields: 6,
         variants: <({String field, UserSettings value})>[
           (
             field: 'themeMode',
@@ -620,6 +1102,8 @@ void main() {
             value: _userSettings(language: ReadingLanguage.arabic),
           ),
           (field: 'reducedMotion', value: _userSettings(reducedMotion: true)),
+          (field: 'veilWitnesses', value: _userSettings(veilWitnesses: true)),
+          (field: 'showPodium', value: _userSettings(showPodium: false)),
         ],
       );
     });
@@ -670,11 +1154,7 @@ void main() {
   });
 
   group('events', () {
-    // Every event below has exactly one field, so each gets one variant and the
-    // count is 1. The seven field-less events get the other half of the claim,
-    // recorded rather than asserted — see the group below.
-
-    test('the seven events that carry a field', () {
+    test('the eight events that carry a field', () {
       _differsInEveryField(
         'AuthEmailChanged',
         AuthEmailChanged(_text('a@example.com')),
@@ -734,23 +1214,15 @@ void main() {
         () => QuizOptionSelected(_text('A')),
         () => QuizOptionSelected(_text('B')),
       );
+
+      _oneFieldEvent<AuthRoleChanged>(
+        'AuthRoleChanged',
+        () => AuthRoleChanged(_role(UserRole.kid)),
+        () => AuthRoleChanged(_role(UserRole.adminServant)),
+      );
     });
 
     test('the seven field-less events are told apart by their type', () {
-      // Recorded as an assertion rather than a comment because it is the only
-      // half of the claim that is writable for these seven, and it is the half
-      // with consequences: `bloc` applies `distinct()` to its event stream, so if
-      // two field-less events compared equal, a `QuizAdvanced` would be swallowed
-      // behind a `QuizAnswerChecked` and the reader's press would do nothing.
-      //
-      // ## AND THERE IS **NO** "TWO `QuizAnswerChecked`s ARE EQUAL" ASSERTION
-      //
-      // Because it cannot be written without proving nothing. `const
-      // QuizAnswerChecked()` is canonicalised by Dart into ONE instance, so two of
-      // them are `identical` and any `==` returns true on that fast path. Building
-      // two non-const instances is impossible to spell without an `// ignore:` for
-      // `prefer_const_constructors`, and this repository uses none —
-      // `home_bloc_test.dart` records the same argument for `HomeCleared`.
       final Set<Object> seven = <Object>{
         const AuthStarted(),
         const AuthPasswordVisibilityToggled(),
@@ -778,26 +1250,37 @@ void main() {
   });
 
   group('the coverage is not vacuous', () {
-    // The two-way check, and it is what turns this file from a pile of equality
-    // assertions into a gate over the *whole* converted set:
-    //
-    // * every name asserted above must be a class `freezed` owns — otherwise this
-    //   file asserts equality of something the migration never touched; and
-    // * every class `freezed` owns must appear in [_assertedTypeNames] — otherwise a
-    //   type converted without a word here, and this file reports a clean run over
-    //   a smaller set than it claims.
     test('every type asserted above is one freezed declares', () {
       final Set<String> converted = freezedTypeNamesInLib();
       expect(
         converted,
-        hasLength(41),
+        hasLength(62),
         reason:
-            'the converted set moved. 23 classes, 14 events and 3 sealed bases is '
+            'the converted set moved. 25 classes, 15 events and 3 sealed bases is '
             'what it now holds: the migration produced 17 classes, Phase 9 added '
-            '`UserSettings` and `SettingsState`, and Phase 1 added '
-            '`LeaderboardRow`, `LeaderboardStanding`, `LeaderboardBoard` and '
-            '`LeaderboardQuery`. If this number moved, the migration or the phase '
-            'moved and this file has to be told',
+            '`UserSettings` and `SettingsState`, Phase 1 added '
+            '`LeaderboardRow`, `LeaderboardStanding`, `LeaderboardBoard`, '
+            '`LeaderboardQuery` and `LeaderboardState`, Phase 3 added '
+            '`SkyEntry` and `SkyState`, and Phase 5.2 added `StreakHistoryEntry` '
+            'and `LibraryBook` — the last of which is the first freezed type '
+            'under `features/` whose equality is a *fiction\'s* equality, '
+            'because the catalogue is ADR-0022\'s invented data behind a port. '
+            '**46 → 47 in the servant portal\'s Task 1**, for `AuthRoleChanged` — '
+            'the event that carries the role the reader chose on the login form. '
+            '**58 → 62 in the servant portal\'s Task 4**, for the three cubit '
+            'states and the form object — `ServantReportState`, '
+            '`ScheduleReadingForm`, `ScheduleReadingState` and '
+            '`QuestionAuthoringState`. **Two of the three states are '
+            '`@Freezed(copyWith: false)`**, so the sweep below is the only thing '
+            'that can see a field a partial writer would have skipped. '
+            '**47 → 58 in the servant portal\'s Task 3**, for that feature\'s '
+            '**eleven**: eight entities (`ExcludedVerse`, `ReadingSchedule`, '
+            '`ScheduleResult`, `QuestionOption`, `QuestionDraft`, '
+            '`CommitResult`, `RosterStudent`, `ServantReport`) and three params '
+            'objects (`CommitQuestionsParams`, `GenerateAiDraftParams`, '
+            '`DailyReportQuery`). '
+            'If this number moved, the migration or the phase moved and this '
+            'file has to be told',
       );
       for (final String name in _assertedTypeNames) {
         expect(
@@ -825,11 +1308,6 @@ void main() {
   });
 }
 
-/// Asserts [a] and [b] are equal **and** are two objects.
-///
-/// The `identical` guard comes first so that a construction change which made the
-/// pair one canonicalised instance turns this red instead of quietly turning the
-/// whole file into `expect(x, x)`.
 void _equalAndDistinct<T extends Object>(
   String label,
   T a,
@@ -851,13 +1329,6 @@ void _equalAndDistinct<T extends Object>(
   );
 }
 
-/// Asserts that changing **each** declared field makes the two unequal.
-///
-/// [fields] is the declared field count, and it is asserted against the list
-/// length: without it, a variant nobody remembered to write is a hole shaped like
-/// the fields nobody remembered. That hole is not hypothetical — the first version
-/// of this file sampled two of `SubmitResult`'s seven fields and a dropped
-/// `readingCompleted` sailed through it.
 void _differsInEveryField<T extends Object>(
   String label,
   T base, {
@@ -887,8 +1358,6 @@ void _differsInEveryField<T extends Object>(
   );
 }
 
-/// The whole claim for an event with exactly one field: two equal instances, and
-/// one that differs.
 void _oneFieldEvent<T extends Object>(
   String label,
   T Function() build,
@@ -905,13 +1374,10 @@ void _oneFieldEvent<T extends Object>(
   );
 }
 
-/// The field name of a one-field event, for the failure message.
-///
-/// Taken from the class rather than hard-coded per call so a second field added
-/// to an event shows up as a wrong name here instead of a silent single variant.
 String _onlyFieldOf(Object event) {
   if (event is AuthEmailChanged) return 'email';
   if (event is AuthPasswordChanged) return 'password';
+  if (event is AuthRoleChanged) return 'role';
   if (event is HomeStarted) return 'language';
   if (event is HomeRetried) return 'language';
   if (event is QuizStarted) return 'language';
@@ -920,21 +1386,27 @@ String _onlyFieldOf(Object event) {
   throw StateError('no field name is known for $event');
 }
 
-/// Every type this file asserts equality for.
-///
-/// A hand-written list on purpose, and the group above is what keeps it honest:
-/// `freezedTypeNamesInLib()` derives the truth from `lib/`, and this file fails if
-/// the two disagree in either direction. The alternative — discovering the types
-/// here too — would mean discovering the *assertions*, which a scanner cannot do.
 const Set<String> _assertedTypeNames = <String>{
-  // The 17 classes with fields of their own.
+  'JourneyState',
+
+  'ServantReportState',
+  'ScheduleReadingForm',
+  'ScheduleReadingState',
+  'QuestionAuthoringState',
+
   'Verse',
   'ScriptureText',
   'TodayReading',
   'Question',
   'StreakSummary',
-  // Phase 1's four. `LeaderboardBoard` is the first entity in `core/domain` with a
-  // `List` field, so its `==` is asserted over list *contents* rather than assumed.
+
+  'SkyEntry',
+
+  'StreakHistoryEntry',
+  'LibraryBook',
+
+  'SkyState',
+
   'LeaderboardRow',
   'LeaderboardStanding',
   'LeaderboardBoard',
@@ -952,10 +1424,10 @@ const Set<String> _assertedTypeNames = <String>{
   'HomeState',
   'QuizState',
   'ReadingState',
-  // Phase 9's two.
+
   'UserSettings',
   'SettingsState',
-  // The 7 events with a field…
+
   'AuthEmailChanged',
   'AuthPasswordChanged',
   'HomeStarted',
@@ -963,7 +1435,7 @@ const Set<String> _assertedTypeNames = <String>{
   'QuizStarted',
   'QuizRetried',
   'QuizOptionSelected',
-  // …and the 7 with none.
+
   'AuthStarted',
   'AuthPasswordVisibilityToggled',
   'AuthSubmitted',
@@ -971,19 +1443,25 @@ const Set<String> _assertedTypeNames = <String>{
   'HomeCleared',
   'QuizAnswerChecked',
   'QuizAdvanced',
-  // And the 3 sealed bases. They carry no fields and are never instantiated, so
-  // the only claim made about each is that `lib/` says freezed owns it — see the
-  // group above. Listed so the count reconciles.
+
+  'AuthRoleChanged',
+
+  'ExcludedVerse',
+  'ReadingSchedule',
+  'ScheduleResult',
+  'QuestionOption',
+  'QuestionDraft',
+  'CommitResult',
+  'RosterStudent',
+  'ServantReport',
+  'CommitQuestionsParams',
+  'GenerateAiDraftParams',
+  'DailyReportQuery',
+
   'AuthEvent',
   'HomeEvent',
   'QuizEvent',
 };
-
-// --- builders ------------------------------------------------------------
-//
-// Every one takes its fields as parameters and returns a **new** object. None is
-// `const`, so no call can be canonicalised against another — which is the whole
-// reason these exist instead of `const` literals.
 
 Verse _verse({
   int bookNumber = 43,
@@ -1102,13 +1580,21 @@ StreakSummary _streak({
   daysToMilestone: _int(daysToMilestone),
 );
 
-/// A row whose initials come from `'Peter George (Grade 6)'`, the seeded name.
-LeaderboardRow _row({int rank = 1, int score = 80, String initials = 'PG'}) =>
-    LeaderboardRow(
-      rank: _int(rank),
-      score: _int(score),
-      initials: _text(initials),
-    );
+LeaderboardRow _row({
+  int rank = 1,
+  int score = 80,
+  String initials = 'PG',
+  String userId = '22222222-2222-2222-2222-222222222222',
+  String fullName = 'Peter George (Grade 6)',
+  int currentStreak = 12,
+}) => LeaderboardRow(
+  rank: _int(rank),
+  score: _int(score),
+  initials: _text(initials),
+  userId: _text(userId),
+  fullName: _text(fullName),
+  currentStreak: _int(currentStreak),
+);
 
 LeaderboardStanding _standing({int? rank = 2, int score = 50}) =>
     LeaderboardStanding(rank: rank, score: _int(score));
@@ -1132,11 +1618,17 @@ LeaderboardState _leaderboardState({
   LeaderboardWindow window = LeaderboardWindow.weekly,
   LeaderboardBoard? board,
   Failure? failure,
+  LeaderboardMetric metric = LeaderboardMetric.light,
+  Set<String> cheered = const <String>{},
+  String? readerName,
 }) => LeaderboardState(
   status: status,
   window: window,
   board: board,
   failure: failure,
+  metric: metric,
+  cheered: cheered,
+  readerName: readerName,
 );
 
 LeaderboardQuery _query({
@@ -1174,11 +1666,7 @@ AuthSession _session({
   email: _text(email),
   displayName: _text(displayName),
   initials: _text(initials),
-  // NOT `_text(role)`. Every other field runs through the `_text` salt because
-  // they are all `String`s and the salt makes "same value" and "same literal"
-  // distinguishable; a `UserRole` has no literal to salt, and enums are already
-  // canonicalised. Passing it through unchanged is what keeps this variant a
-  // different *value* rather than the same one.
+
   role: role,
   createdAt: createdAt ?? _firstInstant(),
 );
@@ -1195,17 +1683,58 @@ QuizAnswer _answer({
 
 QuizSession _session_({
   String readingId = 'reading-1',
+  String reference = 'John 3:1-5',
+  int pointsEarnedToday = 0,
   List<QuizAnswer>? answers,
 }) => QuizSession(
   readingId: _text(readingId),
+  reference: _text(reference),
+  pointsEarnedToday: pointsEarnedToday,
   answers: answers ?? <QuizAnswer>[_answer()],
 );
 
+JourneyState _journeyState({
+  JourneyStatus status = JourneyStatus.ready,
+  AuthSession? session,
+  StreakSummary? summary,
+  JourneyRings? rings,
+  int constellations = 0,
+  int starsLit = 0,
+  MedalShelf? shelf,
+  Failure? failure,
+}) => JourneyState(
+  status: status,
+  session: session ?? _session(),
+  summary: summary ?? _streak(),
+  rings: rings ?? _rings(),
+  shelf: shelf ?? _shelf(),
+  failure: failure ?? _failure(),
+);
+
+JourneyRings _rings({
+  double completion = 0.25,
+  int answered = 12,
+  double accuracy = 0.75,
+  double answeredShare = 0.5,
+}) => JourneyRings(
+  completion: completion,
+  answered: answered,
+  accuracy: accuracy,
+  answeredShare: answeredShare,
+);
+
+MedalShelf _shelf({int total = 12}) =>
+    MedalShelf(earned: <Medal>[Medal.firstLight], total: total);
+
 RefreshedQuestions _refreshed({
   String readingId = 'reading-1',
+  String reference = 'John 3:1-5',
+  int pointsEarnedToday = 0,
   List<Question>? questions,
 }) => RefreshedQuestions(
   readingId: _text(readingId),
+  reference: _text(reference),
+  pointsEarnedToday: pointsEarnedToday,
   questions: questions ?? <Question>[_question()],
 );
 
@@ -1219,19 +1748,59 @@ SubmitAnswerParams _params({
   answer: _text(answer),
 );
 
+StreakHistoryEntry _historyRow({
+  String readingId = 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+  String scheduledDate = '2026-10-03',
+  int bookNumber = 43,
+  String bookNameEn = 'John',
+  String bookNameAr = 'يوحنا',
+  String referenceEn = 'John 3:1-5',
+  String referenceAr = 'يوحنا 3: 1-5',
+  int totalQuestions = 5,
+  int answeredQuestions = 5,
+  int correctAnswers = 4,
+  int pointsEarned = 40,
+  bool isCompleted = false,
+}) => StreakHistoryEntry(
+  readingId: _text(readingId),
+  scheduledDate: _text(scheduledDate),
+  bookNumber: _int(bookNumber),
+  bookNameEn: _text(bookNameEn),
+  bookNameAr: _text(bookNameAr),
+  referenceEn: _text(referenceEn),
+  referenceAr: _text(referenceAr),
+  totalQuestions: _int(totalQuestions),
+  answeredQuestions: _int(answeredQuestions),
+  correctAnswers: _int(correctAnswers),
+  pointsEarned: _int(pointsEarned),
+  isCompleted: _bool(isCompleted),
+);
+
+LibraryBook _libraryBook({
+  String id = 'psalms',
+  String nameEn = 'psalms',
+  String nameAr = 'المزامير',
+  LibraryCategory category = LibraryCategory.poetry,
+  bool sealed = false,
+  int bloomArgb = 0x8CE457D6,
+  int? verseCount = 6,
+}) => LibraryBook(
+  id: _text(id),
+  nameEn: _text(nameEn),
+  nameAr: _text(nameAr),
+  category: category,
+  sealed: _bool(sealed),
+  bloomArgb: _int(bloomArgb),
+  verseCount: verseCount == null ? null : _int(verseCount),
+);
+
 LoginCredentials _credentials({
   String email = 'reader@example.com',
   String password = 'correct-horse-battery-staple',
 }) => LoginCredentials(email: _text(email), password: _text(password));
 
-LoginValidation _valid() => LoginValidation(
-  // Both reached through a call, which keeps this out of constant-folded
-  // territory: a `const LoginValidation(emailError: null, passwordError: null)`
-  // would be canonicalised and the pair above would be `identical`. That is this
-  // file's whole subject, applied to its own fixtures.
-  emailError: _absent(),
-  passwordError: _absent(),
-);
+LoginValidation _valid() =>
+    LoginValidation(emailError: _absent(), passwordError: _absent());
 
 LoginValidation _invalid() => LoginValidation(
   emailError: _text(_requiredMessage()),
@@ -1246,6 +1815,7 @@ AuthState _authState({
   bool emailTouched = false,
   bool passwordTouched = false,
   AuthSession? session,
+  UserRole role = UserRole.kid,
 }) => AuthState(
   status: status,
   email: _text(email),
@@ -1254,6 +1824,7 @@ AuthState _authState({
   emailTouched: _bool(emailTouched),
   passwordTouched: _bool(passwordTouched),
   session: session,
+  role: role,
 );
 
 HomeState _homeState({
@@ -1288,14 +1859,6 @@ QuizState _quizState({
   lastResult: lastResult,
 );
 
-/// `ReadingState`'s builder, with **no** font step.
-///
-/// The parameter and the variant are gone because Phase 9 deleted the field: the
-/// reader's step is `UserSettings.fontStep`, installed app-wide by `MaterialApp`,
-/// and holding a second copy in cubit state is the "two sources of truth for one
-/// fact" the class doc rejects. So `fields: 4` below is not a smaller sample — it is
-/// the field count the class actually has, and `_differsInEveryField`'s exhaustive
-/// check is what proved the fifth one is gone.
 ReadingState _readingState({
   ReadingStatus status = ReadingStatus.ready,
   ScriptureText? scripture,
@@ -1313,11 +1876,15 @@ UserSettings _userSettings({
   int fontStep = kDefaultFontStep,
   ReadingLanguage? language,
   bool reducedMotion = false,
+  bool veilWitnesses = false,
+  bool showPodium = true,
 }) => UserSettings(
   themeMode: themeMode,
   fontStep: _int(fontStep),
   language: language,
   reducedMotion: _bool(reducedMotion),
+  veilWitnesses: _bool(veilWitnesses),
+  showPodium: _bool(showPodium),
 );
 
 SettingsState _settingsState({
@@ -1330,8 +1897,6 @@ SettingsState _settingsState({
   failure: failure,
 );
 
-// --- values --------------------------------------------------------------
-
 String _userId() => '11111111-1111-4111-8111-111111111111';
 
 String _otherUserId() => '22222222-2222-4222-8222-222222222222';
@@ -1340,10 +1905,194 @@ DateTime _firstInstant() => DateTime.utc(2026, 10, 4);
 
 DateTime _laterInstant() => DateTime.utc(2026, 10, 5);
 
-/// A `Failure` for the three states that carry one.
-///
-/// `Failure` is **not** converted — it keeps hand-written equality on purpose
-/// (§2.1 hazard 2) — so it is built here rather than varied field by field.
+ExcludedVerse _excludedVerse({int chapter = 3, int verse = 2}) =>
+    ExcludedVerse(chapter: _int(chapter), verse: _int(verse));
+
+ReadingSchedule _schedule({
+  List<int>? groupIds,
+  String scheduledDate = '2026-10-21',
+  int bookNumber = 43,
+  int startChapter = 3,
+  int startVerse = 1,
+  int? endChapter = 4,
+  int endVerse = 5,
+  List<ExcludedVerse>? excludedVerses,
+  bool generateAiQuestions = false,
+}) => ReadingSchedule(
+  groupIds: groupIds ?? <int>[_int(3)],
+  scheduledDate: _text(scheduledDate),
+  bookNumber: _int(bookNumber),
+  startChapter: _int(startChapter),
+  startVerse: _int(startVerse),
+  endChapter: endChapter == null ? null : _int(endChapter),
+  endVerse: _int(endVerse),
+  excludedVerses: excludedVerses ?? <ExcludedVerse>[_excludedVerse()],
+  generateAiQuestions: _bool(generateAiQuestions),
+);
+
+ScheduleResult _scheduleResult({
+  String message = 'Successfully scheduled reading for 1 groups',
+  List<String>? readingIds,
+}) => ScheduleResult(
+  message: _text(message),
+  readingIds: readingIds ?? <String>[_text('reading-1')],
+);
+
+QuestionOption _option({String ar = 'الخيار أ', String en = 'Option A'}) =>
+    QuestionOption(ar: _text(ar), en: _text(en));
+
+QuestionDraft _questionDraft({
+  QuestionType type = QuestionType.mcq,
+  String promptAr = 'سؤال',
+  String promptEn = 'A question',
+  Map<String, QuestionOption>? options,
+  String correctAnswer = 'A',
+  int pointsValue = 10,
+  int sortOrder = 1,
+  bool isApproved = true,
+}) => QuestionDraft(
+  type: type,
+  promptAr: _text(promptAr),
+  promptEn: _text(promptEn),
+  options: options ?? <String, QuestionOption>{_text('A'): _option()},
+  correctAnswer: _text(correctAnswer),
+  pointsValue: _int(pointsValue),
+  sortOrder: _int(sortOrder),
+  isApproved: _bool(isApproved),
+);
+
+CommitResult _commitResult({
+  String message = 'Committed 1 questions for reading',
+  List<String>? questionIds,
+}) => CommitResult(
+  message: _text(message),
+  questionIds: questionIds ?? <String>[_text('question-1')],
+);
+
+RosterStudent _rosterStudent({
+  String userId = '11111111-1111-1111-1111-111111111111',
+  String fullName = 'David Mina',
+  String preferredLang = 'en',
+  int totalPoints = 40,
+  int currentStreak = 4,
+  int pointsEarnedToday = 10,
+  bool completedToday = true,
+  String questionsProgress = '3/5',
+}) => RosterStudent(
+  userId: _text(userId),
+  fullName: _text(fullName),
+  preferredLang: _text(preferredLang),
+  totalPoints: _int(totalPoints),
+  currentStreak: _int(currentStreak),
+  pointsEarnedToday: _int(pointsEarnedToday),
+  completedToday: _bool(completedToday),
+  questionsProgress: _text(questionsProgress),
+);
+
+ServantReport _servantReport({
+  int groupId = 3,
+  String reportDate = '2026-10-21',
+  int totalStudents = 2,
+  int completedCount = 1,
+  List<RosterStudent>? students,
+}) => ServantReport(
+  groupId: _int(groupId),
+  reportDate: _text(reportDate),
+  totalStudents: _int(totalStudents),
+  completedCount: _int(completedCount),
+  students: students ?? <RosterStudent>[_rosterStudent()],
+);
+
+CommitQuestionsParams _commitParams({
+  String readingId = 'reading-1',
+  List<QuestionDraft>? questions,
+}) => CommitQuestionsParams(
+  readingId: _text(readingId),
+  questions: questions ?? <QuestionDraft>[_questionDraft()],
+);
+
+GenerateAiDraftParams _draftParams({
+  String readingId = 'reading-1',
+  QuestionType type = QuestionType.mcq,
+}) => GenerateAiDraftParams(readingId: _text(readingId), type: type);
+
+DailyReportQuery _reportQuery({int groupId = 3, String date = '2026-10-21'}) =>
+    DailyReportQuery(groupId: _int(groupId), date: _text(date));
+
+ServantReportState _servantReportState({
+  ServantReportStatus status = ServantReportStatus.idle,
+  String groupIdText = '3',
+  String dateText = '2026-10-21',
+  ServantReport? report,
+  Failure? failure,
+  ServantReportFormError? formError,
+}) => ServantReportState(
+  status: status,
+  groupIdText: _text(groupIdText),
+  dateText: _text(dateText),
+  report: report,
+  failure: failure,
+  formError: formError,
+);
+
+ScheduleReadingForm _scheduleForm({
+  String groupIdsText = '3',
+  String scheduledDateText = '2026-10-21',
+  String bookNumberText = '43',
+  String startChapterText = '3',
+  String startVerseText = '1',
+  String endChapterText = '',
+  String endVerseText = '5',
+  String excludedVersesText = '',
+  bool generateAiQuestions = false,
+}) => ScheduleReadingForm(
+  groupIdsText: _text(groupIdsText),
+  scheduledDateText: _text(scheduledDateText),
+  bookNumberText: _text(bookNumberText),
+  startChapterText: _text(startChapterText),
+  startVerseText: _text(startVerseText),
+  endChapterText: _text(endChapterText),
+  endVerseText: _text(endVerseText),
+  excludedVersesText: _text(excludedVersesText),
+  generateAiQuestions: _bool(generateAiQuestions),
+);
+
+ScheduleReadingState _scheduleReadingState({
+  ScheduleReadingStatus status = ScheduleReadingStatus.idle,
+  ScheduleReadingForm? form,
+  ScheduleResult? result,
+  Failure? failure,
+  ScheduleReadingFormError? formError,
+  ScheduleReadingField? formField,
+}) => ScheduleReadingState(
+  status: status,
+  form: form ?? _scheduleForm(),
+  result: result,
+  failure: failure,
+  formError: formError,
+  formField: formField,
+);
+
+QuestionAuthoringState _questionAuthoringState({
+  QuestionAuthoringStatus status = QuestionAuthoringStatus.ready,
+  String readingId = 'reading-1',
+  QuestionDraft? draft,
+  CommitResult? commitResult,
+  Failure? failure,
+  QuestionAuthoringFormError? formError,
+  String pointsText = '10',
+  String sortOrderText = '1',
+}) => QuestionAuthoringState(
+  status: status,
+  readingId: _text(readingId),
+  draft: draft,
+  commitResult: commitResult,
+  failure: failure,
+  formError: formError,
+  pointsText: _text(pointsText),
+  sortOrderText: _text(sortOrderText),
+);
+
 Failure _failure() => Failure(
   kind: FailureKind.server,
   message: _text('boom'),
@@ -1354,22 +2103,16 @@ String _requiredMessage() => 'This field is required';
 
 String _shortMessage() => "That password's too short";
 
-// --- the anti-canonicalisation helpers -----------------------------------
-//
-// Each returns its argument through a function call, so the value cannot be a
-// compile-time constant and `prefer_const_constructors` stays quiet without an
-// `// ignore:` — which this repository uses none of.
-
 int _int(int value) => value;
 
 String _text(String value) => value;
 
 bool _bool(bool value) => value;
 
-/// `null`, reached through a call so the class built with it is not a constant
-/// expression and cannot be canonicalised against another.
 String? _absent() => null;
 
 ReadingLanguage _language() => ReadingLanguage.english;
 
 ReadingLanguage _arabic() => ReadingLanguage.arabic;
+
+UserRole _role(UserRole role) => role;

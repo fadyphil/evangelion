@@ -5,8 +5,12 @@ import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/core/common/app_config.dart';
 import 'package:evangelion/core/common/failure.dart';
 import 'package:evangelion/core/common/result.dart';
+import 'package:evangelion/core/domain/entities/auth_session.dart';
+import 'package:evangelion/core/domain/entities/user_role.dart';
 import 'package:evangelion/core/domain/usecase/usecase.dart';
+import 'package:evangelion/core/navigation/role_access.dart';
 import 'package:evangelion/core/network/interceptors/identity_headers.dart';
+import 'package:evangelion/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:get_it/get_it.dart';
@@ -555,7 +559,7 @@ void main() {
       );
     });
 
-    test('the thirty current registrations are the ones the config names', () {
+    test('the forty-five current registrations are the ones the config names', () {
       // Spelled out rather than counted, for the reason
       // `app_routes_test.dart` gives: a parser that quietly returned entries of the
       // wrong shape would sail through a length check.
@@ -609,33 +613,152 @@ void main() {
           'lazySingleton<SignIn> signIn',
           'lazySingleton<GetCurrentSession> getCurrentSession',
           'lazySingleton<SignOut> signOut',
+          // **The servant portal's Task 1 added this**, and its position is the
+          // evidence: it lands directly after `signOut` — the last of the auth
+          // module's own providers — because injectable emits a module's
+          // providers in declaration order, and `roleAccess` is declared last
+          // in `auth_module.dart`. The generator chose this; this test asserts
+          // *which* providers exist.
+          //
+          // **It is in the PURE half on purpose.** A `RoleAccess` built over
+          // `AuthBloc` would have to name the bloc, whose only import
+          // re-exports Flutter's widget layer, and `injection.dart`'s graph is
+          // required to stay Flutter-free (AGENT_CONTEXT §6, recorded decision
+          // 4). This one is built over the pure `AuthLocalDataSource`.
+          'lazySingleton<RoleAccess> roleAccess',
           'lazySingleton<GetIt> serviceLocator',
           'lazySingleton<ApiErrorMapper> apiErrorMapper',
           'lazySingleton<TodayReadingMapper> todayReadingMapper',
           'lazySingleton<StreakSummaryMapper> streakSummaryMapper',
+          // **Phase 5.2 added this**, and its position is the evidence: directly
+          // after `streakSummaryMapper`, because it is the `/streak` history arm's
+          // mapper and injectable emits the home module's providers in declaration
+          // order. The generator chose this; this test asserts *which* providers
+          // exist.
+          'lazySingleton<StreakHistoryMapper> streakHistoryMapper',
           'lazySingleton<SubmitResultMapper> submitResultMapper',
           'lazySingleton<ReadingRepository> readingRepository',
           'lazySingleton<StreakRepository> streakRepository',
+          // **Phase 5.2 added two**, and their position is the evidence again:
+          // `LibraryCatalogueRepository`'s port and its local data source land
+          // directly after `streakRepository` — beside the other repository
+          // providers, because that is where injectable puts a provider whose only
+          // dependency is the data source beside it. The generator chose this;
+          // this test asserts *which* providers exist.
+          'lazySingleton<LibraryCatalogueLocalDataSource> libraryCatalogueLocalDataSource',
+          'lazySingleton<LibraryCatalogueRepository> libraryCatalogueRepository',
           'lazySingleton<LoadTodayReading> loadTodayReading',
           'lazySingleton<LoadStreakSummary> loadStreakSummary',
+          // **Phase 5.2 added two more**, and their position is the evidence:
+          // between `loadStreakSummary` and `getReaderSession`, because the home
+          // module declares them after the summary's use case. The two are
+          // `/`'s new sections — the last-light card's use case and the
+          // catalogue's — and `LoadLeaderboardPreview` is GONE from this list:
+          // ADR-0022 removed the board card from `/`, so the preview use case
+          // died with it and the leaderboard module is back to its own one use
+          // case (`leaderboard_module.dart`'s doc records the removal).
+          'lazySingleton<LoadLastLight> loadLastLight',
+          'lazySingleton<LoadLibraryCatalogue> loadLibraryCatalogue',
           'lazySingleton<GetReaderSession> getReaderSession',
+          // **Task 5.6 added six**, and their position is the evidence again: they
+          // land in their own block, between the home module's and the
+          // leaderboard's, because that is where injectable puts a module's
+          // providers — the journey's module is a **feature** module, and
+          // `journey_module.dart` is its own file for the reason
+          // `leaderboard_module.dart` is.
+          //
+          // **The four use cases first, then the port, then the stub.** The use
+          // cases take the *shared* ports (`AuthRepository`, `StreakRepository`,
+          // `SkyRepository`), so they have no dependency inside this module; the
+          // medal port takes the stub, so the stub has to exist first — and
+          // injectable emits in reverse-dependency order, which puts the
+          // dependent above its dependency.
+          //
+          // **`MedalRepository` and not `MedalShelf`**: the shelf is the port's
+          // *return type*, and a return type is not a registration. The port is
+          // registered so the cubit can name it, and the cubit is hand-registered
+          // beside `AuthBloc` — the group below refuses it by name, for
+          // `LeaderboardCubit`'s reason.
+          'lazySingleton<GetJourneyReaderSession> getJourneyReaderSession',
+          'lazySingleton<LoadJourneyStreakSummary> loadJourneyStreakSummary',
+          'lazySingleton<LoadJourneyStreakHistory> loadJourneyStreakHistory',
+          'lazySingleton<LoadJourneySkyCount> loadJourneySkyCount',
+          'lazySingleton<MedalRepository> medalRepository',
+          'lazySingleton<MedalLocalDataSource> medalLocalDataSource',
           // **Phase 1 added three**, and their position is the evidence again:
           // `leaderboardRepository` lands directly after `getReaderSession` — beside
           // the other two repository providers, because that is where injectable puts
           // a provider whose only dependency is `ApiErrorMapper` plus the injected
-          // `Dio` — and the two leaderboard use cases follow it, newest-last. The
-          // generator chose this; this test asserts *which* providers exist.
+          // `Dio` — and the leaderboard use case follows it. The generator chose
+          // this; this test asserts *which* providers exist. **Phase 5.2 removed
+          // `loadLeaderboardPreview`**, which sat between the two: the board card
+          // left `/`, and a use case whose only call site was that card is not a
+          // string in this list but a registration for a widget that no longer
+          // exists.
           'lazySingleton<LeaderboardRepository> leaderboardRepository',
           'lazySingleton<LoadLeaderboard> loadLeaderboard',
-          'lazySingleton<LoadLeaderboardPreview> loadLeaderboardPreview',
+          // **Task 5.5 added three**, and their position is the evidence: they
+          // land directly after `loadLeaderboard` — inside the leaderboard
+          // module's own block — because that is where injectable puts
+          // providers whose only dependencies are the data source beside it and
+          // the shared `AuthRepository` port. The generator chose this; this
+          // test asserts *which* providers exist.
+          //
+          // **`GetBoardReaderSession` and not `GetReaderSession`**, and the
+          // difference is the reason the name is what it is: home already
+          // registers a `GetReaderSession` (`get_reader_session.dart`), and two
+          // registrations that render identically in this list are two
+          // registrations a reader of the graph cannot tell apart. The use
+          // case's own doc carries the argument.
+          'lazySingleton<CheerLocalDataSource> cheerLocalDataSource',
+          'lazySingleton<CheerRepository> cheerRepository',
+          'lazySingleton<GetBoardReaderSession> getBoardReaderSession',
           'lazySingleton<StartSession> startSession',
           'lazySingleton<RefreshSessionQuestions> refreshSessionQuestions',
           'lazySingleton<SubmitAnswer> submitAnswer',
           'lazySingleton<LoadScripture> loadScripture',
+          // **The servant portal's Task 3 added these six**, and their position is
+          // the evidence again: they land in their own block, between the
+          // reading module's and the settings module's, because that is where
+          // injectable puts a module's providers — the servant's module is a
+          // **feature** module, for the reason `leaderboard_module.dart` is its
+          // own file. The generator chose this; this test asserts *which*
+          // providers exist.
+          //
+          // **THE TWO PORTS, NOT THE TWO ADAPTERS.** `servantAdminRepository` and
+          // `servantReportRepository` are the two **narrow** ports of the
+          // servant feature, and the concrete `DioServantAdminRepository` /
+          // `DioServantReportRepository` appear nowhere in the generated text —
+          // the same substitution the reading and leaderboard ports make, and
+          // the reason a future transport is a change to one provider body and
+          // nothing else.
+          //
+          // **AND THE DATA SOURCE AND THE THREE MAPPERS ARE NOT REGISTERED.**
+          // They are built inside the two repository providers, because nothing
+          // else in the graph reads them; the `Dio` they are built over is
+          // registered by `core_module.dart`.
+          'lazySingleton<ServantAdminRepository> servantAdminRepository',
+          'lazySingleton<ServantReportRepository> servantReportRepository',
+          'lazySingleton<ScheduleReading> scheduleReading',
+          'lazySingleton<CommitQuestions> commitQuestions',
+          'lazySingleton<GenerateAiDraft> generateAiDraft',
+          'lazySingleton<LoadDailyReport> loadDailyReport',
           'lazySingleton<SettingsLocalDataSource> settingsLocalDataSource',
           'lazySingleton<SettingsRepository> settingsRepository',
           'lazySingleton<GetSettings> getSettings',
           'lazySingleton<UpdateSettings> updateSettings',
+          // **Phase 3 added two**, and their position is the evidence again:
+          // `skyLocalDataSource` and `skyRepository` land directly after
+          // `updateSettings` — beside the other store-backed pair, because that
+          // is where injectable puts providers whose only dependencies are each
+          // other. The generator chose this; this test asserts *which* providers
+          // exist. `SkyCubit` is **not** in this list, for `SettingsCubit`'s
+          // reason: it is hand-registered in `navigation_injection.dart` because
+          // `flutter_bloc` re-exports the widget layer and a `@module` naming a
+          // cubit would drag `package:flutter` into `injection.dart`'s graph —
+          // and the group below refuses it by name.
+          'lazySingleton<SkyLocalDataSource> skyLocalDataSource',
+          'lazySingleton<SkyRepository> skyRepository',
           'lazySingleton<String> apiBaseUrl',
           'lazySingleton<Dio> apiClient',
           'lazySingleton<ReadingRemoteDataSource> readingRemoteDataSource',
@@ -721,8 +844,11 @@ void main() {
           'auth',
           'reading',
           'quiz',
-          'result',
           'settings',
+          // **The dock, and no `result`.** Phase 6 made the result a modal
+          // inside the quiz feature, so the `result` feature directory is gone
+          // and the dock is a feature of its own.
+          'dock',
         ]),
         reason:
             'the walk found ${features.length} feature directories, so the loop below '
@@ -848,6 +974,28 @@ void main() {
         // registered beside the cubit it wraps rather than generated from it.
         'SettingsCubit',
         'SettingsHandle',
+        // **Phase 3's eighth.** `SkyCubit` is a cubit, so the identical wall
+        // applies — and it is in this list for the same reason the seven before
+        // it are: the generator would produce a second registration of a type the
+        // navigation half already reads out of the locator by hand, and the
+        // duplicate-type `ArgumentError` would surface in `configureNavigation()`
+        // rather than in the file that caused it.
+        'SkyCubit',
+        // **The servant portal's three, and the same wall for the same reason.**
+        // `ServantReportCubit`, `ScheduleReadingCubit` and
+        // `QuestionAuthoringCubit` all extend `Cubit`, so `Cubit` arrives through
+        // `flutter_bloc`, which re-exports Flutter's widget layer — and a
+        // `@module` naming one of them would drag `package:flutter/material.dart`
+        // into `injection.dart`'s transitive project-local import graph, which
+        // this same file walks and fails on.
+        //
+        // **AND THEIR USE CASES *ARE* GENERATED** (`servant_module.dart`), so
+        // this is the hand-written half depending on the generated one — the same
+        // shape the other eight registrations have. See
+        // `navigation_injection.dart`.
+        'ServantReportCubit',
+        'ScheduleReadingCubit',
+        'QuestionAuthoringCubit',
       ]) {
         expect(
           config,
@@ -870,6 +1018,77 @@ void main() {
   //
   // These resolve `getIt<Dio>()` and read the transport configuration off it, so a
   // change to any of it is a failing assertion rather than an unexamined default.
+  group('the role seam is registered in the PURE half', () {
+    // ## WHY THE REGISTRATION LIVES IN `auth_module.dart` AND NOT IN THE
+    // ## FLUTTER HALF
+    //
+    // `injection.dart`'s whole transitive project-local import graph must stay
+    // Flutter-free (AGENT_CONTEXT §6, recorded decision 4), and this file walks
+    // it. A `RoleAccess` built over `AuthBloc` would have to name the bloc,
+    // whose only import re-exports Flutter's widget layer — so the seam is
+    // built over the **pure** `AuthLocalDataSource` instead, and the pure half
+    // registers it.
+    //
+    // The point of the assertion is that the **one** registration serves both
+    // readers: the navigation guard and the wire header. Two registrations
+    // would be two answers to "what role does this reader hold", free to
+    // disagree.
+
+    test('it resolves', () {
+      expect(getIt.isRegistered<RoleAccess>(), isTrue);
+      expect(getIt<RoleAccess>(), isA<RoleAccess>());
+    });
+
+    test('and it is a singleton, so there is one role in the app', () {
+      expect(getIt<RoleAccess>(), same(getIt<RoleAccess>()));
+    });
+
+    test('and it answers the seed before any session exists', () {
+      // No session has been written, so the seam answers the seed — which is
+      // `identity.middleware.ts:24`'s own fallback for an absent header.
+      expect(getIt<RoleAccess>().role, UserRole.kid);
+    });
+
+    test('and it answers the session\'s role once one exists', () async {
+      // **The live read**, and the reason this is a reader rather than a value:
+      // the session is written *after* the graph is built, so a seam that
+      // captured the role at construction would answer `kid` for ever.
+      final AuthLocalDataSource source = getIt<AuthLocalDataSource>();
+      await source.writeSession(
+        AuthSession(
+          userId: kSeedUserId,
+          email: kSeedEmail,
+          displayName: kSeedDisplayName,
+          initials: 'DM',
+          createdAt: DateTime.utc(2026),
+          role: UserRole.adminServant,
+        ),
+      );
+
+      expect(getIt<RoleAccess>().role, UserRole.adminServant);
+    });
+
+    test('and the client\'s identity header follows the SAME seam', () {
+      // **One session, one role, read from two angles.** The guard asks the
+      // seam, and the wire header asks the seam; neither keeps a copy. The
+      // assertion is that the header's reader is the registered one — a client
+      // that froze `kid` at composition would put `kid` on every request while
+      // the UI said `admin_servant`.
+      final Dio client = getIt<Dio>();
+      final IdentityHeadersInterceptor identity = client.interceptors
+          .whereType<IdentityHeadersInterceptor>()
+          .single;
+
+      expect(
+        identity.role(),
+        getIt<RoleAccess>().role.wireValue,
+        reason:
+            'the interceptor reads the role through the registered seam, so the '
+            'header and the guard cannot disagree',
+      );
+    });
+  });
+
   group('the API client the graph actually builds', () {
     // The file's own `setUp` already resets and rebuilds the graph, so this group
     // only has to resolve the client.

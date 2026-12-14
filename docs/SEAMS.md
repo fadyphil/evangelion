@@ -202,9 +202,21 @@ bloc builds it **in the test body**, with `addTearDown(…close)`.
 
 `lib/app/router/app_router.dart` · `auth_guard.dart`
 
-**8 entries in `AppRouter.routes`**: 7 `AutoRoute`s (`/login`, `/`, `/reading`, `/quiz`,
-`/result`, `/settings`, `/leaderboard`) and a `RedirectRoute` for `*`. **9 constants**
-exist in `app_routes.dart`; `/servant` is declared deliberately unrouted.
+**13 entries in `AppRouter.routes`**: the guarded dock shell at `/` with its three tab
+children, `/login`, `/reading`, `/quiz`, `/settings`, the portal's four
+(`/servant`, `/servant/report`, `/servant/schedule`, `/servant/questions`), and a
+`RedirectRoute` for `*`.
+**`/result` is not one of them** — it is a modal over the quiz, not a route.
+**12 constants** exist in `app_routes.dart` (the seven screens, the portal's four,
+and the `*` fallback); `/servant` and its three siblings **are** routed, behind
+an auth guard and a role guard.
+
+**And the count in a paragraph is a claim that nobody checks, while a count in a
+test is a claim that fails.** The two paragraphs above were three tasks out of
+date once — `/leaderboard` was renamed `/communion` in Task 5.5 and `/journey` was
+added in Task 5.6 — and nothing caught it, which is the drift `docs/DRIFT.md`
+catalogues. The **route inventory test** spells its list out instead of counting
+for exactly that reason.
 
 **The guard.** `AuthGuard` depends on `AuthStatus` — one member, `bool get
 isAuthenticated` — not on `AuthBloc`, which did not exist when it was designed.
@@ -229,10 +241,11 @@ so the whole re-entry mechanism was a **silent no-op** and `/` never re-loaded o
 return. Overridden rather than passed at the two call sites, "because the whole defect
 was a default nobody overrode."
 
-**`/result` is not deep-linkable.** `ResultRoute` requires its `result`, so
-`pushPath('/result')` cannot build the page. That is correct — the submit response is
-the only artifact the screen renders, and there is nothing to re-fetch it from.
-`app_router_test.dart` asserts the failure deliberately.
+**The result is not in this table, because it is not a route.** `/result` retired to
+a modal over the quiz (`eva/redesign.html:718-727`) in Phase 6.2, so `AppRoutes.result`
+does not exist, `ResultRoute` is not generated, and the result is presented with
+`showGeneralDialog` from `QuizPage` — the submit response is the only artifact the
+card renders, there is nothing to re-fetch it from, and a modal is not a destination.
 
 ---
 
@@ -249,9 +262,13 @@ Five mandatory mitigations. The two that bite hardest:
   becomes 3.
 
 **§13.4's blur budget: one site per screen, and `/` has spent it.** A `BackdropFilter`
-is a `saveLayer` per frame. `kGlassBlurSigma` is **24** — `HomeScreen.tsx:39`'s own
-number, because only one site blurs and there is nothing to compromise between eight
-hand-written radii.
+is a `saveLayer` per frame. `kGlassBlurSigma` is **24** — the superseded prototype's own
+number for Home's hero panel (`blur(24px)`), because only one site blurs and there is
+nothing to compromise between eight hand-written radii. **The redesign draws a
+counterpart and its number is `12`, not `24`**: the home card's
+`backdrop-filter:blur(12px)` (`redesign.html:250`). The client keeps the prototype's
+`24`, so the two sides differ, and the difference is stated here rather than left for
+a reader to discover against a line that says something else.
 
 **Every animation must check `MediaQuery.disableAnimationsOf(context)`.** This is why
 `EvaAnimate` exists rather than using `flutter_animate` directly: the package reads no

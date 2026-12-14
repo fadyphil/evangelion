@@ -1,4 +1,4 @@
-/// The bilingual-typography gate, shared by all six screens.
+/// The bilingual-typography gate, shared by all eight screens.
 ///
 /// ## WHY THIS IS A HARNESS AND NOT SIX COPIES
 ///
@@ -12,8 +12,8 @@
 /// **preview only**.
 ///
 /// That is the same defect class one screen over, so the fix is not "fix `/login`
-/// and `/`". It is **generalise the instrument**, so the next screen Phase 8 or
-/// Phase 9 writes is gated on its first commit rather than on its third review.
+/// and `/`". It is **generalise the instrument**, so the next screen a phase
+/// writes is gated on its first commit rather than on its third review.
 ///
 /// One copy, therefore. A gate with six copies is six gates, and they drift — which
 /// is what happened before this file existed.
@@ -34,10 +34,12 @@
 ///
 /// ## AND IT IS READ OFF THE **RENDERED** TREE
 ///
-/// `today_reading_panel.dart` cited defect #2 as the reason it branched on language
-/// and then built one `TextStyle` for both arms — the Arabic preview rendered in
-/// `EBGaramond` and 1520 tests stayed green, because nothing read a `fontFamily` off
-/// the tree. Reading the rendered style is the whole of the fix.
+/// The deleted `today_reading_panel.dart` (Phase 5.2 removed it with the preview)
+/// cited defect #2 as the reason it branched on language and then built one
+/// `TextStyle` for both arms — the Arabic preview rendered in `EBGaramond` and 1520
+/// tests stayed green, because nothing read a `fontFamily` off the tree. Reading the
+/// rendered style is the whole of the fix, and it is why the gate reads the tree
+/// rather than the widget's own constants.
 ///
 /// ## FOUR THINGS THE FIRST VERSION GOT WRONG, ALL OF THEM THE SAME FAMILY
 ///
@@ -90,7 +92,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'font_coverage.dart';
 
 /// One rendered run of text: what it says, and the family it renders in.
-typedef RenderedRun = ({String label, String family});
+/// One painted run: what it says, which family renders it, and **which families
+/// stand behind it**.
+///
+/// **THE FALLBACKS ARE PART OF THE RUN, and they were missing.** Flutter falls
+/// back **per glyph**, so a run whose primary family has no glyph for one
+/// character is rendered by a fallback — and a gate that asked only the primary
+/// family reported that character as tofu when the screen is showing it
+/// correctly.
+///
+/// The first case in this repository is the `↺` (U+21BA) of the Workshop's
+/// restore row: it is drawn in `JetBrainsMono` with
+/// `fontFamilyFallback: [Inter]`, and **U+21BA is in no bundled mono or
+/// scripture face** — it is in `Inter` and `IBMPlexSansArabic` only. So the
+/// run's primary family has no glyph for it and the fallback does, and the
+/// engine picks the fallback.
+typedef RenderedRun = ({String label, String family, List<String> fallbacks});
 
 /// Whether [rune] is in one of the four Unicode blocks Arabic script occupies.
 ///
@@ -453,7 +470,16 @@ Future<void> expectNoTofuInAnyRun(
           '`MaterialApp`\'s own fallback, `monospace`, is a finding, not a skip.',
     );
     if (!kBundledFontFamilies.contains(run.family)) continue;
-    final Set<int> available = codepointsForFamily(run.family);
+    // **THE COVERAGE IS THE FAMILY'S **AND** ITS FALLBACKS'.** Flutter falls
+    // back per glyph, so a character the primary family lacks is drawn by the
+    // first fallback that has it — and asking only the primary family reports a
+    // **correctly rendered** character as tofu.
+    final Set<int> available = <int>{
+      ...codepointsForFamily(run.family),
+      for (final String candidate in run.fallbacks)
+        if (kBundledFontFamilies.contains(candidate))
+          ...codepointsForFamily(candidate),
+    };
     final List<int> missing = <int>{
       for (final int unit in run.label.codeUnits)
         if (!isIgnorableCodeUnit(unit) && !available.contains(unit)) unit,
@@ -462,7 +488,9 @@ Future<void> expectNoTofuInAnyRun(
       missing,
       isEmpty,
       reason:
-          '`${run.label}` is rendered in `${run.family}`, which has no glyph for '
+          '`${run.label}` is rendered in `${run.family}`'
+          '${run.fallbacks.isEmpty ? '' : ' with the fallbacks ${run.fallbacks.join(", ")}'}, '
+          'and none of them has a glyph for '
           '${missing.map((int u) => 'U+${u.toRadixString(16).toUpperCase()}').join(", ")} — '
           'these would be tofu boxes on $screen.',
     );
@@ -503,13 +531,28 @@ Future<List<({String message, RenderedRun run})>> _tooltipRuns(
     final Finder target = find.byType(Tooltip).at(index);
     final TestGesture gesture = await tester.startGesture(
       tester.getCenter(target),
-      kind: PointerDeviceKind.touch,
     );
     // The tooltip's own `showDuration`/`enterDuration` are what this waits out. A
     // fixed 12 pumps was tried first and is a second number to get wrong.
+    //
+    // **And the gesture is held past `kLongPressTimeout` before it is released,
+    // whatever the message looks like.** The loop used to break as soon as the
+    // message was painted, and that is wrong whenever the same string is painted
+    // somewhere else on the screen: the journey's app bar puts the **rows'**
+    // strings on its **tooltips** — "The Communion" is the trophy's tooltip
+    // *and* the first account row's title — so the check was satisfied by the
+    // row on the very first frame, the gesture was released at 50ms, and **the
+    // button's own tap fired**. A tap is a navigation, and a typography probe
+    // that navigates is measuring the wrong screen.
+    //
+    // The long press is what shows a tooltip at all, so the hold is not a
+    // formality: past `kLongPressTimeout` the long press has won the gesture
+    // arena, the tooltip is up, and the release cannot become a tap.
     for (int frame = 0; frame < 20; frame++) {
       await tester.pump(const Duration(milliseconds: 50));
-      if (_isPainted(tester, messages[index])) break;
+      final bool longPressWon =
+          (frame + 1) * 50 >= kLongPressTimeout.inMilliseconds;
+      if (longPressWon && _isPainted(tester, messages[index])) break;
     }
     for (final RenderedRun run in _paintedRuns(tester, fallback)) {
       if (run.label == messages[index]) {
@@ -589,6 +632,7 @@ List<RenderedRun> _paintedRuns(WidgetTester tester, String fallback) {
       runs.add((
         label: span.toPlainText(),
         family: inherited?.fontFamily ?? fallback,
+        fallbacks: inherited?.fontFamilyFallback ?? const <String>[],
       ));
       return;
     }
@@ -614,6 +658,7 @@ List<RenderedRun> _paintedRuns(WidgetTester tester, String fallback) {
       runs.add((
         label: span.text ?? label,
         family: effective.fontFamily ?? fallback,
+        fallbacks: effective.fontFamilyFallback ?? const <String>[],
       ));
     }
     for (final InlineSpan child in span.children ?? const <InlineSpan>[]) {
@@ -624,7 +669,7 @@ List<RenderedRun> _paintedRuns(WidgetTester tester, String fallback) {
   for (final RichText rich in tester.widgetList<RichText>(
     find.byType(RichText),
   )) {
-    collectSpan(rich.text, rich.text.toPlainText(), null);
+    collectSpan(rich.text, rich.text.toPlainText());
   }
   return runs;
 }
