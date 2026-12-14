@@ -74,11 +74,16 @@ together with main's redesign font-family swap.
 
 ### Known issues (carried over, unchanged by this release)
 
-- The full test suite carries 175 pre-existing failures, identical
-  before and after this release (3,504 passing before, 3,506 after —
-  the two net-new regression tests). The largest groups are stale
-  expectations left by the selah removal (home/dock Arabic-typography
-  run lists and the `setState` allowlist row for `selah_card.dart`).
+- The full test suite carries 110 failures on this merged release
+  state, every one of them pre-existing on the branch it was cut from
+  (175 failures, 3,504 passing there; 3,676 passing here). Merging
+  main's font-family swap and re-recording the goldens against the
+  merged faces fixed 65 of those failures and introduced none — the
+  remaining failure set is a strict subset of the branch baseline.
+  The largest remaining groups are stale expectations left by the
+  selah removal (home/dock Arabic-typography run lists and the
+  `setState` allowlist row for `selah_card.dart`) and environment-bound
+  design-system behavior tests (glass blur/sigma, button ring timing).
   They predate this release and are tracked separately.
 - Analyzer baseline: 218 pre-existing `deprecated_member_use` infos for
   `package:flutter/material.dart` imports under Flutter 3.50.

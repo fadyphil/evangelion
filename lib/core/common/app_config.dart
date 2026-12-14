@@ -8,5 +8,5 @@ abstract final class AppConfig {
 
   static const Duration receiveTimeout = Duration(seconds: 15);
 
-  static const String appVersion = '1.0.0 (1)';
+  static const String appVersion = '1.0.1 (2)';
 }
