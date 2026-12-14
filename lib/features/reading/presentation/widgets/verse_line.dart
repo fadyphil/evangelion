@@ -1,6 +1,7 @@
 import 'package:evangelion/core/design_system/barrel.dart';
+import 'package:evangelion/core/domain/entities/arabic_digits.dart';
+import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/features/reading/domain/reading_focus.dart';
-import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 class VerseLine extends StatelessWidget {
@@ -8,6 +9,7 @@ class VerseLine extends StatelessWidget {
     required this.number,
     required this.text,
     required this.paint,
+    required this.language,
     this.resume = false,
     super.key,
   });
@@ -15,6 +17,12 @@ class VerseLine extends StatelessWidget {
   final int number;
 
   final String text;
+
+  /// The arm [text] belongs to. This — not the ambient app direction —
+  /// decides the face, the paragraph direction and the numerals: the
+  /// reading dial chooses the corpus arm without moving the app locale,
+  /// so the two disagree exactly when the dial has been used.
+  final ReadingLanguage language;
 
   final VersePaint paint;
 
@@ -73,7 +81,10 @@ class VerseLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final EvaColors colors = context.colors;
 
-    final TextDirection textDirection = Directionality.of(context);
+    final bool arabic = language == ReadingLanguage.arabic;
+    final TextDirection textDirection = arabic
+        ? TextDirection.rtl
+        : TextDirection.ltr;
 
     final TextStyle bodyStyle = _bodyStyle(colors, textDirection);
     final bool selected = paint == VersePaint.hot;
@@ -81,6 +92,7 @@ class VerseLine extends StatelessWidget {
     final Widget paragraph = _HotGlow(
       painted: selected,
       child: RichText(
+        textDirection: textDirection,
         textScaler: MediaQuery.textScalerOf(context),
         text: TextSpan(
           style: bodyStyle,
@@ -93,7 +105,7 @@ class VerseLine extends StatelessWidget {
               ).span(bodyStyle),
 
             TextSpan(
-              text: '${context.l10n.digits(number)} ',
+              text: '${arabic ? arabicIndicDigits(number) : '$number'} ',
               style: _numeralStyle(colors, textDirection),
             ),
             TextSpan(text: text),

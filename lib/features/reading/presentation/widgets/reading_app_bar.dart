@@ -1,4 +1,5 @@
 import 'package:evangelion/core/design_system/barrel.dart';
+import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -9,10 +10,17 @@ class ReadingAppBar extends StatelessWidget {
     this.onBack,
     this.onBookmarkToggled,
     this.bookmarked = false,
+    this.titleLanguage,
     super.key,
   });
 
   final String title;
+
+  /// The arm [title] is written in, when the caller knows it. The title is
+  /// the passage's own reference, so it follows the passage's arm — not the
+  /// app locale the meta line below it still belongs to. `null` keeps the
+  /// ambient direction.
+  final ReadingLanguage? titleLanguage;
 
   final String meta;
 
@@ -82,7 +90,7 @@ class ReadingAppBar extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: <Widget>[
-                _Title(text: title),
+                _Title(text: title, language: titleLanguage),
                 Row(
                   children: <Widget>[
                     _IconHit(
@@ -169,13 +177,20 @@ class ReadingAppBar extends StatelessWidget {
 }
 
 class _Title extends StatelessWidget {
-  const _Title({required this.text});
+  const _Title({required this.text, this.language});
 
   final String text;
+
+  final ReadingLanguage? language;
 
   @override
   Widget build(BuildContext context) {
     final EvaColors colors = context.colors;
+    final TextDirection direction = switch (language) {
+      ReadingLanguage.arabic => TextDirection.rtl,
+      ReadingLanguage.english => TextDirection.ltr,
+      null => Directionality.of(context),
+    };
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth:
@@ -188,6 +203,7 @@ class _Title extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
+        textDirection: direction,
 
         style: arabicAware(
           EvaTypography.textTheme(colors).bodyLarge!.copyWith(
@@ -197,7 +213,7 @@ class _Title extends StatelessWidget {
             letterSpacing: ReadingAppBar.titleTracking,
             color: colors.ink,
           ),
-          Directionality.of(context),
+          direction,
         ),
       ),
     );

@@ -54,6 +54,56 @@ void main() {
     });
   });
 
+  group('the passage arm, not the app locale, dresses the verses', () {
+    // **The crossed mount is the dial's whole point.** Since the dial became
+    // local to this screen it no longer moves the app locale, so an Arabic
+    // passage under English chrome is a state the reader reaches by tapping
+    // `ع` — and the verses must still be Arabic type in an RTL paragraph.
+    // Keying the face off the ambient `Directionality` instead renders the
+    // Arabic arm in the Latin scripture face, LTR, with a 56pt drop cap
+    // made of its first letter.
+    testWidgets('Arabic verses in an English app are Arabic type, RTL', (
+      WidgetTester tester,
+    ) async {
+      final ReadingHarness h = readingHarness(
+        scripture: const Right<Failure, ScriptureText>(liveArabicPassage),
+      );
+      // No locale argument: `pumpReading` defaults to `en`, which is the
+      // crossed half of this mount — Arabic verses under English chrome.
+      await pumpReading(tester, cubit: h.cubit, disableAnimations: true);
+
+      final RichText paragraph = tester
+          .widgetList<RichText>(
+            find.descendant(
+              of: find.byType(VerseLine),
+              matching: find.byType(RichText),
+            ),
+          )
+          .singleWhere(
+            (RichText rich) =>
+                rich.text.toPlainText().contains('كَانَ إِنْسَانٌ'),
+          );
+
+      expect(
+        (paragraph.text as TextSpan).style?.fontFamily,
+        EvaTypography.arabicFamily,
+        reason: 'the Arabic arm is set in the Arabic face',
+      );
+      expect(
+        paragraph.textDirection,
+        TextDirection.rtl,
+        reason: 'and its paragraph runs right-to-left',
+      );
+      expect(
+        dropCapLetters(tester),
+        isEmpty,
+        reason:
+            'and verse 1 grows no Latin drop cap out of its first Arabic '
+            'letter — drop caps are for the Latin arm',
+      );
+    });
+  });
+
   group('the CTA is gated on a question, not on a passage', () {
     testWidgets('zero questions means no invitation', (
       WidgetTester tester,

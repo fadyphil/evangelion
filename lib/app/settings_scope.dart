@@ -2,13 +2,12 @@ import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/app/settings_handle.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'package:evangelion/app/settings_handle.dart' show SettingsHandle;
 
 typedef RitualSettings = ({
   int focusDelaySec,
-  int selahLengthSec,
   bool breathGuide,
   bool reducedMotion,
   bool haptics,
@@ -64,7 +63,6 @@ class SettingsScope extends StatefulWidget {
 
 RitualSettings _ritualProjection(UserSettings settings) => (
   focusDelaySec: settings.focusDelaySec,
-  selahLengthSec: settings.selahLengthSec,
   breathGuide: settings.breathGuide,
   reducedMotion: settings.reducedMotion,
   haptics: settings.haptics,

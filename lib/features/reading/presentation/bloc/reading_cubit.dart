@@ -34,9 +34,17 @@ class ReadingCubit extends Cubit<ReadingState> {
 
   final LoadScripture loadScripture;
 
+  /// Monotonic load number. The dial moves before any response lands, so
+  /// two loads can be in flight at once; only the newest may emit. A slower
+  /// earlier response is dropped rather than allowed to repaint the screen
+  /// with the arm the reader already left.
+  int _loadSerial = 0;
+
   Future<void> load(ReadingLanguage language) async {
+    final int serial = ++_loadSerial;
     emit(_loading());
     final Result<ScriptureText> result = await loadScripture(language);
+    if (serial != _loadSerial || isClosed) return;
     switch (result) {
       case Right<Failure, ScriptureText>(:final ScriptureText value):
         emit(_ready(value));

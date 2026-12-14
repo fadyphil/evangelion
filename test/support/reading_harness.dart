@@ -48,11 +48,21 @@ final class ReadingHarness {
 /// because "the Arabic arm is on screen" and "the Arabic arm was requested" are
 /// different claims and the locale change is the trigger this screen has to honour.
 final class CountingReadingRepository implements ReadingRepository {
-  /// Starts out answering [scripture].
-  CountingReadingRepository({required this.scripture});
+  /// Starts out answering [scripture], unless [scriptureByLanguage] carries
+  /// an answer for the language actually asked for — the shape a dial test
+  /// needs, because answering one fixture for both arms makes "the other arm
+  /// is on screen" unreachable however the screen behaves.
+  CountingReadingRepository({
+    required this.scripture,
+    this.scriptureByLanguage = const <ReadingLanguage, Result<ScriptureText>>{},
+  });
 
-  /// What the next call answers.
+  /// What a call answers when [scriptureByLanguage] has no entry for its
+  /// language.
   Result<ScriptureText> scripture;
+
+  /// Per-language answers, keyed by the arm the port was asked for.
+  final Map<ReadingLanguage, Result<ScriptureText>> scriptureByLanguage;
 
   /// How many times either method has been called.
   int calls = 0;
@@ -79,7 +89,7 @@ final class CountingReadingRepository implements ReadingRepository {
   }) async {
     calls++;
     asked.add(language);
-    return scripture;
+    return scriptureByLanguage[language] ?? scripture;
   }
 
   @override
@@ -116,10 +126,15 @@ final class CountingReadingRepository implements ReadingRepository {
 }
 
 /// Builds a [ReadingCubit] over a counting fake, and registers the teardown.
-ReadingHarness readingHarness({Result<ScriptureText>? scripture}) {
+ReadingHarness readingHarness({
+  Result<ScriptureText>? scripture,
+  Map<ReadingLanguage, Result<ScriptureText>> scriptureByLanguage =
+      const <ReadingLanguage, Result<ScriptureText>>{},
+}) {
   final CountingReadingRepository readings = CountingReadingRepository(
     scripture:
         scripture ?? const Right<Failure, ScriptureText>(liveEnglishPassage),
+    scriptureByLanguage: scriptureByLanguage,
   );
   final ReadingCubit cubit = ReadingCubit(
     loadScripture: LoadScripture(readings),

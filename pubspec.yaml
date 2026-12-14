@@ -2,7 +2,7 @@ name: evangelion
 description: "Evangelion — bilingual (Arabic / English) Sunday-School daily reading client."
 publish_to: "none"
 
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.13.3
@@ -26,6 +26,7 @@ dependencies:
   flutter_animate: ^4.5.2
   fl_chart: ^1.3.0
   skeletonizer: ^3.0.0
+  material_ui: ^1.13.0
 
 dev_dependencies:
   flutter_test:

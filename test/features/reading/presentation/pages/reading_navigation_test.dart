@@ -89,8 +89,31 @@ void main() {
     ]);
 
     await tester.tap(find.text(ReadingPill.languageLabelArabic));
-    await pumpUntilFound(tester, find.textContaining('كَانَ'));
+    await pumpUntilFound(
+      tester,
+      find.textContaining('كَانَ إِنْسَانٌ', findRichText: true),
+    );
 
+    // **The finder is asserted, not merely awaited.** `pumpUntilFound` gives
+    // up silently after its frame budget, so without this line the test
+    // passes while Arabic never reaches the screen — which is how the dial
+    // shipped broken behind a green name that says "and renders it".
+    expect(
+      find.textContaining('كَانَ إِنْسَانٌ', findRichText: true),
+      findsOneWidget,
+      reason:
+          'the Arabic arm is RENDERED, not only requested — both arms carry '
+          'the same reading_id, so a screen that keys its verse rows on the '
+          'id alone keeps showing the English rows it already built',
+    );
+    expect(
+      find.textContaining(
+        'There was a man of the Pharisees',
+        findRichText: true,
+      ),
+      findsNothing,
+      reason: 'and the English verses it replaced are gone',
+    );
     expect(
       mounted.harness.readings.asked,
       <ReadingLanguage>[ReadingLanguage.english, ReadingLanguage.arabic],
@@ -103,6 +126,34 @@ void main() {
       contains('ReadingRoute'),
       reason: 'and the screen is still the screen',
     );
+
+    await tester.tap(find.text(ReadingPill.languageLabelEnglish));
+    await pumpUntilFound(
+      tester,
+      find.textContaining(
+        'There was a man of the Pharisees',
+        findRichText: true,
+      ),
+    );
+
+    expect(
+      find.textContaining(
+        'There was a man of the Pharisees',
+        findRichText: true,
+      ),
+      findsOneWidget,
+      reason: 'the dial runs both ways — English renders again',
+    );
+    expect(
+      find.textContaining('كَانَ إِنْسَانٌ', findRichText: true),
+      findsNothing,
+      reason: 'and the Arabic verses are gone in their turn',
+    );
+    expect(mounted.harness.readings.asked, <ReadingLanguage>[
+      ReadingLanguage.english,
+      ReadingLanguage.arabic,
+      ReadingLanguage.english,
+    ]);
   });
 
   // **The steppers are NOT here, on purpose.** `A+`/`A−` write through
@@ -162,9 +213,23 @@ Future<({AppRouter router, ReadingHarness harness})> mountReadingOver(
   Locale locale = const Locale('en'),
   Result<ScriptureText>? scripture,
 }) async {
+  // Both arms by default, as the backend answers them — and with the SAME
+  // reading_id on both, which is the production shape the dial has to
+  // survive. A single fixture for every language cannot reach the Arabic
+  // arm at all.
   final ReadingHarness h = readingHarness(
     scripture:
         scripture ?? const Right<Failure, ScriptureText>(liveEnglishPassage),
+    scriptureByLanguage: scripture == null
+        ? const <ReadingLanguage, Result<ScriptureText>>{
+            ReadingLanguage.english: Right<Failure, ScriptureText>(
+              liveEnglishPassage,
+            ),
+            ReadingLanguage.arabic: Right<Failure, ScriptureText>(
+              liveArabicPassage,
+            ),
+          }
+        : const <ReadingLanguage, Result<ScriptureText>>{},
   );
   getIt.registerSingleton<ReadingCubit>(h.cubit);
   addTearDown(() => getIt.unregister<ReadingCubit>());

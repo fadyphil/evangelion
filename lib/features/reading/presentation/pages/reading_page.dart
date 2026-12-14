@@ -57,7 +57,11 @@ class _ReadingBodyState extends State<_ReadingBody> {
 
   final ValueNotifier<int> _revealed = ValueNotifier<int>(0);
 
-  String? _entranceFor;
+  /// The passage identity the entrance last ran for: reading **and arm**.
+  /// Both arms of one reading carry the same `reading_id`, so the id alone
+  /// cannot tell a language switch from no change at all — and a switch
+  /// that looks like no change keeps the other arm's rows on screen.
+  (String, ReadingLanguage)? _entranceFor;
 
   final ValueNotifier<int?> _hot = ValueNotifier<int?>(null);
 
@@ -76,7 +80,12 @@ class _ReadingBodyState extends State<_ReadingBody> {
 
   final Map<int, Widget> _verseRows = <int, Widget>{};
 
-  final Map<int, (bool, bool)> _verseRowSignatures = <int, (bool, bool)>{};
+  /// What each cached row was built from: revealed, hot, the verse's own
+  /// text and the passage's arm. Text and arm belong in the signature
+  /// because a row is those things too — omitting them handed back the
+  /// previous arm's widget after a language switch.
+  final Map<int, (bool, bool, String, ReadingLanguage)> _verseRowSignatures =
+      <int, (bool, bool, String, ReadingLanguage)>{};
 
   RitualSettings? _ritualSettings;
 
@@ -199,13 +208,18 @@ class _ReadingBodyState extends State<_ReadingBody> {
           builder: (BuildContext context, ReadingState state) {
             final ScriptureText? passage = state.scripture;
 
-            if (passage != null && _entranceFor != passage.readingId) {
-              _entranceFor = passage.readingId;
+            final (String, ReadingLanguage)? entranceKey = passage == null
+                ? null
+                : (passage.readingId, passage.language);
+            if (passage != null && _entranceFor != entranceKey) {
+              _entranceFor = entranceKey;
 
               _verseRows.clear();
               _verseRowSignatures.clear();
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted) return;
+                _revealed.value = 0;
+                _hot.value = null;
                 _runEntrance(passage);
 
                 _poke();
@@ -271,6 +285,7 @@ class _ReadingBodyState extends State<_ReadingBody> {
               builder: (BuildContext context, bool bookmarked, Widget? child) =>
                   ReadingAppBar(
                     title: passage?.reference ?? '',
+                    titleLanguage: passage?.language,
                     meta: strings.crumbMeta(
                       category: passage == null || passage.verses.isEmpty
                           ? '—'
@@ -408,7 +423,12 @@ class _ReadingBodyState extends State<_ReadingBody> {
 
             final bool revealed = index < _revealed.value;
             final bool hot = _hot.value == verse.number;
-            final (bool, bool) signature = (revealed, hot);
+            final (bool, bool, String, ReadingLanguage) signature = (
+              revealed,
+              hot,
+              verse.text,
+              passage.language,
+            );
             if (_verseRowSignatures[verse.number] != signature) {
               _verseRowSignatures[verse.number] = signature;
               _verseRows[verse.number] = _verseRow(
@@ -417,6 +437,7 @@ class _ReadingBodyState extends State<_ReadingBody> {
                 key: ValueKey<int>(verse.number),
                 revealed: revealed,
                 hot: hot,
+                language: passage.language,
               );
             }
 
@@ -433,6 +454,7 @@ class _ReadingBodyState extends State<_ReadingBody> {
     required Key key,
     required bool revealed,
     required bool hot,
+    required ReadingLanguage language,
   }) {
     return GestureDetector(
       onTap: () => _hot.value = verse.number,
@@ -440,6 +462,7 @@ class _ReadingBodyState extends State<_ReadingBody> {
       child: VerseLine(
         key: key,
         number: verse.number,
+        language: language,
 
         text: verse.text,
         paint: versePaintFor(

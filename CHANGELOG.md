@@ -20,6 +20,76 @@ affected decisions are
 [ADR-0019](docs/adr/0019-performance-budget.md), each carrying the status
 `accepted — under review`.
 
+## [1.0.1] - 2026-12-14
+
+Patch release. Repairs the reading screen's Arabic/English switcher and
+snapshots the working tree as it stood: this release merges the
+`perf/structural-performance-gates` branch (166 commits) into `main`,
+together with main's redesign font-family swap.
+
+### Fixed
+
+- **Reading language switcher (EN/ع).** Verse rows were cached by verse
+  number with a `(revealed, hot)` signature, and entrance replay was gated
+  on `reading_id` alone. Both backend arms return the same `reading_id`,
+  so switching arm kept rendering the previous arm's cached verses while
+  the thumb, the reference and the quiz arm switched. The cache identity
+  is now `(reading_id, language)` and the row signature includes the
+  verse text and the arm.
+- **Verse typography followed the app locale, not the passage.** Arabic
+  verses in an English app rendered in the Latin face, LTR, with a drop
+  cap made of the first Arabic letter (and vice versa). `VerseLine` and
+  the app-bar title now follow the passage's arm — face, paragraph
+  direction, drop cap and numerals; chrome and meta strings remain
+  app-locale.
+- **ReadingCubit stale-response race.** Two loads in flight completed out
+  of order and the slower, superseded one won. A load serial now drops
+  superseded responses.
+
+### Added
+
+- Regression coverage for the switcher in both directions, for the
+  crossed locale×arm states, and for the cubit race. The reading test
+  harness now answers per language, as the backend does (`/today/en`
+  and `/today/ar` are different texts under one `reading_id`).
+- `docs/design-system.md` — a self-contained design-system reference:
+  the dark glassmorphic system, bilingual typography, tokens, layout and
+  component inventory, and the performance guidelines, with no prior
+  project knowledge required.
+
+### Changed
+
+- `material_ui ^1.13.0` adopted as a dependency. `SettingsScope` now
+  imports `package:material_ui/material_ui.dart`; the migration is in
+  progress and most files still import `package:flutter/material.dart`,
+  which the current SDK deprecates (see Known issues).
+- The `RitualSettings` projection drops `selahLengthSec`, following the
+  selah removal; `UserSettings.selahLengthSec` itself is unchanged.
+- `main`'s redesign font-family swap lands with this merge: EB Garamond,
+  Inter, IBM Plex Sans Arabic and JetBrains Mono replace Cormorant
+  Garamond, DM Sans and Space Mono (Georgian/Arabic display roles now
+  share the five families across six roles), with main's roadmap note on
+  the citation/golden split the swap created.
+- Version `1.0.1+2`.
+
+### Known issues (carried over, unchanged by this release)
+
+- The full test suite carries 175 pre-existing failures, identical
+  before and after this release (3,504 passing before, 3,506 after —
+  the two net-new regression tests). The largest groups are stale
+  expectations left by the selah removal (home/dock Arabic-typography
+  run lists and the `setState` allowlist row for `selah_card.dart`).
+  They predate this release and are tracked separately.
+- Analyzer baseline: 218 pre-existing `deprecated_member_use` infos for
+  `package:flutter/material.dart` imports under Flutter 3.50.
+- Android release builds are signed with the debug key and use the
+  placeholder application id `com.example.evangelion`. They are for
+  sideloading and testing; change both before any store distribution.
+- `tool/gates/citation_check.py`, referenced by AGENT_CONTEXT §7, is
+  absent from the tree, and `orphan_widget_check.py` reports three
+  pre-existing servant-widget orphans (`ServantColumn`,
+  `ServantFieldPair`, `ServantOutcomeBanner`).
+
 ## [1.0.0] - 2026-10-11
 
 First and only release so far. Everything below shipped; there are no
