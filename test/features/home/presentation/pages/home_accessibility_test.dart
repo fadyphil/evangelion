@@ -299,37 +299,11 @@ void main() {
     }
   });
 
+  // The selah circle's row lived here until c181989 removed the widget;
+  // its test went with it rather than asserting against a control that
+  // no longer exists on `/`.
+
   group('the inert controls say why', () {
-    testWidgets('the selah circle is a live button, named with the action', (
-      WidgetTester tester,
-    ) async {
-      final SemanticsHandle handle = tester.ensureSemantics();
-
-      final HomeHarness h = harness();
-      await pumpHome(tester, bloc: h.bloc);
-
-      // ## IT IS **LIVE**, AND THE NAME SAYS WHAT IT DOES
-      //
-      // This node was a **disabled** button named with the reason it could
-      // not be pressed — Phase 5.2's deliberate placeholder, whose own doc
-      // said "Phase 7 Step 3 owns all of it". **This is Phase 7 Step 3.**
-      //
-      // The old name was `'${en.homeSelah} — ${en.homeUnavailableSuffix}'` and
-      // the old assertions were "disabled" and "offers no tap". Both are gone
-      // because the behaviour they described is gone — and the **reason** the
-      // old card carried ("unavailable in this build") is no longer true of
-      // the ritual.
-      final SemanticsData circle = _named(tester, en.homeSelahBegin);
-      expect(circle.flagsCollection.isButton, isTrue);
-      expect(circle.flagsCollection.isEnabled, Tristate.isTrue);
-      expect(
-        circle.hasAction(SemanticsAction.tap),
-        isTrue,
-        reason: 'the control begins a silence, and it says so',
-      );
-      handle.dispose();
-    });
-
     testWidgets('every book card is a disabled button, named with its caption', (
       WidgetTester tester,
     ) async {

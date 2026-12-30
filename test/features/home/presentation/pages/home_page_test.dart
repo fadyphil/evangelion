@@ -487,11 +487,12 @@ void main() {
       );
       await pumpHome(tester, bloc: h.bloc, frames: 4);
 
-      // **Zero scrolls, and the reason underneath.** The label is read off the list
-      // the section holds, and a failed section holds none — so it says `0` rather
-      // than keeping the last good count beside an error, which is the same
-      // "stale data beside a failure" rule `_emitReading` follows.
-      expect(find.text('0 SCROLLS · 0 OPEN'), findsOneWidget);
+      // **No count beside the error.** The counter is held back until the
+      // catalogue has answered — `LibraryCarousel` renders it only when the
+      // section is ready (498905d) — because `0 scrolls · 0 open` over a
+      // failed shelf would claim a count nobody made. The failure stands
+      // alone, with its reason underneath.
+      expect(find.text('0 SCROLLS · 0 OPEN'), findsNothing);
       expect(find.text(streakFailure.message), findsOneWidget);
     });
   });
