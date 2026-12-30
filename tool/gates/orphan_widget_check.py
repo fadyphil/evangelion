@@ -597,6 +597,25 @@ ALLOWLIST: dict[str, str] = {
     # this paragraph. **An allowlist row that has stopped being true is a false
     # green**, so the row is gone and this paragraph is what remains of it,
     # exactly as `WitnessSky`'s and `HairlineDivider`'s did.
+
+    "ServantColumn": (
+        "UNPLACED: the centred max-width column for servant pages "
+        "(`servant_column.dart`, tested in `servant_widgets_test.dart`). No "
+        "servant page constructs it yet they scroll full-width today. STALE "
+        "the moment any page wraps its body in it."
+    ),
+    "ServantFieldPair": (
+        "UNPLACED: the side-by-side-or-stacked field pair for servant forms "
+        "(`servant_field_pair.dart`, tested in `servant_widgets_test.dart`). "
+        "The form pages lay their fields out by hand today. STALE the moment "
+        "any page pairs two fields with it."
+    ),
+    "ServantOutcomeBanner": (
+        "UNPLACED: the live-region outcome row for servant form results "
+        "(`servant_outcome_banner.dart`, tested in "
+        "`servant_widgets_test.dart`). No servant page announces through it "
+        "yet. STALE the moment any page shows an outcome with it."
+    ),
 }
 
 
