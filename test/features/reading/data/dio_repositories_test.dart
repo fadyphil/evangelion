@@ -754,6 +754,7 @@ final class _FakeReadingRepository
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) async => Result<ScriptureText>.of(
     ScriptureText(
       readingId: 'fake',
@@ -779,9 +780,11 @@ final class _FakeReadingRepository
   @override
   Future<Result<TodayReading>> today({
     required ReadingLanguage language,
-  }) async =>
-      (await todayScripture(language: language))
-          .map((ScriptureText scripture) => scripture.toTodayReading());
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText scripture) => scripture.toTodayReading());
 
   /// The third method of the port, and the one Phase 8 added.
   ///

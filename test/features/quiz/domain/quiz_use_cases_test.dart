@@ -43,24 +43,29 @@ final class _CountingRepository implements ReadingRepository {
 
   int calls = 0;
   final List<ReadingLanguage> asked = <ReadingLanguage>[];
+  final List<ReadingLanguage> forced = <ReadingLanguage>[];
   final List<({String readingId, String questionId, String answer})> sent =
       <({String readingId, String questionId, String answer})>[];
 
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) async {
     calls++;
     asked.add(language);
+    if (forceRefresh) forced.add(language);
     return reading;
   }
 
   @override
   Future<Result<TodayReading>> today({
     required ReadingLanguage language,
-  }) async =>
-      (await todayScripture(language: language))
-          .map((ScriptureText text) => text.toTodayReading());
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText text) => text.toTodayReading());
 
   @override
   Future<Result<SubmitResult>> submitAnswer({
@@ -520,12 +525,15 @@ final class _NeverReadingRepository implements ReadingRepository {
   const _NeverReadingRepository();
 
   @override
-  Future<Result<TodayReading>> today({required ReadingLanguage language}) =>
-      throw UnimplementedError('today');
+  Future<Result<TodayReading>> today({
+    required ReadingLanguage language,
+    bool forceRefresh = false,
+  }) => throw UnimplementedError('today');
 
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) => throw UnimplementedError('todayScripture');
 
   @override

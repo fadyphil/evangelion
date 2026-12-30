@@ -12,12 +12,14 @@ import 'package:evangelion/features/home/domain/usecases/load_last_light.dart';
 import 'package:evangelion/features/home/domain/usecases/load_library_catalogue.dart';
 import 'package:evangelion/features/home/domain/usecases/load_streak_summary.dart';
 import 'package:evangelion/features/home/domain/usecases/load_today_reading.dart';
+import 'package:evangelion/features/reading/data/datasources/reading_cache_local_data_source.dart';
 import 'package:evangelion/features/reading/data/datasources/reading_remote_data_source.dart';
 import 'package:evangelion/features/reading/data/datasources/streak_remote_data_source.dart';
 import 'package:evangelion/features/reading/data/mappers/streak_history_mapper.dart';
 import 'package:evangelion/features/reading/data/mappers/streak_summary_mapper.dart';
 import 'package:evangelion/features/reading/data/mappers/submit_result_mapper.dart';
 import 'package:evangelion/features/reading/data/mappers/today_reading_mapper.dart';
+import 'package:evangelion/features/reading/data/repositories/cached_reading_repository.dart';
 import 'package:evangelion/features/reading/data/repositories/dio_reading_repository.dart';
 import 'package:evangelion/features/reading/data/repositories/dio_streak_repository.dart';
 import 'package:injectable/injectable.dart';
@@ -45,11 +47,18 @@ abstract class HomeModule {
   SubmitResultMapper get submitResultMapper => const SubmitResultMapper();
 
   @lazySingleton
-  ReadingRepository get readingRepository => DioReadingRepository(
-    dataSource: getIt<ReadingRemoteDataSource>(),
-    mapper: getIt<TodayReadingMapper>(),
-    submits: getIt<SubmitResultMapper>(),
-    errors: getIt<ApiErrorMapper>(),
+  ReadingCacheLocalDataSource get readingCacheLocalDataSource =>
+      SharedPreferencesReadingCacheLocalDataSource();
+
+  @lazySingleton
+  ReadingRepository get readingRepository => CachedReadingRepository(
+    DioReadingRepository(
+      dataSource: getIt<ReadingRemoteDataSource>(),
+      mapper: getIt<TodayReadingMapper>(),
+      submits: getIt<SubmitResultMapper>(),
+      errors: getIt<ApiErrorMapper>(),
+    ),
+    localCache: getIt<ReadingCacheLocalDataSource>(),
   );
 
   @lazySingleton

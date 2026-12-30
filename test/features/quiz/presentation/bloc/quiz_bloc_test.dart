@@ -8,6 +8,8 @@ import 'package:evangelion/core/domain/entities/quiz_session.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/core/domain/entities/scripture_verse.dart';
 import 'package:evangelion/core/domain/entities/submit_result.dart';
+import 'package:evangelion/core/domain/entities/today_reading.dart';
+import 'package:evangelion/core/domain/repositories/reading_repository.dart';
 import 'package:evangelion/features/quiz/domain/usecases/refresh_session_questions.dart';
 import 'package:evangelion/features/quiz/domain/usecases/start_session.dart';
 import 'package:evangelion/features/quiz/domain/usecases/submit_answer.dart';
@@ -1400,6 +1402,163 @@ void main() {
     });
   });
 
+  group('`QuizRefreshed` — pull-to-refresh over a live session', () {
+    QuizBloc blocOverGated(_GatedReadingRepository readings) {
+      final QuizBloc bloc = QuizBloc(
+        startSession: StartSession(readings),
+        refreshSessionQuestions: RefreshSessionQuestions(readings),
+        submitAnswer: SubmitAnswer(readings),
+      );
+      addTearDown(bloc.close);
+      return bloc;
+    }
+
+    test(
+      'it re-reads the questions and keeps the reader place and their grade',
+      () async {
+        final _GatedReadingRepository readings = _GatedReadingRepository(
+          Result<ScriptureText>.of(threeOpen),
+        );
+        final QuizBloc bloc = blocOverGated(readings);
+
+        bloc.add(const QuizStarted(ReadingLanguage.english));
+        await settle();
+        bloc.add(const QuizOptionSelected('A'));
+        await settle();
+        bloc.add(const QuizAnswerChecked());
+        await settle();
+
+        expect(bloc.state.currentAnswer?.isChecked, isTrue);
+        expect(bloc.state.currentAnswer?.selectedLetter, 'A');
+
+        readings.reading = Result<ScriptureText>.of(
+          threeOpen.copyWith(
+            questions: <Question>[
+              threeOpen.questions.first.copyWith(prompt: 'A fresh prompt'),
+              threeOpen.questions[1].copyWith(alreadyAnswered: true),
+              threeOpen.questions[2],
+            ],
+          ),
+        );
+        bloc.add(const QuizRefreshed(ReadingLanguage.english));
+        await settle();
+
+        expect(bloc.state.status, QuizStatus.ready);
+        expect(bloc.state.isRefreshing, isFalse);
+        expect(
+          bloc.state.currentIndex,
+          0,
+          reason: 'the reader stays where they were',
+        );
+        expect(
+          bloc.state.currentAnswer?.question.prompt,
+          'A fresh prompt',
+          reason: 'the server-owned fields are replaced',
+        );
+        expect(
+          bloc.state.currentAnswer?.selectedLetter,
+          'A',
+          reason: 'their selection is not',
+        );
+        expect(
+          bloc.state.currentAnswer?.isChecked,
+          isTrue,
+          reason: 'nor is the verdict they already earned',
+        );
+        expect(
+          bloc.state.session?.answerAt(1)?.question.alreadyAnswered,
+          isTrue,
+          reason: 'a question answered elsewhere is now closed',
+        );
+      },
+    );
+
+    test('a failed re-read keeps the session and stays ready', () async {
+      final _GatedReadingRepository readings = _GatedReadingRepository(
+        Result<ScriptureText>.of(threeOpen),
+      );
+      final QuizBloc bloc = blocOverGated(readings);
+
+      bloc.add(const QuizStarted(ReadingLanguage.english));
+      await settle();
+
+      readings.reading = const Left<Failure, ScriptureText>(
+        Failure(kind: FailureKind.network, message: 'Gone.'),
+      );
+      bloc.add(const QuizRefreshed(ReadingLanguage.english));
+      await settle();
+
+      expect(
+        bloc.state.status,
+        QuizStatus.ready,
+        reason:
+            'unlike `QuizRetried`, a refresh failure does not drop the quiz',
+      );
+      expect(bloc.state.session?.questionCount, 3);
+      expect(bloc.state.failure, isNull);
+      expect(bloc.state.isRefreshing, isFalse);
+    });
+
+    test('it is forced, because fresh flags are the point', () async {
+      final _GatedReadingRepository readings = _GatedReadingRepository(
+        Result<ScriptureText>.of(threeOpen),
+      );
+      final QuizBloc bloc = blocOverGated(readings);
+
+      bloc.add(const QuizStarted(ReadingLanguage.english));
+      await settle();
+      bloc.add(const QuizRefreshed(ReadingLanguage.english));
+      await settle();
+
+      expect(readings.forced, <bool>[false, true]);
+    });
+
+    test('a second refresh while one is in flight is ignored', () async {
+      final _GatedReadingRepository readings = _GatedReadingRepository(
+        Result<ScriptureText>.of(threeOpen),
+      );
+      final QuizBloc bloc = blocOverGated(readings);
+
+      bloc.add(const QuizStarted(ReadingLanguage.english));
+      await settle();
+
+      readings.hold = Completer<void>();
+      bloc.add(const QuizRefreshed(ReadingLanguage.english));
+      await settle();
+
+      expect(bloc.state.isRefreshing, isTrue);
+
+      bloc.add(const QuizRefreshed(ReadingLanguage.english));
+      await settle();
+
+      expect(
+        readings.forcedCalls,
+        1,
+        reason:
+            'two overlapping refreshes would stop the indicator on the first '
+            'completion while the second is still running',
+      );
+
+      readings.hold!.complete();
+      await settle();
+
+      expect(bloc.state.isRefreshing, isFalse);
+    });
+
+    test('a refresh before a session exists is silent', () async {
+      final _GatedReadingRepository readings = _GatedReadingRepository(
+        Result<ScriptureText>.of(threeOpen),
+      );
+      final QuizBloc bloc = blocOverGated(readings);
+
+      bloc.add(const QuizRefreshed(ReadingLanguage.english));
+      await settle();
+
+      expect(readings.forcedCalls, 0);
+      expect(bloc.state.status, QuizStatus.loading);
+    });
+  });
+
   group('the events themselves', () {
     test('`QuizOptionSelected` is not the same request twice', () {
       // Recorded decision 48's lesson: an event whose equality ignored its own
@@ -1477,4 +1636,50 @@ void main() {
       );
     });
   });
+}
+
+/// A [ReadingRepository] that answers [reading] and can hold a **forced** read
+/// open, which is the only way to observe the "one refresh at a time" guard.
+///
+/// The shared `CountingReadingRepository` answers on a microtask, so two
+/// refreshes dispatched back-to-back would run one after the other and the guard
+/// would never be reached — the test would pass whether or not it existed.
+final class _GatedReadingRepository implements ReadingRepository {
+  _GatedReadingRepository(this.reading);
+
+  Result<ScriptureText> reading;
+
+  Completer<void>? hold;
+
+  /// Every forced read, in order. `false` is the initial `QuizStarted` read.
+  final List<bool> forced = <bool>[];
+
+  int get forcedCalls => forced.where((bool wasForced) => wasForced).length;
+
+  @override
+  Future<Result<ScriptureText>> todayScripture({
+    required ReadingLanguage language,
+    bool forceRefresh = false,
+  }) async {
+    forced.add(forceRefresh);
+    final Completer<void>? waiting = hold;
+    if (forceRefresh && waiting != null) await waiting.future;
+    return reading;
+  }
+
+  @override
+  Future<Result<TodayReading>> today({
+    required ReadingLanguage language,
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText passage) => passage.toTodayReading());
+
+  @override
+  Future<Result<SubmitResult>> submitAnswer({
+    required String readingId,
+    required String questionId,
+    required String answer,
+  }) async => const Right<Failure, SubmitResult>(contractSubmitAnswerFixture);
 }

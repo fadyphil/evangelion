@@ -18,10 +18,10 @@ import 'package:evangelion/features/quiz/presentation/widgets/quiz_option_card.d
 import 'package:evangelion/features/quiz/presentation/widgets/result_sheet.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 @RoutePage()
 class QuizPage extends StatelessWidget {
@@ -170,6 +170,35 @@ class _QuizBodyState extends State<_QuizBody> {
     final ReadingLanguage language = _language;
     _requested = language;
     context.read<QuizBloc>().add(QuizStarted(language));
+  }
+
+  /// Pull-to-refresh: asks the bloc for a new set of questions and completes
+  /// when the round trip does.
+  ///
+  /// ## WHY IT WAITS FOR THE STATE AND NOT FOR THE EVENT
+  ///
+  /// `Bloc.add` is fire-and-forget, so the indicator would stop on the next
+  /// frame — before a single question arrived — and the reader would be left
+  /// looking at the old question with no sign that anything was happening. The
+  /// future therefore resolves on the **state**, and it is subscribed
+  /// **before** the event is added: a broadcast stream drops what it emits
+  /// before a listener attaches, and a refresh that completed in the same
+  /// microtask would hang the indicator forever.
+  ///
+  /// The status is also checked first, because it is the same condition
+  /// `_onRefreshed` uses to refuse: if the bloc would ignore the event, no
+  /// state would ever arrive and the returned future would never complete.
+  Future<void> _refresh(BuildContext context) {
+    final QuizBloc bloc = context.read<QuizBloc>();
+    if (bloc.state.status != QuizStatus.ready || bloc.state.isRefreshing) {
+      return Future<void>.value();
+    }
+
+    final Future<QuizState> settled = bloc.stream.firstWhere(
+      (QuizState next) => !next.isRefreshing,
+    );
+    bloc.add(QuizRefreshed(_language));
+    return settled;
   }
 
   @override
@@ -404,53 +433,77 @@ class _QuizBodyState extends State<_QuizBody> {
           ),
 
           Expanded(
-            child: CustomScrollView(
-              slivers: <Widget>[
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: QuizPage.bodySidePadding,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: QuizPage.promptMaxWidth,
-                            ),
-                            child: Text(
-                              answer?.question.prompt ?? '',
-                              textAlign: TextAlign.center,
-                              style: QuizPage.promptStyleFor(context, language),
+            child: EvaPullToRefresh(
+              // A refresh is a **request to the same route** the quiz already
+              // answered, so it is refused while the reader has an answer in
+              // flight — the state machine's `QuizRefreshed` guard says no, and
+              // a gesture that visibly completes and does nothing is a lie.
+              // `status == ready` is the submitting half of that: `_body`
+              // renders this surface for `submitting` too, and `isRefreshing`
+              // alone would leave the gesture armed over a held submit.
+              enabled: state.status == QuizStatus.ready && !state.isRefreshing,
+              onRefresh: () => _refresh(context),
+              semanticsLabel: strings.quizPullToRefresh,
+              child: CustomScrollView(
+                // **AlwaysScrollable, parented by Bouncing.** The question is
+                // shorter than the viewport on every screen this ships on, so
+                // under the default physics the page would not be draggable at
+                // all and the gesture unreachable. Bouncing is also what lets
+                // `pixels` go below `minScrollExtent`, which is what the
+                // indicator reads.
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                slivers: <Widget>[
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: QuizPage.bodySidePadding,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: QuizPage.promptMaxWidth,
+                              ),
+                              child: Text(
+                                answer?.question.prompt ?? '',
+                                textAlign: TextAlign.center,
+                                style: QuizPage.promptStyleFor(
+                                  context,
+                                  language,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: QuizPage.promptBottomGap),
-                        for (final MapEntry<String, String> option
-                            in (answer?.question.options ??
-                                    const <String, String>{})
-                                .entries)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: QuizPage.optionGap,
+                          const SizedBox(height: QuizPage.promptBottomGap),
+                          for (final MapEntry<String, String> option
+                              in (answer?.question.options ??
+                                      const <String, String>{})
+                                  .entries)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: QuizPage.optionGap,
+                              ),
+                              child: _optionCard(
+                                context,
+                                strings: strings,
+                                answer: answer,
+                                entry: option,
+                                language: language,
+                                state: state,
+                              ),
                             ),
-                            child: _optionCard(
-                              context,
-                              strings: strings,
-                              answer: answer,
-                              entry: option,
-                              language: language,
-                              state: state,
-                            ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           _Cta(

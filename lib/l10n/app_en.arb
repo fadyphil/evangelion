@@ -354,9 +354,21 @@
   "@readingEmptyMessage": {
     "description": "The explanation under `readingEmptyTitle`. **Written, not transcribed**, for that key's reason. It says what arrived rather than blaming the reader or the server: the client asked, the route answered, and the answer held no verses."
   },
+  "readingPullToRefresh": "Refreshing today's reading.",
+  "@readingPullToRefresh": {
+    "description": "The announcement for `/reading`'s pull-to-refresh while the work is in flight. **Written, not transcribed**: the prototype draws no refresh gesture (`redesign.html` has no pull affordance and no button that re-fetches), so the screen had no word to name one. It is announced **only while the refresh is running** — a live region left mounted is read on the next screen — and it names *the reading* rather than *the page* because that is what the gesture actually re-asks the route for. Present tense with no object: `Refresh` as a button label would promise a tap, and this is the sentence a screen reader hears after the finger has already gone."
+  },
+  "readingStaleNotice": "This is an older reading. Pull down to check for a newer one.",
+  "@readingStaleNotice": {
+    "description": "The notice above the verses when the passage on screen is an older persisted copy, served because fetching today's reading failed. **Written, not transcribed**: the prototype has no offline state and no stale copy to name. It is a sentence the reader can act on rather than a bare 'stale' tag — it says whose words these are and what to do (pull down) when a connection returns — and it disappears the moment a fresh fetch lands. One key for the one screen that shows the full text; `/`'s card carries a reference rather than the reading, so it does not repeat the notice."
+  },
   "quizLoading": "Loading today's questions.",
   "@quizLoading": {
     "description": "The announcement for `/quiz`'s skeleton. **Written, not transcribed**, for `readingLoading`'s reason. **The screen used to render `SizedBox.shrink()` here** — a blank page with no word to a reader and no pixel to a sighted one — so this key and the bones it names are the whole of that state."
+  },
+  "quizPullToRefresh": "Refreshing today's questions.",
+  "@quizPullToRefresh": {
+    "description": "The announcement for `/quiz`'s pull-to-refresh while the work is in flight. **Written, not transcribed**, for `readingPullToRefresh`'s reason: the prototype draws no refresh gesture. It is a **separate key from `readingPullToRefresh`** because the two screens re-fetch different things — the reader refreshes verses and the quiz refreshes questions — and a single \"Refreshing…\" would leave a screen reader user unable to tell which page had answered. Announced only while the refresh is running, and it is the sentence heard *after* the gesture rather than a button's label."
   },
   "leaderboardLoading": "Loading the cohort's board.",
   "@leaderboardLoading": {

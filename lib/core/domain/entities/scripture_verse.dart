@@ -45,6 +45,7 @@ final class ScriptureText with _$ScriptureText {
     required this.isFullyCompleted,
     required this.pointsEarnedToday,
     required this.currentStreak,
+    this.isStale = false,
   });
 
   final String readingId;
@@ -68,6 +69,15 @@ final class ScriptureText with _$ScriptureText {
   final int pointsEarnedToday;
 
   final int currentStreak;
+
+  /// Whether this passage was **served from yesterday's persisted copy**
+  /// because fetching today's failed — the offline-past-midnight case.
+  ///
+  /// Not persisted: it is derived at serve time from the stored fetch time
+  /// (`CachedReadingRepository`), so a stored passage always reads `false`
+  /// and only the copy handed to a caller past midnight says otherwise.
+  /// The reading screen turns it into its stale notice.
+  final bool isStale;
 
   int get verseCount => verses.length;
 

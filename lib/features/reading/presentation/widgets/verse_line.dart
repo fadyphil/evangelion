@@ -2,7 +2,7 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/arabic_digits.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/features/reading/domain/reading_focus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VerseLine extends StatelessWidget {
   const VerseLine({
@@ -204,7 +204,15 @@ class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
   void didUpdateWidget(_Reveal oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.revealed && !oldWidget.revealed) _controller.forward();
+    if (widget.revealed && !oldWidget.revealed) {
+      _controller.forward();
+    } else if (!widget.revealed && oldWidget.revealed) {
+      // **And back out.** A one-way reveal left a verse painted forever once
+      // it had appeared, whatever `paint` later said — which is how an
+      // unrevealed row could sit at full opacity in one reuse and at zero in
+      // a fresh mount, depending on element history rather than on the paint.
+      _controller.reverse();
+    }
   }
 
   @override

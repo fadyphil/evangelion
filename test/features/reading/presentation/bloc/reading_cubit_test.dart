@@ -349,6 +349,7 @@ void main() {
           failure: const Failure(kind: FailureKind.network, message: 'x'),
         ),
         base.copyWith(textSizePanelOpen: true),
+        base.copyWith(isRefreshing: true),
       ]) {
         expect(base, isNot(other), reason: '$other must differ');
       }
@@ -378,6 +379,175 @@ void main() {
       );
       expect(ready, isNot(failed));
       expect(ready.status, isNot(failed.status));
+    });
+  });
+
+  group('pull-to-refresh', () {
+    /// Stubs the forced arm — a refresh must reach it, and mocktail answers
+    /// `null` for anything unstubbed, so forgetting this row fails loudly
+    /// rather than passing for the wrong reason.
+    void stubForced(ScriptureText passage) {
+      when(
+        () => repository.todayScripture(
+          language: any(named: 'language'),
+          forceRefresh: true,
+        ),
+      ).thenAnswer((_) async => Result<ScriptureText>.of(passage));
+    }
+
+    test('the initial state is not refreshing', () {
+      expect(build().state.isRefreshing, isFalse);
+    });
+
+    test('it keeps the passage on screen for the whole round trip', () async {
+      final ReadingCubit c = build();
+      await c.load(ReadingLanguage.english);
+
+      final Completer<Result<ScriptureText>> gate =
+          Completer<Result<ScriptureText>>();
+      when(
+        () => repository.todayScripture(
+          language: ReadingLanguage.english,
+          forceRefresh: true,
+        ),
+      ).thenAnswer((_) => gate.future);
+
+      final Future<void> refreshing = c.refresh(ReadingLanguage.english);
+
+      expect(
+        c.state.scripture,
+        liveEnglishScripture,
+        reason: 'no skeleton, no cleared state — the verses stay put',
+      );
+      expect(c.state.isRefreshing, isTrue);
+      expect(c.state.status, ReadingStatus.ready);
+
+      gate.complete(
+        Result<ScriptureText>.of(
+          liveEnglishScripture.copyWith(reference: 'John 3:16'),
+        ),
+      );
+      await refreshing;
+
+      expect(c.state.isRefreshing, isFalse);
+      expect(c.state.scripture?.reference, 'John 3:16');
+    });
+
+    test('it bypasses the cache', () async {
+      final ReadingCubit c = build();
+      await c.load(ReadingLanguage.english);
+      stubForced(liveEnglishScripture);
+
+      await c.refresh(ReadingLanguage.english);
+
+      verify(
+        () => repository.todayScripture(
+          language: ReadingLanguage.english,
+          forceRefresh: true,
+        ),
+      ).called(1);
+      verify(() => repository.todayScripture(language: ReadingLanguage.english))
+          .called(1);
+    });
+
+    test('a failed refresh keeps the passage and clears the flag', () async {
+      final ReadingCubit c = build();
+      await c.load(ReadingLanguage.english);
+
+      when(
+        () => repository.todayScripture(
+          language: any(named: 'language'),
+          forceRefresh: true,
+        ),
+      ).thenAnswer(
+        (_) async => const Left<Failure, ScriptureText>(
+          Failure(kind: FailureKind.network, message: 'Gone.'),
+        ),
+      );
+
+      await c.refresh(ReadingLanguage.english);
+
+      expect(
+        c.state.status,
+        ReadingStatus.ready,
+        reason: 'a failed refresh is not a failed reading',
+      );
+      expect(c.state.scripture, liveEnglishScripture);
+      expect(c.state.failure, isNull);
+      expect(c.state.isRefreshing, isFalse);
+    });
+
+    test(
+      'with nothing on screen it is a plain load, not a forced one',
+      () async {
+        final ReadingCubit c = build();
+
+        await c.refresh(ReadingLanguage.english);
+
+        expect(c.state.status, ReadingStatus.ready);
+        expect(c.state.isRefreshing, isFalse);
+        verify(
+          () => repository.todayScripture(language: ReadingLanguage.english),
+        ).called(1);
+        verifyNever(
+          () => repository.todayScripture(
+            language: any(named: 'language'),
+            forceRefresh: true,
+          ),
+        );
+      },
+    );
+
+    test('a refresh of the OTHER arm cannot repaint the current one', () async {
+      final ReadingCubit c = build();
+      await c.load(ReadingLanguage.english);
+
+      when(() => repository.todayScripture(language: ReadingLanguage.arabic))
+          .thenAnswer(
+            (_) async =>
+                const Right<Failure, ScriptureText>(liveArabicScripture),
+          );
+
+      await c.refresh(ReadingLanguage.arabic);
+
+      expect(c.state.scripture?.language, ReadingLanguage.arabic);
+      expect(
+        c.state.isRefreshing,
+        isFalse,
+        reason: 'a load was never a refresh, so nothing may be left spinning',
+      );
+    });
+
+    test('a newer load drops a slower refresh in flight', () async {
+      final ReadingCubit c = build();
+      await c.load(ReadingLanguage.english);
+
+      final Completer<Result<ScriptureText>> gate =
+          Completer<Result<ScriptureText>>();
+      when(
+        () => repository.todayScripture(
+          language: ReadingLanguage.english,
+          forceRefresh: true,
+        ),
+      ).thenAnswer((_) => gate.future);
+      when(() => repository.todayScripture(language: ReadingLanguage.arabic))
+          .thenAnswer(
+            (_) async =>
+                const Right<Failure, ScriptureText>(liveArabicScripture),
+          );
+
+      final Future<void> refreshing = c.refresh(ReadingLanguage.english);
+      await c.load(ReadingLanguage.arabic);
+
+      gate.complete(Result<ScriptureText>.of(liveEnglishScripture));
+      await refreshing;
+
+      expect(c.state.scripture?.language, ReadingLanguage.arabic);
+      expect(
+        c.state.isRefreshing,
+        isFalse,
+        reason: 'the superseded refresh must not leave the flag set',
+      );
     });
   });
 

@@ -1,12 +1,16 @@
+import 'package:evangelion/core/common/result.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
+import 'package:evangelion/core/domain/entities/reading_language.dart';
+import 'package:evangelion/core/domain/entities/scripture_verse.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/features/reading/domain/breath_guide.dart';
+import 'package:evangelion/features/reading/domain/reading_focus.dart';
 import 'package:evangelion/features/reading/presentation/pages/reading_page.dart';
 import 'package:evangelion/features/reading/presentation/widgets/breath_guide_line.dart';
 import 'package:evangelion/features/reading/presentation/widgets/verse_line.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/design_system_harness.dart';
 import '../../../../support/reading_harness.dart';
@@ -37,9 +41,10 @@ void main() {
     WidgetTester tester, {
     UserSettings? settings,
     bool disableAnimations = false,
+    Result<ScriptureText>? scripture,
   }) async {
     settingsHarness(initial: settings);
-    final ReadingHarness harness = readingHarness();
+    final ReadingHarness harness = readingHarness(scripture: scripture);
     await tester.pumpWidget(
       evaPrimitiveHarness(
         theme: EvaThemeDark.theme,
@@ -132,6 +137,155 @@ void main() {
       await tester.pump();
 
       expect(scene!.focusDimmed, isFalse);
+    });
+  });
+
+  /// The opacity `_Reveal` paints verse [index] at — 1 is painted, 0 is gone.
+  double verseOpacity(WidgetTester tester, int index) {
+    final Finder opacity = find.descendant(
+      of: find.byType(VerseLine).at(index),
+      matching: find.byType(Opacity),
+    );
+    expect(
+      opacity,
+      findsOneWidget,
+      reason: 'verse ${index + 1} carries exactly one reveal opacity',
+    );
+    return tester.widget<Opacity>(opacity).opacity;
+  }
+
+  void expectEveryVersePainted(WidgetTester tester, int count) {
+    for (int index = 0; index < count; index++) {
+      expect(
+        verseOpacity(tester, index),
+        1,
+        reason: 'verse ${index + 1} of $count must still be painted',
+      );
+    }
+  }
+
+  /// Seven verses, as in the report: John's five from the harness fixture
+  /// plus two more, so the last verse sits at index 6 with `_revealed == 7`.
+  final ScriptureText sevenVerses = liveEnglishPassage.copyWith(
+    verses: <Verse>[
+      ...liveEnglishPassageVerses,
+      const Verse(
+        bookNumber: 43,
+        chapter: 3,
+        number: 6,
+        text:
+            'The Jews therefore strove among themselves, saying, '
+            'How can this man give us his flesh to eat?',
+      ),
+      const Verse(
+        bookNumber: 43,
+        chapter: 3,
+        number: 7,
+        text:
+            'Then Jesus said unto them, Verily, verily, I say unto you, '
+            'Except ye eat the flesh of the Son of man, and drink his '
+            'blood, ye have no life in you.',
+      ),
+    ],
+  );
+
+  group('choosing a verse never hides another', () {
+    /// A surface tall enough that the lazy list builds all seven rows —
+    /// at the default 800x600 only five exist, and a finder over the built
+    /// rows would silently skip the verse this group is about.
+    Future<void> pumpSeven(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpSanctuary(
+        tester,
+        disableAnimations: true,
+        scripture: Result<ScriptureText>.of(sevenVerses),
+      );
+      // Past the 320ms entrance, so every row's reveal has landed.
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // Regression: choosing a verse inserts the breath-guide line after it,
+    // shifting every later row's list index by one. `revealed` was computed
+    // from that shifting index, so the last verse's index crossed
+    // `_revealed == count` and it remounted at opacity 0 — invisible, but
+    // still tappable through its opaque detector.
+    testWidgets('the first verse chosen leaves all seven painted', (
+      WidgetTester tester,
+    ) async {
+      await pumpSeven(tester);
+      expect(find.byType(VerseLine), findsNWidgets(7));
+      expectEveryVersePainted(tester, 7);
+
+      await tester.tap(find.byType(VerseLine).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(guide(), findsOneWidget);
+      expectEveryVersePainted(tester, 7);
+    });
+
+    testWidgets('a middle verse chosen leaves all seven painted', (
+      WidgetTester tester,
+    ) async {
+      await pumpSeven(tester);
+
+      await tester.tap(find.byType(VerseLine).at(3));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expectEveryVersePainted(tester, 7);
+    });
+
+    testWidgets('the last verse chosen leaves all seven painted', (
+      WidgetTester tester,
+    ) async {
+      await pumpSeven(tester);
+
+      await tester.tap(find.byType(VerseLine).at(6));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expectEveryVersePainted(tester, 7);
+    });
+  });
+
+  group('the reveal follows its paint', () {
+    testWidgets('out fades it away and in brings it back', (
+      WidgetTester tester,
+    ) async {
+      Widget line(VersePaint paint) => VerseLine(
+        number: 1,
+        text: 'In the beginning was the Word.',
+        paint: paint,
+        language: ReadingLanguage.english,
+      );
+
+      double opacity() {
+        final Finder found = find.descendant(
+          of: find.byType(VerseLine),
+          matching: find.byType(Opacity),
+        );
+        expect(found, findsOneWidget);
+        return tester.widget<Opacity>(found).opacity;
+      }
+
+      await pumpPrimitive(tester, line(VersePaint.inView));
+      expect(opacity(), 1);
+
+      await pumpPrimitive(tester, line(VersePaint.out));
+      await tester.pump(VerseLine.entranceDuration);
+      expect(
+        opacity(),
+        0,
+        reason: 'paint out must fade out, not stay painted forever',
+      );
+
+      await pumpPrimitive(tester, line(VersePaint.inView));
+      await tester.pump(VerseLine.entranceDuration);
+      expect(opacity(), 1);
     });
   });
 

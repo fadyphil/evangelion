@@ -11,9 +11,9 @@ import 'package:evangelion/features/reading/domain/usecases/load_scripture.dart'
 import 'package:evangelion/features/reading/presentation/bloc/reading_cubit.dart';
 import 'package:evangelion/features/reading/presentation/pages/reading_page.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'contract_payloads.dart';
 import 'design_system_harness.dart';
@@ -70,6 +70,14 @@ final class CountingReadingRepository implements ReadingRepository {
   /// The languages the port has been asked for, in order.
   final List<ReadingLanguage> asked = <ReadingLanguage>[];
 
+  /// The languages that were asked for with `forceRefresh: true`, in order.
+  ///
+  /// Separate from [asked] because "the page reloaded" and "the page
+  /// *bypassed the cache*" are different claims: a refresh that quietly
+  /// behaved like a load would still increment [calls] and would pass a test
+  /// that only counted calls.
+  final List<ReadingLanguage> forced = <ReadingLanguage>[];
+
   /// What [submitAnswer] answers. Settable, because the bloc tests need both a
   /// graded answer and a 409-shaped failure and neither is the interesting default.
   Result<SubmitResult> submission = const Right<Failure, SubmitResult>(
@@ -86,18 +94,22 @@ final class CountingReadingRepository implements ReadingRepository {
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) async {
     calls++;
     asked.add(language);
+    if (forceRefresh) forced.add(language);
     return scriptureByLanguage[language] ?? scripture;
   }
 
   @override
   Future<Result<TodayReading>> today({
     required ReadingLanguage language,
-  }) async =>
-      (await todayScripture(language: language))
-          .map((ScriptureText text) => text.toTodayReading());
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText text) => text.toTodayReading());
 
   /// Phase 8's third port method, and this fake is the one the **quiz** suites
   /// drive rather than merely compile against — so unlike its two siblings it

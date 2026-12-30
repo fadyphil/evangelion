@@ -55,6 +55,39 @@ abstract final class EvaMotion {
 
   static bool get achievementOvershoots => achievementDampingRatio < 1.0;
 
+  // ---------------------------------------------------------------------------
+  // The pull-to-refresh release.
+  //
+  // **A spring, not a curve**, for the reason `achievementSpring` is: a finger
+  // lets go at an arbitrary velocity and the indicator has to land from wherever
+  // it was. A `Duration` + `Curve` pair can only start at a tween's begin and end
+  // at its end, which is why `RefreshIndicator` jumps when it takes over from the
+  // gesture — the stock widget cannot represent "carry on from here".
+  //
+  // `bounce: 0.30` measures a damping ratio of 0.70, a peak of ~4.6% past the
+  // target and a settle at ~372ms, so the release overshoots enough to read as a
+  // spring and not enough to read as a bounce. All three properties are asserted
+  // by driving a real `SpringSimulation` in `eva_pull_to_refresh_test.dart`, not
+  // by reading these tokens back — the nominal 180ms is **not** the settle time,
+  // which is why the budget is asserted against the driven spring.
+  // ---------------------------------------------------------------------------
+
+  static const Duration pullSettleDuration = Duration(milliseconds: 180);
+
+  static const double pullBounce = 0.30;
+
+  static final SpringDescription pullSpring =
+      SpringDescription.withDurationAndBounce(
+        duration: pullSettleDuration,
+        bounce: pullBounce,
+      );
+
+  static double get pullDampingRatio =>
+      pullSpring.damping /
+      (2 * math.sqrt(pullSpring.mass * pullSpring.stiffness));
+
+  static bool get pullOvershoots => pullDampingRatio < 1.0;
+
   static const double screenSlidePixels = 8;
 
   static Offset screenSlideBeginFor(double height) =>
@@ -184,7 +217,6 @@ abstract final class EvaMotion {
 }
 
 final class EvaShake extends Curve {
-
   const EvaShake();
   static const Duration duration = Duration(milliseconds: 450);
 

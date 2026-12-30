@@ -26,9 +26,9 @@ import 'package:evangelion/features/home/domain/usecases/load_today_reading.dart
 import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
 import 'package:evangelion/features/home/presentation/pages/home_page.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'design_system_harness.dart';
 import 'settings_harness.dart';
@@ -109,21 +109,28 @@ final class CountingReadingRepository implements ReadingRepository {
   /// The languages the port has been asked for, in order.
   final List<ReadingLanguage> asked = <ReadingLanguage>[];
 
+  /// The languages asked for with `forceRefresh: true`, in order.
+  final List<ReadingLanguage> forced = <ReadingLanguage>[];
+
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) async {
     calls++;
     asked.add(language);
+    if (forceRefresh) forced.add(language);
     return scripture;
   }
 
   @override
   Future<Result<TodayReading>> today({
     required ReadingLanguage language,
-  }) async =>
-      (await todayScripture(language: language))
-          .map((ScriptureText text) => text.toTodayReading());
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText text) => text.toTodayReading());
 
   /// Phase 8's third port method.
   ///

@@ -424,6 +424,196 @@ case _:
 }
 
 /// @nodoc
+mixin _$QuizRefreshed {
+
+
+/// Create a copy of QuizRefreshed
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$QuizRefreshedCopyWith<QuizRefreshed> get copyWith => _$QuizRefreshedCopyWithImpl<QuizRefreshed>(this as QuizRefreshed, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as QuizRefreshed;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuizRefreshed&&(identical(other.language, _this.language) || other.language == _this.language));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as QuizRefreshed;
+  return Object.hash(runtimeType,_this.language);
+}
+
+@override
+String toString() {
+  final _this = this as QuizRefreshed;
+  return 'QuizRefreshed(language: ${_this.language})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $QuizRefreshedCopyWith<$Res> implements $QuizEventCopyWith<$Res> {
+  factory $QuizRefreshedCopyWith(QuizRefreshed value, $Res Function(QuizRefreshed) _then) = _$QuizRefreshedCopyWithImpl;
+@useResult
+$Res call({
+ ReadingLanguage language
+});
+
+
+
+
+}
+/// @nodoc
+class _$QuizRefreshedCopyWithImpl<$Res>
+    implements $QuizRefreshedCopyWith<$Res> {
+  _$QuizRefreshedCopyWithImpl(this._self, this._then);
+
+  final QuizRefreshed _self;
+  final $Res Function(QuizRefreshed) _then;
+
+/// Create a copy of QuizRefreshed
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? language = null,}) {
+  return _then(QuizRefreshed(
+null == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
+as ReadingLanguage,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [QuizRefreshed].
+extension QuizRefreshedPatterns on QuizRefreshed {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(){
+final _that = this;
+switch (_that) {
+case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(){
+final _that = this;
+switch (_that) {
+case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>() {final _that = this;
+switch (_that) {
+case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>() {final _that = this;
+switch (_that) {
+case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
 mixin _$QuizOptionSelected {
 
 
@@ -931,14 +1121,14 @@ mixin _$QuizState {
 @override
 bool operator ==(Object other) {
   final _this = this as QuizState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuizState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.currentIndex, _this.currentIndex) || other.currentIndex == _this.currentIndex)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.lastResult, _this.lastResult) || other.lastResult == _this.lastResult));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuizState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.currentIndex, _this.currentIndex) || other.currentIndex == _this.currentIndex)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.lastResult, _this.lastResult) || other.lastResult == _this.lastResult)&&(identical(other.isRefreshing, _this.isRefreshing) || other.isRefreshing == _this.isRefreshing));
 }
 
 
 @override
 int get hashCode {
   final _this = this as QuizState;
-  return Object.hash(runtimeType,_this.status,_this.session,_this.currentIndex,_this.failure,_this.lastResult);
+  return Object.hash(runtimeType,_this.status,_this.session,_this.currentIndex,_this.failure,_this.lastResult,_this.isRefreshing);
 }
 
 

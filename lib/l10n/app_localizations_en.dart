@@ -1,8 +1,13 @@
-import 'package:evangelion/l10n/app_localizations.dart';
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
 class AppLocalizationsEn extends AppLocalizations {
-  AppLocalizationsEn([super.locale = 'en']);
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
   String get authEmailLabel => 'Email';
@@ -181,25 +186,25 @@ class AppLocalizationsEn extends AppLocalizations {
     String rank,
     String isReader,
   ) {
-    final String temp0 = intl.Intl.pluralLogic(
+    String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$digits points',
       one: '1 point',
       zero: 'no points',
     );
-    final String temp1 = intl.Intl.pluralLogic(
+    String _temp1 = intl.Intl.pluralLogic(
       streakCount,
       locale: localeName,
       other: '$streakDigits streaks',
       one: '1 streak',
       zero: 'no streaks',
     );
-    final String temp2 = intl.Intl.selectLogic(isReader, {
+    String _temp2 = intl.Intl.selectLogic(isReader, {
       'true': ', that is you',
       'other': '',
     });
-    return '$temp0, $temp1, $initials, rank $rank$temp2';
+    return '$_temp0, $_temp1, $initials, rank $rank$_temp2';
   }
 
   @override
@@ -347,7 +352,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Today\'s reading arrived with no verses in it.';
 
   @override
+  String get readingPullToRefresh => 'Refreshing today\'s reading.';
+
+  @override
+  String get readingStaleNotice =>
+      'This is an older reading. Pull down to check for a newer one.';
+
+  @override
   String get quizLoading => 'Loading today\'s questions.';
+
+  @override
+  String get quizPullToRefresh => 'Refreshing today\'s questions.';
 
   @override
   String get leaderboardLoading => 'Loading the cohort\'s board.';
@@ -396,13 +411,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String resultTotalCaption(int count) {
-    final String temp0 = intl.Intl.pluralLogic(
+    String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'points',
       one: 'point',
     );
-    return temp0;
+    return '$_temp0';
   }
 
   @override

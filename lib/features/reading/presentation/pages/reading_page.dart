@@ -15,11 +15,12 @@ import 'package:evangelion/features/reading/presentation/widgets/breath_guide_li
 import 'package:evangelion/features/reading/presentation/widgets/reading_app_bar.dart';
 import 'package:evangelion/features/reading/presentation/widgets/reading_pill.dart';
 import 'package:evangelion/features/reading/presentation/widgets/reading_quiz_cta.dart';
+import 'package:evangelion/features/reading/presentation/widgets/stale_reading_chip.dart';
 import 'package:evangelion/features/reading/presentation/widgets/verse_line.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 @RoutePage()
 class ReadingPage extends StatelessWidget {
@@ -337,7 +338,17 @@ class _ReadingBodyState extends State<_ReadingBody> {
           message: strings.readingEmptyMessage,
         ),
       ),
-      final ScriptureText passage => _verseList(context, passage),
+      // A stale passage keeps its notice pinned above the list, outside the
+      // scroll: it is a fact about what is on screen, not content to scroll
+      // past. The list keeps its own `Expanded`, so the column fits the
+      // bounded height `_body` is given.
+      final ScriptureText passage => Column(
+        children: <Widget>[
+          if (passage.isStale)
+            StaleReadingChip(label: strings.readingStaleNotice),
+          Expanded(child: _verseList(context, strings, passage)),
+        ],
+      ),
 
       null => Center(
         child: EmptyState(
@@ -398,7 +409,11 @@ class _ReadingBodyState extends State<_ReadingBody> {
 
   static const double _skeletonLastLineFactor = 0.62;
 
-  Widget _verseList(BuildContext context, ScriptureText passage) {
+  Widget _verseList(
+    BuildContext context,
+    AppLocalizations strings,
+    ScriptureText passage,
+  ) {
     return ListenableBuilder(
       listenable: _verseListenable,
       builder: (BuildContext context, Widget? child) {
@@ -408,41 +423,66 @@ class _ReadingBodyState extends State<_ReadingBody> {
         final int anchorIndex = anchor == null
             ? -1
             : passage.verses.indexWhere((Verse v) => v.number == anchor);
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(26, 14, 26, 12),
+        return EvaPullToRefresh(
+          // `_arm` and not `passage.language`: the gesture refreshes **the arm
+          // the dial is on**, which is the same thing `retry` does. They are
+          // almost always equal, and they are not equal during a switch — the
+          // old passage is still on screen while the new arm loads, and
+          // refreshing the old one would repaint the arm the reader left.
+          onRefresh: () => context.read<ReadingCubit>().refresh(_arm.value),
+          semanticsLabel: strings.readingPullToRefresh,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(26, 14, 26, 12),
 
-          itemCount: passage.verses.length + (anchorIndex >= 0 ? 1 : 0),
-          itemBuilder: (BuildContext context, int index) {
-            if (anchorIndex >= 0 && index == anchorIndex + 1) {
-              return const BreathGuideLine();
-            }
-            final int verseIndex = anchorIndex >= 0 && index > anchorIndex
-                ? index - 1
-                : index;
-            final Verse verse = passage.verses[verseIndex];
+            // **AlwaysScrollable, parented by Bouncing.** A reading shorter than
+            // the viewport is common — a three-verse passage on a tall phone —
+            // and under the default physics that list is not draggable at all,
+            // so the gesture would be unreachable exactly where it is most
+            // useful. Bouncing is what lets `pixels` go below `minScrollExtent`,
+            // which is what the indicator reads.
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
 
-            final bool revealed = index < _revealed.value;
-            final bool hot = _hot.value == verse.number;
-            final (bool, bool, String, ReadingLanguage) signature = (
-              revealed,
-              hot,
-              verse.text,
-              passage.language,
-            );
-            if (_verseRowSignatures[verse.number] != signature) {
-              _verseRowSignatures[verse.number] = signature;
-              _verseRows[verse.number] = _verseRow(
-                context: context,
-                verse: verse,
-                key: ValueKey<int>(verse.number),
-                revealed: revealed,
-                hot: hot,
-                language: passage.language,
+            itemCount: passage.verses.length + (anchorIndex >= 0 ? 1 : 0),
+            itemBuilder: (BuildContext context, int index) {
+              if (anchorIndex >= 0 && index == anchorIndex + 1) {
+                return const BreathGuideLine();
+              }
+              final int verseIndex = anchorIndex >= 0 && index > anchorIndex
+                  ? index - 1
+                  : index;
+              final Verse verse = passage.verses[verseIndex];
+
+              // **Verse index, not list index.** The breath-guide line inserts
+              // an item after the chosen verse, shifting every later row's
+              // list index by one. Keying `revealed` off the list index pushed
+              // the last verse's index onto `_revealed == verses.length`,
+              // flipping it to unrevealed — invisible, yet still tappable
+              // through the row's opaque detector.
+              final bool revealed = verseIndex < _revealed.value;
+              final bool hot = _hot.value == verse.number;
+              final (bool, bool, String, ReadingLanguage) signature = (
+                revealed,
+                hot,
+                verse.text,
+                passage.language,
               );
-            }
+              if (_verseRowSignatures[verse.number] != signature) {
+                _verseRowSignatures[verse.number] = signature;
+                _verseRows[verse.number] = _verseRow(
+                  context: context,
+                  verse: verse,
+                  key: ValueKey<int>(verse.number),
+                  revealed: revealed,
+                  hot: hot,
+                  language: passage.language,
+                );
+              }
 
-            return _verseRows[verse.number]!;
-          },
+              return _verseRows[verse.number]!;
+            },
+          ),
         );
       },
     );

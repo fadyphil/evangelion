@@ -66,10 +66,10 @@ import 'package:evangelion/features/servant/presentation/cubit/schedule_reading_
 import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'settings_harness.dart';
 
@@ -719,6 +719,7 @@ final class _FakeReadingRepository implements ReadingRepository {
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) async => const Left<Failure, ScriptureText>(
     Failure(
       kind: FailureKind.network,
@@ -733,9 +734,11 @@ final class _FakeReadingRepository implements ReadingRepository {
   @override
   Future<Result<TodayReading>> today({
     required ReadingLanguage language,
-  }) async =>
-      (await todayScripture(language: language))
-          .map((ScriptureText scripture) => scripture.toTodayReading());
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText scripture) => scripture.toTodayReading());
 
   /// Phase 8's third port method, failing like its siblings: this harness is about
   /// routes and opens no socket, so a failure is the honest answer and a stubbed

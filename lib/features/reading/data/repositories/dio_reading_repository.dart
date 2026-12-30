@@ -26,9 +26,13 @@ final class DioReadingRepository implements ReadingRepository {
 
   final ApiErrorMapper errors;
 
+  /// [forceRefresh] is accepted and **ignored**: this adapter holds no cache, so
+  /// there is nothing to bypass. The parameter exists on the port for
+  /// `CachedReadingRepository`, which wraps this one — see the port's doc.
   @override
   Future<Result<ScriptureText>> todayScripture({
     required ReadingLanguage language,
+    bool forceRefresh = false,
   }) async {
     try {
       final Object? body = await dataSource.today(language);
@@ -41,9 +45,11 @@ final class DioReadingRepository implements ReadingRepository {
   @override
   Future<Result<TodayReading>> today({
     required ReadingLanguage language,
-  }) async =>
-      (await todayScripture(language: language))
-          .map((ScriptureText scripture) => scripture.toTodayReading());
+    bool forceRefresh = false,
+  }) async => (await todayScripture(
+    language: language,
+    forceRefresh: forceRefresh,
+  )).map((ScriptureText scripture) => scripture.toTodayReading());
 
   @override
   Future<Result<SubmitResult>> submitAnswer({

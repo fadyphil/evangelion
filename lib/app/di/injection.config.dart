@@ -55,6 +55,8 @@ import '../../features/quiz/domain/usecases/refresh_session_questions.dart'
     as _i788;
 import '../../features/quiz/domain/usecases/start_session.dart' as _i521;
 import '../../features/quiz/domain/usecases/submit_answer.dart' as _i84;
+import '../../features/reading/data/datasources/reading_cache_local_data_source.dart'
+    as _i973;
 import '../../features/reading/data/datasources/reading_remote_data_source.dart'
     as _i48;
 import '../../features/reading/data/datasources/streak_remote_data_source.dart'
@@ -72,7 +74,7 @@ import '../../features/servant/domain/repositories/servant_report_repository.dar
     as _i366;
 import '../../features/servant/domain/usecases/commit_questions.dart' as _i555;
 import '../../features/servant/domain/usecases/generate_ai_draft.dart' as _i867;
-import '../../features/servant/domain/usecases/load_daily_report.dart' as _i973;
+import '../../features/servant/domain/usecases/load_daily_report.dart' as _i974;
 import '../../features/servant/domain/usecases/schedule_reading.dart' as _i491;
 import '../../features/settings/data/datasources/settings_local_data_source.dart'
     as _i599;
@@ -127,6 +129,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i840.SubmitResultMapper>(
       () => homeModule.submitResultMapper,
+    );
+    gh.lazySingleton<_i973.ReadingCacheLocalDataSource>(
+      () => homeModule.readingCacheLocalDataSource,
     );
     gh.lazySingleton<_i499.ReadingRepository>(
       () => homeModule.readingRepository,
@@ -200,7 +205,7 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i867.GenerateAiDraft>(
       () => servantModule.generateAiDraft,
     );
-    gh.lazySingleton<_i973.LoadDailyReport>(
+    gh.lazySingleton<_i974.LoadDailyReport>(
       () => servantModule.loadDailyReport,
     );
     gh.lazySingleton<_i599.SettingsLocalDataSource>(

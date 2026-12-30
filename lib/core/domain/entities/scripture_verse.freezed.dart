@@ -221,20 +221,20 @@ $ScriptureTextCopyWith<ScriptureText> get copyWith => _$ScriptureTextCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as ScriptureText;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScriptureText&&(identical(other.readingId, _this.readingId) || other.readingId == _this.readingId)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.scheduledDate, _this.scheduledDate) || other.scheduledDate == _this.scheduledDate)&&(identical(other.language, _this.language) || other.language == _this.language)&&(identical(other.reference, _this.reference) || other.reference == _this.reference)&&(identical(other.translation, _this.translation) || other.translation == _this.translation)&&const DeepCollectionEquality().equals(other.verses, _this.verses)&&const DeepCollectionEquality().equals(other.questions, _this.questions)&&(identical(other.isFullyCompleted, _this.isFullyCompleted) || other.isFullyCompleted == _this.isFullyCompleted)&&(identical(other.pointsEarnedToday, _this.pointsEarnedToday) || other.pointsEarnedToday == _this.pointsEarnedToday)&&(identical(other.currentStreak, _this.currentStreak) || other.currentStreak == _this.currentStreak));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScriptureText&&(identical(other.readingId, _this.readingId) || other.readingId == _this.readingId)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.scheduledDate, _this.scheduledDate) || other.scheduledDate == _this.scheduledDate)&&(identical(other.language, _this.language) || other.language == _this.language)&&(identical(other.reference, _this.reference) || other.reference == _this.reference)&&(identical(other.translation, _this.translation) || other.translation == _this.translation)&&const DeepCollectionEquality().equals(other.verses, _this.verses)&&const DeepCollectionEquality().equals(other.questions, _this.questions)&&(identical(other.isFullyCompleted, _this.isFullyCompleted) || other.isFullyCompleted == _this.isFullyCompleted)&&(identical(other.pointsEarnedToday, _this.pointsEarnedToday) || other.pointsEarnedToday == _this.pointsEarnedToday)&&(identical(other.currentStreak, _this.currentStreak) || other.currentStreak == _this.currentStreak)&&(identical(other.isStale, _this.isStale) || other.isStale == _this.isStale));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ScriptureText;
-  return Object.hash(runtimeType,_this.readingId,_this.groupId,_this.scheduledDate,_this.language,_this.reference,_this.translation,const DeepCollectionEquality().hash(_this.verses),const DeepCollectionEquality().hash(_this.questions),_this.isFullyCompleted,_this.pointsEarnedToday,_this.currentStreak);
+  return Object.hash(runtimeType,_this.readingId,_this.groupId,_this.scheduledDate,_this.language,_this.reference,_this.translation,const DeepCollectionEquality().hash(_this.verses),const DeepCollectionEquality().hash(_this.questions),_this.isFullyCompleted,_this.pointsEarnedToday,_this.currentStreak,_this.isStale);
 }
 
 @override
 String toString() {
   final _this = this as ScriptureText;
-  return 'ScriptureText(readingId: ${_this.readingId}, groupId: ${_this.groupId}, scheduledDate: ${_this.scheduledDate}, language: ${_this.language}, reference: ${_this.reference}, translation: ${_this.translation}, verses: ${_this.verses}, questions: ${_this.questions}, isFullyCompleted: ${_this.isFullyCompleted}, pointsEarnedToday: ${_this.pointsEarnedToday}, currentStreak: ${_this.currentStreak})';
+  return 'ScriptureText(readingId: ${_this.readingId}, groupId: ${_this.groupId}, scheduledDate: ${_this.scheduledDate}, language: ${_this.language}, reference: ${_this.reference}, translation: ${_this.translation}, verses: ${_this.verses}, questions: ${_this.questions}, isFullyCompleted: ${_this.isFullyCompleted}, pointsEarnedToday: ${_this.pointsEarnedToday}, currentStreak: ${_this.currentStreak}, isStale: ${_this.isStale})';
 }
 
 
@@ -245,7 +245,7 @@ abstract mixin class $ScriptureTextCopyWith<$Res>  {
   factory $ScriptureTextCopyWith(ScriptureText value, $Res Function(ScriptureText) _then) = _$ScriptureTextCopyWithImpl;
 @useResult
 $Res call({
- String readingId, int groupId, String scheduledDate, ReadingLanguage language, String reference, String translation, List<Verse> verses, List<Question> questions, bool isFullyCompleted, int pointsEarnedToday, int currentStreak
+ String readingId, int groupId, String scheduledDate, ReadingLanguage language, String reference, String translation, List<Verse> verses, List<Question> questions, bool isFullyCompleted, int pointsEarnedToday, int currentStreak, bool isStale
 });
 
 
@@ -262,7 +262,7 @@ class _$ScriptureTextCopyWithImpl<$Res>
 
 /// Create a copy of ScriptureText
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? readingId = null,Object? groupId = null,Object? scheduledDate = null,Object? language = null,Object? reference = null,Object? translation = null,Object? verses = null,Object? questions = null,Object? isFullyCompleted = null,Object? pointsEarnedToday = null,Object? currentStreak = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? readingId = null,Object? groupId = null,Object? scheduledDate = null,Object? language = null,Object? reference = null,Object? translation = null,Object? verses = null,Object? questions = null,Object? isFullyCompleted = null,Object? pointsEarnedToday = null,Object? currentStreak = null,Object? isStale = null,}) {
   return _then(ScriptureText(
 readingId: null == readingId ? _self.readingId : readingId // ignore: cast_nullable_to_non_nullable
 as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
@@ -275,7 +275,8 @@ as List<Verse>,questions: null == questions ? _self.questions : questions // ign
 as List<Question>,isFullyCompleted: null == isFullyCompleted ? _self.isFullyCompleted : isFullyCompleted // ignore: cast_nullable_to_non_nullable
 as bool,pointsEarnedToday: null == pointsEarnedToday ? _self.pointsEarnedToday : pointsEarnedToday // ignore: cast_nullable_to_non_nullable
 as int,currentStreak: null == currentStreak ? _self.currentStreak : currentStreak // ignore: cast_nullable_to_non_nullable
-as int,
+as int,isStale: null == isStale ? _self.isStale : isStale // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

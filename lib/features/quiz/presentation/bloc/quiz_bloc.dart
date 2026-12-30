@@ -36,6 +36,25 @@ final class QuizRetried extends QuizEvent with _$QuizRetried {
   final ReadingLanguage language;
 }
 
+/// **Pull-to-refresh**, and it is deliberately not [QuizRetried].
+///
+/// [QuizRetried] is the *failure* arm: it is gated to `QuizStatus.failed` and
+/// its handler emits a bare `QuizState`, which drops the session, the index and
+/// every verdict. This one is the *ready* arm: it re-reads the questions and
+/// merges them into the session that is already on screen through
+/// `QuizSession.withQuestions`, which matches by question id and keeps the
+/// reader's selection and their graded verdicts.
+///
+/// Two separate events rather than one with a flag, because the two do
+/// different things to the session and a flag would make the difference a
+/// branch inside one handler that both callers have to know about.
+@freezed
+final class QuizRefreshed extends QuizEvent with _$QuizRefreshed {
+  const QuizRefreshed(this.language) : super._();
+
+  final ReadingLanguage language;
+}
+
 @freezed
 final class QuizOptionSelected extends QuizEvent with _$QuizOptionSelected {
   const QuizOptionSelected(this.letter) : super._();
@@ -61,6 +80,7 @@ final class QuizState with _$QuizState {
     this.currentIndex = 0,
     this.failure,
     this.lastResult,
+    this.isRefreshing = false,
   });
 
   final QuizStatus status;
@@ -72,6 +92,12 @@ final class QuizState with _$QuizState {
   final Failure? failure;
 
   final SubmitResult? lastResult;
+
+  /// A pull-to-refresh is in flight **over a session that is already on
+  /// screen**. Separate from [QuizStatus] for `ReadingState.isRefreshing`'s
+  /// reason: `loading` renders the skeleton, and a refresh must not replace the
+  /// question the reader is looking at with bones.
+  final bool isRefreshing;
 
   QuizAnswer? get currentAnswer => session?.answerAt(currentIndex);
 
@@ -119,6 +145,7 @@ class QuizBloc extends Bloc<QuizEvent, QuizState> {
   ) : super(const QuizState()) {
     on<QuizStarted>(_onStarted);
     on<QuizRetried>(_onRetried);
+    on<QuizRefreshed>(_onRefreshed);
     on<QuizOptionSelected>(_onSelected);
     on<QuizAnswerChecked>(_onChecked);
     on<QuizAdvanced>(_onAdvanced);
@@ -170,6 +197,76 @@ class QuizBloc extends Bloc<QuizEvent, QuizState> {
         );
       case Left<Failure, RefreshedOutcome>(value: final failure):
         emit(QuizState(status: QuizStatus.failed, failure: failure));
+    }
+  }
+
+  /// **Pull-to-refresh over a live session.**
+  ///
+  /// `withQuestions` matches by question id and carries the reader's
+  /// `selectedLetter` and `verdict` across, so the question on screen keeps its
+  /// letter, its grade and its position; only the server-owned fields
+  /// (`prompt`, `options`, `already_answered`) are replaced.
+  ///
+  /// The failure arm is the difference from [_onRetried]: it stays `ready` with
+  /// the old session rather than dropping to `failed`, because the reader still
+  /// has a usable quiz in front of them. The only thing the failure changes is
+  /// [QuizState.isRefreshing], which is what lets the indicator stop.
+  Future<void> _onRefreshed(
+    QuizRefreshed event,
+    Emitter<QuizState> emit,
+  ) async {
+    if (state.status != QuizStatus.ready || state.isRefreshing) return;
+
+    final QuizSession? before = state.session;
+    final int beforeIndex = state.currentIndex;
+    final SubmitResult? lastResult = state.lastResult;
+
+    emit(
+      QuizState(
+        status: QuizStatus.ready,
+        session: before,
+        currentIndex: beforeIndex,
+        lastResult: lastResult,
+        isRefreshing: true,
+      ),
+    );
+
+    final Result<RefreshedOutcome> refreshed = await _refreshSessionQuestions(
+      event.language,
+    );
+
+    switch (refreshed) {
+      case Right<Failure, RefreshedOutcome>(:final RefreshedOutcome value):
+        emit(
+          QuizState(
+            status: QuizStatus.ready,
+
+            session: before == null
+                ? QuizSession.fromQuestions(
+                    readingId: value.readingId,
+                    reference: value.reference,
+                    pointsEarnedToday: value.pointsEarnedToday,
+                    questions: value.questions,
+                  )
+                : before.withQuestions(
+                    readingId: value.readingId,
+                    reference: value.reference,
+                    questions: value.questions,
+                  ),
+
+            currentIndex: _clamp(beforeIndex, value.questionCount),
+            lastResult: lastResult,
+          ),
+        );
+      case Left<Failure, RefreshedOutcome>():
+        emit(
+          QuizState(
+            status: QuizStatus.ready,
+            session: before,
+            currentIndex: beforeIndex,
+            lastResult: lastResult,
+          ),
+        );
     }
   }
 
