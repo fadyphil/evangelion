@@ -40,6 +40,7 @@ dev_dependencies:
   mocktail: ^1.0.5
   bloc_test: ^10.0.0
 
+  cupertino_ui: any
 flutter:
   generate: true
   uses-material-design: true

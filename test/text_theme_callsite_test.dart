@@ -6,8 +6,8 @@ import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
 import 'package:evangelion/core/design_system/tokens/eva_typography.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// **No `EvaTypography.textTheme(` call site outside a reviewed allowlist, and
 /// the theme's own copy is provably the same style.**

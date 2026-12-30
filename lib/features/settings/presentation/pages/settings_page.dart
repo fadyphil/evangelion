@@ -19,8 +19,8 @@ import 'package:evangelion/features/settings/presentation/widgets/workshop_segme
 import 'package:evangelion/features/settings/presentation/workshop_logic.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 @RoutePage()
 class SettingsPage extends StatelessWidget {

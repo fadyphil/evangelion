@@ -1,6 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:flutter/gestures.dart' show PointerEnterEvent, PointerExitEvent;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SettingsTile extends StatefulWidget {
   const SettingsTile({

@@ -3,8 +3,8 @@ import 'package:evangelion/features/servant/domain/entities/roster_student.dart'
 import 'package:evangelion/features/servant/presentation/widgets/roster_row.dart';
 import 'package:evangelion/features/servant/presentation/widgets/servant_column.dart';
 import 'package:evangelion/features/servant/presentation/widgets/servant_field_pair.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 /// Positive widget-level evidence only; gates 1–5 verify the surface.

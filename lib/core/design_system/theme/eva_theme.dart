@@ -2,7 +2,7 @@ import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
 import 'package:evangelion/core/design_system/tokens/eva_elevations.dart';
 import 'package:evangelion/core/design_system/tokens/eva_radii.dart';
 import 'package:evangelion/core/design_system/tokens/eva_typography.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class EvaTheme {
   static ThemeData build(EvaColors colors) {

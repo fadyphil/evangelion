@@ -1,5 +1,5 @@
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class EvaSkeleton extends StatelessWidget {
@@ -80,7 +80,8 @@ class EvaBoneLine extends StatelessWidget {
 
 class EvaBoneBlock extends StatelessWidget {
   const EvaBoneBlock({
-    required this.height, this.width,
+    required this.height,
+    this.width,
     this.radius = EvaRadii.card,
     super.key,
   });

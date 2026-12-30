@@ -1,7 +1,7 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/home/presentation/bloc/home_bloc.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StreakChip extends StatelessWidget {
   const StreakChip({

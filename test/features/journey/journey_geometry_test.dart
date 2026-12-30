@@ -11,9 +11,9 @@ import 'package:evangelion/features/journey/presentation/widgets/journey_orb.dar
 import 'package:evangelion/features/journey/presentation/widgets/journey_rings_row.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/design_system_harness.dart';
 

@@ -2,7 +2,7 @@ library;
 
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/settings/presentation/workshop_logic.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WorkshopToggleRow extends StatelessWidget {
   const WorkshopToggleRow({

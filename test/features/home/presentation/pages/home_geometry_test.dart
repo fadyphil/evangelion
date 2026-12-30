@@ -52,8 +52,8 @@ import 'package:evangelion/features/home/presentation/widgets/last_light_card.da
 import 'package:evangelion/features/home/presentation/widgets/library_carousel.dart';
 import 'package:evangelion/features/home/presentation/widgets/streak_chip.dart';
 import 'package:evangelion/features/home/presentation/widgets/verse_of_the_day_card.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/css_reference.dart';
 import '../../../../support/home_harness.dart';

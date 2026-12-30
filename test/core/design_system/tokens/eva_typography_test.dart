@@ -2,8 +2,8 @@ import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
 import 'package:evangelion/core/design_system/tokens/eva_type_scale.dart';
 import 'package:evangelion/core/design_system/tokens/eva_typography.dart';
 import 'package:evangelion/core/design_system/widgets/font_size_stepper.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../flutter_test_config.dart';
 

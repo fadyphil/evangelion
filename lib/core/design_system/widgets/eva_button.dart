@@ -1,7 +1,7 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart' show PointerEnterEvent, PointerExitEvent;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum EvaButtonVariant { primary, secondary, ghost }
 
@@ -158,7 +158,8 @@ double evaButtonRipplePhase(double elapsedSeconds) =>
 class EvaButton extends StatefulWidget {
   const EvaButton({
     required this.label,
-    required this.labelFamily, this.onPressed,
+    required this.labelFamily,
+    this.onPressed,
     this.variant = EvaButtonVariant.primary,
     this.icon,
     this.trailingChevron = false,

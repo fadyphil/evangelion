@@ -1,7 +1,7 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/journey/domain/medal.dart';
 import 'package:evangelion/features/journey/presentation/journey_colours.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class JourneyMedalsStrip extends StatelessWidget {
   const JourneyMedalsStrip({required this.tiles, super.key});

@@ -4,7 +4,7 @@ import 'package:evangelion/features/servant/domain/entities/servant_report.dart'
 import 'package:evangelion/features/servant/presentation/widgets/roster_row.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RosterBody extends StatelessWidget {
   const RosterBody({required this.report, super.key});

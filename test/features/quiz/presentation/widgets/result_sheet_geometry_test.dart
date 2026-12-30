@@ -34,8 +34,8 @@ library;
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/design_system/widgets/streak_flame.dart';
 import 'package:evangelion/features/quiz/presentation/widgets/result_sheet.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/contract_payloads.dart';
 import '../../../../support/quiz_harness.dart';

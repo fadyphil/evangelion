@@ -2,7 +2,6 @@ library;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:evangelion/app/router/app_router.dart';
-
 import 'package:evangelion/app/router/app_router.gr.dart';
 import 'package:evangelion/core/common/failure.dart';
 import 'package:evangelion/core/common/result.dart';
@@ -20,9 +19,9 @@ import 'package:evangelion/features/journey/presentation/widgets/journey_section
 import 'package:evangelion/features/leaderboard/presentation/pages/communion_page.dart';
 import 'package:evangelion/features/settings/presentation/pages/settings_page.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/design_system_harness.dart';

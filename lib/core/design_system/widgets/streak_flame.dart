@@ -1,5 +1,5 @@
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StreakFlame extends StatelessWidget {
   const StreakFlame({this.size = 18, this.semanticLabel = 'Streak', super.key});

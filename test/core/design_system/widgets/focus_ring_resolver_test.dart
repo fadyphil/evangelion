@@ -1,6 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// RED-FIRST — §14's "No focus indicators" row has no owner until this passes.
 ///

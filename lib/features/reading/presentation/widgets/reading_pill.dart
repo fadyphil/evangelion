@@ -2,7 +2,7 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/reading_language.dart';
 import 'package:evangelion/features/reading/presentation/reading_l10n.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReadingPill extends StatelessWidget {
   const ReadingPill({

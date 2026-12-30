@@ -1,11 +1,13 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:evangelion/app/di/injection.dart';
 import 'package:evangelion/app/router/app_router.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/navigation/app_routes.dart';
 import 'package:evangelion/features/auth/presentation/pages/login_page.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 

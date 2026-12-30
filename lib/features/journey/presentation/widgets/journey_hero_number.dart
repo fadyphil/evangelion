@@ -1,6 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class JourneyHeroNumber extends StatelessWidget {
   const JourneyHeroNumber({required this.streak, super.key});

@@ -44,8 +44,8 @@ import 'package:evangelion/core/domain/entities/submit_result.dart';
 import 'package:evangelion/features/quiz/presentation/widgets/result_sheet.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/contract_payloads.dart';
 import '../../../../support/design_system_harness.dart';

@@ -9,7 +9,7 @@ import 'package:evangelion/core/navigation/app_routes.dart';
 import 'package:evangelion/core/navigation/dock_tabs.dart';
 import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @RoutePage()
 class DockShellPage extends StatelessWidget {

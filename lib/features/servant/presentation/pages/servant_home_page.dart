@@ -9,7 +9,7 @@ import 'package:evangelion/features/servant/presentation/widgets/servant_hub_car
 import 'package:evangelion/features/servant/presentation/widgets/servant_hub_masthead.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum ServantHubEntry {
   report(

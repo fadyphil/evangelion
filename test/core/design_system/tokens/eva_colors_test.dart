@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
 import 'package:evangelion/core/design_system/tokens/sticker_palette.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Builds an expected `#RRGGBB` as a packed ARGB int.
 ///

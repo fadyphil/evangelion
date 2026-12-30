@@ -1,7 +1,7 @@
 import 'package:evangelion/core/common/cycle_phase.dart';
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/reading/domain/breath_guide.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BreathGuideLine extends StatefulWidget {
   const BreathGuideLine({super.key});

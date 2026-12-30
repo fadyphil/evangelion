@@ -21,8 +21,8 @@ import 'package:evangelion/features/servant/presentation/pages/schedule_reading_
 import 'package:evangelion/features/servant/presentation/pages/servant_home_page.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/settings_harness.dart';

@@ -15,7 +15,6 @@ const double kBreathOpacityMax = 0.6;
 const BreathPhase kBreathRest = BreathPhase(scale: 1, opacity: 1);
 
 final class BreathPhase {
-
   const BreathPhase({required this.scale, required this.opacity});
   final double scale;
 

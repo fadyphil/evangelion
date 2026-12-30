@@ -93,8 +93,8 @@ import 'package:evangelion/app/router/app_router.dart';
 import 'package:evangelion/core/design_system/effects/neural_motion.dart';
 import 'package:evangelion/features/dock/presentation/widgets/lumen_dock.dart';
 import 'package:evangelion/features/journey/presentation/pages/journey_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'features/journey/journey_harness.dart';
 import 'support/app_harness.dart';

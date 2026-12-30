@@ -1,5 +1,5 @@
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HairlineDivider extends StatelessWidget {
   const HairlineDivider({this.label, this.color, this.width, super.key});

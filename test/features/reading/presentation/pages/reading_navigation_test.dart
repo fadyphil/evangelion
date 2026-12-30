@@ -15,9 +15,9 @@ import 'package:evangelion/features/reading/presentation/bloc/reading_cubit.dart
 import 'package:evangelion/features/reading/presentation/pages/reading_page.dart';
 import 'package:evangelion/features/reading/presentation/widgets/reading_pill.dart';
 import 'package:evangelion/features/reading/presentation/widgets/reading_quiz_cta.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/app_harness.dart';
 import '../../../../support/reading_harness.dart';

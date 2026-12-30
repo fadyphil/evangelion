@@ -1,8 +1,8 @@
 import 'package:evangelion/app/settings_scope.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
 import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/settings_harness.dart';
 

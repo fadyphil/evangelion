@@ -6,8 +6,8 @@ import 'package:evangelion/core/design_system/effects/lumen_clock.dart';
 import 'package:evangelion/core/design_system/effects/lumen_program.dart';
 import 'package:evangelion/core/design_system/effects/lumen_uniforms.dart';
 import 'package:evangelion/core/design_system/effects/neural_motion.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/lumen_cpu_mirror.dart';
 

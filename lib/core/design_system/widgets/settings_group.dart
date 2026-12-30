@@ -1,5 +1,5 @@
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({required this.label, required this.children, super.key});

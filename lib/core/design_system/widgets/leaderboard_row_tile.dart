@@ -3,7 +3,7 @@ import 'package:evangelion/core/design_system/leaderboard_l10n.dart';
 import 'package:evangelion/core/domain/entities/leaderboard_board.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LeaderboardRowTile extends StatefulWidget {
   const LeaderboardRowTile({

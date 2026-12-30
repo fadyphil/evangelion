@@ -2,7 +2,7 @@ import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/servant/domain/entities/roster_student.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RosterRow extends StatelessWidget {
   const RosterRow({required this.student, super.key});

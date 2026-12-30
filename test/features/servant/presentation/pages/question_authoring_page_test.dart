@@ -12,9 +12,9 @@ import 'package:evangelion/features/servant/domain/usecases/commit_questions.dar
 import 'package:evangelion/features/servant/domain/usecases/generate_ai_draft.dart';
 import 'package:evangelion/features/servant/presentation/cubit/question_authoring_cubit.dart';
 import 'package:evangelion/features/servant/presentation/pages/question_authoring_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../servant_harness.dart';
 

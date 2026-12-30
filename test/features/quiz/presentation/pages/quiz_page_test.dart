@@ -62,10 +62,10 @@ import 'package:evangelion/features/quiz/presentation/widgets/quiz_option_card.d
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/design_system_harness.dart';
 import '../../../../support/quiz_harness.dart';

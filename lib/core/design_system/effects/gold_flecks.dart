@@ -1,6 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GoldFlecks extends StatelessWidget {
   const GoldFlecks({required this.offsets, this.dense = false, super.key});

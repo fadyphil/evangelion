@@ -1,6 +1,6 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class IconActionButton extends StatefulWidget {
   const IconActionButton({
@@ -123,9 +123,7 @@ class _IconActionButtonState extends State<IconActionButton> {
 
               borderRadius: BorderRadius.circular(EvaRadii.button),
               child: AnimatedScale(
-                scale: (true) && _pressed
-                    ? IconActionButton.pressedScale
-                    : 1,
+                scale: (true) && _pressed ? IconActionButton.pressedScale : 1,
                 duration: animate ? EvaMotion.base : Duration.zero,
                 curve: IconActionButton.hoverCurve,
                 child: SizedBox(

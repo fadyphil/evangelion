@@ -55,7 +55,7 @@ import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.d
     as _i25;
 import 'package:evangelion/features/settings/presentation/pages/settings_page.dart'
     as _i12;
-import 'package:flutter/material.dart' as _i14;
+import 'package:material_ui/material_ui.dart' as _i14;
 
 /// generated route for
 /// [_i1.CommunionPage]

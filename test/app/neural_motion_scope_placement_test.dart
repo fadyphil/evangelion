@@ -1,7 +1,7 @@
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/features/auth/presentation/pages/login_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 

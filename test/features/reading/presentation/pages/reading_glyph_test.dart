@@ -5,9 +5,9 @@ import 'package:evangelion/features/reading/presentation/widgets/reading_pill.da
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/app_localizations_ar.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/arabic_typography_gate.dart';
 import '../../../../support/reading_harness.dart';

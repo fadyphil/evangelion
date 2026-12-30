@@ -8,9 +8,9 @@ import 'package:evangelion/features/servant/presentation/pages/question_authorin
 import 'package:evangelion/features/servant/presentation/pages/schedule_reading_page.dart';
 import 'package:evangelion/features/servant/presentation/pages/servant_home_page.dart';
 import 'package:evangelion/features/servant/presentation/pages/servant_report_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/design_system_harness.dart';
 import 'servant_harness.dart';

@@ -15,8 +15,8 @@ import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.d
 import 'package:evangelion/features/settings/presentation/pages/settings_page.dart';
 import 'package:evangelion/l10n/app_localizations_ar.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/app_harness.dart';

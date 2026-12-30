@@ -66,9 +66,9 @@ import 'package:evangelion/features/leaderboard/domain/usecases/load_leaderboard
 import 'package:evangelion/features/leaderboard/presentation/bloc/leaderboard_cubit.dart';
 import 'package:evangelion/features/leaderboard/presentation/pages/communion_page.dart';
 import 'package:evangelion/features/leaderboard/presentation/widgets/communion_app_bar.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/design_system_harness.dart';

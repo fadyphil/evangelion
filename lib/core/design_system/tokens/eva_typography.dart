@@ -1,5 +1,5 @@
 import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The Eva type system — five families mapped onto Material's `TextTheme`, plus
 /// the scripture styles Material has no slot for and the Settings font-size
@@ -65,7 +65,6 @@ import 'package:flutter/material.dart';
 /// only in their `fontFamilyFallback` lists, which this file replaces wholesale,
 /// and pinning it keeps a golden captured on one host byte-identical on another.
 abstract final class EvaTypography {
-
   /// `EB Garamond` — display AND latin scripture. `pubspec.yaml` family
   /// `EBGaramond`.
   ///

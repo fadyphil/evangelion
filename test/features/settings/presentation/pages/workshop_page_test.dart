@@ -10,9 +10,9 @@ import 'package:evangelion/features/settings/presentation/cubit/settings_cubit.d
 import 'package:evangelion/features/settings/presentation/cubit/settings_state.dart';
 import 'package:evangelion/features/settings/presentation/widgets/workshop_restore_toast.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/settings_harness.dart';
 

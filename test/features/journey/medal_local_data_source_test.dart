@@ -4,8 +4,8 @@ import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
 import 'package:evangelion/features/journey/data/datasources/medal_local_data_source.dart';
 import 'package:evangelion/features/journey/domain/medal.dart';
 import 'package:evangelion/features/journey/domain/medal_repository.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/font_coverage.dart';
 

@@ -1,8 +1,8 @@
 import 'package:evangelion/core/design_system/effects/ambient_tick_budget.dart';
 import 'package:evangelion/core/design_system/effects/lumen_clock.dart';
 import 'package:evangelion/core/design_system/effects/lumen_scene.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:material_ui/material_ui.dart';
 
 class EvaNeuralMotion extends ChangeNotifier {
   EvaNeuralMotion({
@@ -116,10 +116,10 @@ class _NeuralMotionScopeState extends State<NeuralMotionScope>
   bool get _enabled =>
       widget.animationsEnabled ??
       !WidgetsBinding
-              .instance
-              .platformDispatcher
-              .accessibilityFeatures
-              .disableAnimations;
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .disableAnimations;
 
   EvaNeuralMotion _buildMotion() {
     final AnimationController float = AnimationController(

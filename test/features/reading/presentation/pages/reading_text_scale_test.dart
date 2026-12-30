@@ -7,9 +7,9 @@ import 'package:evangelion/features/reading/presentation/widgets/reading_quiz_ct
 import 'package:evangelion/features/reading/presentation/widgets/verse_line.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/app_localizations_en.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/design_system_harness.dart';
 import '../../../../support/reading_harness.dart';

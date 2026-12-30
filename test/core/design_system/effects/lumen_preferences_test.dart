@@ -1,8 +1,8 @@
 import 'package:evangelion/core/design_system/effects/lumen_preferences.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:evangelion/core/domain/entities/user_settings.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The aurora's inputs — the ten light-workshop choices, the ritual's vespers
 /// auto-dim, and the scope that publishes them.

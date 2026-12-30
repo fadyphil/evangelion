@@ -1,7 +1,7 @@
 library;
 
 import 'package:evangelion/core/design_system/barrel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WorkshopSegmentRow<T> extends StatelessWidget {
   const WorkshopSegmentRow({

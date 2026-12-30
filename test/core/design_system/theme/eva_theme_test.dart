@@ -5,8 +5,8 @@ import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
 import 'package:evangelion/core/design_system/tokens/eva_radii.dart';
 import 'package:evangelion/core/design_system/tokens/eva_typography.dart';
 import 'package:evangelion/core/design_system/tokens/sticker_palette.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Both themes, paired with the palette each was built from.
 ///

@@ -92,7 +92,6 @@ FailureKind kindForStatus(int status) {
 }
 
 final class DecodedError {
-
   const DecodedError({required this.message, required this.details});
   final String? message;
 

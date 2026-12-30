@@ -5,7 +5,7 @@ import 'package:evangelion/core/design_system/effects/lumen_scene.dart';
 import 'package:evangelion/core/design_system/effects/lumen_tier.dart';
 import 'package:evangelion/core/design_system/effects/neural_motion.dart';
 import 'package:evangelion/core/design_system/tokens/eva_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LumenBackground extends StatefulWidget {
   const LumenBackground({this.tier, super.key});

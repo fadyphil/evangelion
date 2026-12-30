@@ -5,8 +5,8 @@ import 'package:evangelion/core/domain/entities/submit_result.dart';
 import 'package:evangelion/features/quiz/presentation/result_l10n.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
 import 'package:evangelion/l10n/l10n.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ResultSheet extends StatelessWidget {
   const ResultSheet({

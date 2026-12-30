@@ -10,9 +10,9 @@ import 'package:evangelion/features/servant/domain/usecases/load_daily_report.da
 import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
 import 'package:evangelion/features/servant/presentation/pages/servant_report_page.dart';
 import 'package:evangelion/features/servant/presentation/widgets/roster_row.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../servant_harness.dart';
 

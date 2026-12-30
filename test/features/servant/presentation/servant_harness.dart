@@ -15,10 +15,9 @@ import 'package:evangelion/features/servant/presentation/cubit/question_authorin
 import 'package:evangelion/features/servant/presentation/cubit/schedule_reading_cubit.dart';
 import 'package:evangelion/features/servant/presentation/cubit/servant_report_cubit.dart';
 import 'package:evangelion/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/design_system_harness.dart';
 

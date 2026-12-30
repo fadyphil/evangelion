@@ -4,9 +4,9 @@ import 'dart:ui' as ui;
 import 'package:evangelion/core/design_system/barrel.dart';
 import 'package:evangelion/core/domain/entities/curtain_shape.dart';
 import 'package:flutter/gestures.dart' show PointerHoverEvent;
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../support/design_system_harness.dart';
 
